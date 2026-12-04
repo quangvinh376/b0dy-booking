@@ -963,7 +963,8 @@ export function paceOf(ctx, person, marks) {
   const over = Math.round(left - used * days / span);
   if (over < LT.PACE_OVER) return null;
   const need = Math.ceil(left * 7 / days), over4 = Math.round(left - LT.MAX * days / 7);
-  const out = { rate: Math.round(used * 700 / span) / 100, days: span, need: Math.min(need, LT.MAX), over: over };
+  /* left · rest: số buổi còn (kể cả buổi tuần này đã đánh dấu) và số ngày từ thứ Hai tuần đặt tới hạn — trang tính "giữ k buổi mỗi tuần thì dư" */
+  const out = { rate: Math.round(used * 700 / span) / 100, days: span, need: Math.min(need, LT.MAX), over: over, left: left, rest: days };
   if (over4 >= 1) { out.need = need; out.over4 = over4; }
   return out;
 }

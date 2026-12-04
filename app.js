@@ -9,7 +9,7 @@
 'use strict';
 
 /* ============================== CẤU HÌNH ============================== */
-var VER = '1.10.0';
+var VER = '1.10.1';
 var API_URL = 'https://b0dy-booking-api.little-bonus-1d87.workers.dev/';
 var API_SLOW = false;                 /* true khi chạy Apps Script (chậm hơn nhiều) → nới thời gian chờ */
 /* kênh live: Worker chỉ nhận từ trang thật (ALLOW_ORIGINS) → trang chạy chỗ khác (test trên máy) không nối, khỏi gõ cửa máy chủ thật.
@@ -2259,6 +2259,39 @@ function paceLineHTML() {
   if (k <= 0 || k > S.st.limits.add) return '';
   return '<button class="prl" type="button" data-a="goadd">' + pcIn('plus', 'prl-t', 'Thêm ' + k + ' buổi để đúng nhịp', '', '') + '</button>';
 }
+/* lời nhắc lần 2 (chủ studio 04/12 14:39: khách vẫn chọn ít hơn "cần" thì không có gì nhắc lại): bấm Đặt / Thêm khi tuần này còn dưới
+   "cần" (bậc 2: dưới 4) mà còn chọn thêm được → hỏi MỘT lần mỗi tuần (nhớ trên máy), nêu số buổi dư nếu giữ số buổi này mỗi tuần (máy chủ
+   gửi left · rest): "Chọn thêm N buổi" (chính) · "Vẫn đặt k buổi". Đã hỏi thì bấm Đặt lần nữa là gửi luôn. Giữ số buổi này mà dư dưới 2
+   buổi (cùng ngưỡng thẻ) → không hỏi. Desktop: thông báo trên sàn có hai nút · mobile: cửa sổ chi tiết có biểu đồ. */
+var PACE_ASK = 2;
+function paceAskTag() { return whoOf(S.st) + '|' + S.st.week.key; }
+function paceAsk() {
+  var p = paceSt(); if (!p || !(p.rest > 0) || !(p.left > 0) || LS.get('lt_pcq') === paceAskTag()) return null;
+  var st = S.st, k = paceCount(), t2 = p.over4 !== undefined, tgt = t2 ? PACE_MAX : p.need;
+  if (k >= tgt) return null;
+  var skip = {}; S.picks.forEach(function (x) { skip[x.date] = 1; }); if (S.addMode) st.mine.sessions.forEach(function (x) { skip[x.date] = 1; });
+  var m = Math.min(tgt - k, maxPicks() - S.picks.length, freeDays(leadBook(), skip).length);
+  if (m <= 0) return null;
+  var x = Math.round(p.left - k * p.rest / 7); if (x < PACE_ASK) return null;
+  var d = ddmm(st.me.exp), j = S.addMode ? S.picks.length : k;
+  var title = 'Tuần này ' + k + '\u00a0buổi, ' + (t2 ? 'còn thêm được ' + m + '\u00a0buổi.' : 'thiếu ' + (p.need - k) + '\u00a0buổi so với nhịp.');
+  return { type: 'paceq', pace: p, tone: 'warn', title: title, mtitle: title.slice(0, -1),
+           body: 'Giữ ' + k + '\u00a0buổi mỗi tuần, đến ' + d + ' dư ' + x + '\u00a0buổi.' + (t2 ? ' Đặt ' + PACE_MAX + '\u00a0buổi mỗi tuần còn dư ' + p.over4 + '\u00a0buổi.' : ''),
+           acts: [{ a: 'pcmore', label: 'Chọn thêm ' + m + ' buổi', main: true }, { a: 'pcgo', label: (S.addMode ? 'Vẫn thêm ' : 'Vẫn đặt ') + j + ' buổi' }] };
+}
+/* lời hỏi là một khoảnh khắc chốt → cửa sổ có màn che (bấm Đặt lần nữa không lọt qua khi chưa đọc): mobile = cửa sổ chi tiết,
+   desktop = ngăn kéo phải (cùng chỗ Gói & luật / Tập đôi). Đóng mà không chọn → lời hỏi nằm lại trên sàn / thẻ, bảng giữ nguyên. */
+function openPaceq(n) {
+  if (!desk()) { openSheet(n); return; }
+  var d = $('#drawer'); LASTF = document.activeElement;
+  d.innerHTML = '<div class="dr-h"><h2 id="drawerT">' + esc(n.title) + '</h2><button class="ib" type="button" data-a="closedrawer" aria-label="Đóng">' + ico('close') + '</button></div>' +
+    '<div class="dr-sec"><p class="sh-b">' + esc(n.body) + '</p></div>' +
+    '<div class="dr-sec sh-pc">' + paceChart(n.pace, 'pc-s') + paceLegend(n.pace) + '</div>' +
+    '<div class="dr-sec"><div class="sh-two">' + n.acts.map(function (x) { return '<button class="btn btn-m ' + (x.main ? 'btn-chinh' : 'btn-phu') + '" type="button" data-a="' + esc(x.a) + '"><span>' + esc(x.label) + '</span></button>'; }).join('') + '</div></div>';
+  d._pairs = false; d.classList.remove('rr'); d.classList.add('pq'); d.hidden = false; d.classList.remove('out'); void d.offsetWidth; d.classList.add('on'); scrimOn(true); appInert();
+  paceSync();
+  setTimeout(function () { var b = d.querySelector('[data-a="pcmore"]'); if (b) b.focus(); }, 40);
+}
 function noticeForErr(n) {
   /* chuẩn hoá thông báo ép (lỗi gửi …) thành {title, body, mtitle, tone, sugs} */
   if (n.type === 'net') return { tone: 'warn', title: 'Chưa gửi được. Mạng vừa ngắt.', body: 'Lịch bạn chọn vẫn còn trên máy này. Gửi lại không tạo lịch trùng · lần gửi ' + (n.tries || 1) + ' chưa được xác nhận.', mtitle: 'Chưa gửi được · mạng vừa ngắt.', resend: true };
@@ -2436,6 +2469,7 @@ function onBookCell(b) {
   S.picks.sort(byDate);
   S.gone = S.gone.filter(function (g) { return g.date !== d; });
   if (S.notice && S.notice.type === 'gone' && !S.gone.length) S.notice = null;
+  if (S.notice && S.notice.type === 'paceq') S.notice = null;
   /* sửa lựa chọn sau một lần gửi chưa rõ kết quả: bỏ thông báo "Gửi lại" nhưng GIỮ lệnh cũ — lệnh mới sẽ mang nó theo (prev)
      để nhận ra nếu chính nó đã vào sổ; máy chủ kiểm bản phiếu nên hai lệnh không thể cùng ghi */
   if (S.notice && (S.notice.type === 'net' || S.notice.type === 'busy' || S.notice.type === 'err')) S.notice = null;
@@ -2443,11 +2477,14 @@ function onBookCell(b) {
   updateBook();
   bobGlance(b);
 }
-function submitBook() {
+function submitBook(sure) {
   if (S.sending || !S.st) return;
   var picks = S.picks.slice().sort(byDate).map(function (p) { return { date: p.date, h: p.h }; });
   var p = S.pending, resend = !!(p && p.action === 'lt_book' && samePicks(p.body.picks, picks));
   if (!resend && (picks.length < minPicks() || picks.length > maxPicks())) { shake($('#cta')); shake($('#ctaM')); return; }
+  /* nhịp gói: tuần này còn dưới "cần" → hỏi một lần trước khi gửi (paceAsk) */
+  if (!resend && !sure) { var q = paceAsk(); if (q) { LS.set('lt_pcq', paceAskTag()); S.notice = q; updateBook(); openPaceq(q); return; } }
+  if (S.notice && S.notice.type === 'paceq') S.notice = null;
   if (!resend) S.pending = newPending('lt_book', { picks: picks }, p);
   savePend();
   sendPending('book');
@@ -3422,7 +3459,7 @@ function openPairs(pick) {
   S.invPick = pick || null;
   if (!desk()) { openSheet({ pairs: true }); return; }
   var dr = $('#drawer'); LASTF = document.activeElement;
-  dr.innerHTML = pairsHTML(false); dr._pairs = true; dr.classList.remove('rr'); dr.hidden = false; dr.classList.remove('out'); void dr.offsetWidth; dr.classList.add('on'); scrimOn(true); appInert();
+  dr.innerHTML = pairsHTML(false); dr._pairs = true; dr.classList.remove('rr', 'pq'); dr.hidden = false; dr.classList.remove('out'); void dr.offsetWidth; dr.classList.add('on'); scrimOn(true); appInert();
   setTimeout(function () { var b = dr.querySelector('[data-a="closedrawer"]'); if (b) b.focus(); }, 40);
 }
 /* vẽ lại bảng Tập đôi đang mở (sau khi đổi lựa chọn / máy chủ trả state mới); giữ tiêu điểm ở nút cùng loại nếu có */
@@ -3565,7 +3602,7 @@ function appInert() {
 function openDrawer() {
   if (!desk()) { openSheet({ info: true }); return; }
   var d = $('#drawer'); LASTF = document.activeElement;
-  d.innerHTML = infoHTML(false); d._pairs = false; d.classList.remove('rr'); d.hidden = false; d.classList.remove('out'); void d.offsetWidth; d.classList.add('on'); scrimOn(true); appInert();
+  d.innerHTML = infoHTML(false); d._pairs = false; d.classList.remove('rr', 'pq'); d.hidden = false; d.classList.remove('out'); void d.offsetWidth; d.classList.add('on'); scrimOn(true); appInert();
   setTimeout(function () { var b = d.querySelector('[data-a="closedrawer"]'); if (b) b.focus(); }, 40);
 }
 function closeDrawer(instant) {
@@ -3584,11 +3621,11 @@ function sheetHTML(n) {
     : '<button class="btn btn-chu cm" type="button" data-a="info">' + ico('info') + '<span class="bt">Gói & luật đặt lịch</span></button>';
   return '<div class="sh-grip" data-a="closesheet"><i></i></div><div class="sh-h"><h2 id="sheetT">' + esc(sx.title) + '</h2><button class="ib ib-32" type="button" data-a="closesheet" aria-label="Đóng">' + ico('close') + '</button></div>' +
     (sx.body ? '<p class="sh-b">' + esc(sx.body) + '</p>' : '') +
-    (n.type === 'pace' ? '<div class="sh-pc">' + paceChart(n.pace, 'pc-s') + paceLegend(n.pace) + '</div>' : '') +
+    (n.type === 'pace' || n.type === 'paceq' ? '<div class="sh-pc">' + paceChart(n.pace, 'pc-s') + paceLegend(n.pace) + '</div>' : '') +
     (n.sugs && n.sugs.length ? '<div class="sh-act"><span class="lbl">' + esc(sx.label || '') + '</span><div class="row">' + n.sugs.map(function (s) { return '<button class="btn btn-m btn-phu" type="button" data-a="sug" data-d="' + esc(s.date) + '" data-h="' + esc(s.h) + '">' + esc(hm(s.h)) + '</button>'; }).join('') + '</div></div>' : '') +
     (n.resend ? '<button class="btn btn-m btn-chinh" type="button" data-a="resend"><span>Gửi lại</span>' + ico('right') + '</button>' : '') +
     (n.acts && n.acts.length ? '<div class="sh-two">' + n.acts.map(function (x) { return '<button class="btn btn-m ' + (x.main ? 'btn-chinh' : 'btn-phu') + '" type="button" data-a="' + esc(x.a) + '" data-d="' + esc(x.d) + '" data-h="' + esc(x.h) + '"><span>' + esc(x.label) + '</span></button>'; }).join('') + '</div>' : '') +
-    '<div>' + tail + '</div>';
+    (n.type === 'paceq' ? '' : '<div>' + tail + '</div>');
 }
 function sheetFocus(sh) { var b = sh.querySelector('.sh-h [data-a="closesheet"]'); if (b) try { b.focus({ preventScroll: true }); } catch (e) { b.focus(); } }
 function openSheet(n) {
@@ -3653,6 +3690,8 @@ var ACT = {
   verify: verify,
   /* nút chốt luôn đi qua submit…: lựa chọn trên màn đúng y lệnh chờ → gửi lại cùng mã; khác → lệnh mới (mang lệnh cũ theo) */
   book: function () { submitBook(); },
+  pcmore: function () { if (S.sending) return; S.notice = null; closeSheet(); closeDrawer(); updateBook(); },
+  pcgo: function () { if (S.sending) return; closeSheet(true); closeDrawer(true); submitBook(true); },
   resend: function () { closeSheet(); if (S.view === 'change') submitChange(); else submitBook(); },
   unpick: function (b) {
     if (S.sending) return;                         /* đang gửi: không sửa lựa chọn (lệnh đang bay là lựa chọn cũ) */

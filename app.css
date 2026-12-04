@@ -704,6 +704,10 @@ svg{display:block;flex:none}
 .sh-two .btn{width:100%;padding:0 12px}
 /* vẽ lại tại chỗ (đổi lựa chọn / state mới): không chạy lại hiệu ứng trồi lên */
 .drawer.on.rr .dr-h,.drawer.on.rr .dr-sec{animation:none}
+/* lời hỏi nhịp gói (desktop): tiêu đề hai dòng cỡ tiêu đề phụ, nút cạnh nhau ngay dưới biểu đồ */
+.drawer.pq .dr-h{align-items:flex-start}
+.drawer.pq .dr-h h2{font-size:28px;line-height:32px}
+.drawer.pq .sh-b{font-size:16px;line-height:22px}
 
 /* bảng Tập đôi (gói 1:2): lời mời cho mình · từng buổi 1:2 · chọn bạn để mời */
 .pr-sub{margin-top:-12px;font-family:var(--mono);font-size:10px;line-height:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--than);text-wrap:balance}

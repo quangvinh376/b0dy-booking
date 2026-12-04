@@ -83,6 +83,18 @@ async function mini(t) {
     return { segs: vis.join(','), l: e.querySelector('.pm-l').textContent, sr: e.querySelector('.pm-sr').textContent, h: Math.round(document.querySelector('#mNote .mnt').getBoundingClientRect().height) };
   });
 }
+/** lời hỏi lần 2 (ngăn kéo desktop · cửa sổ chi tiết mobile) + trạng thái: còn ở bảng đặt, số buổi đã gửi */
+async function ask(t) {
+  return t.page.evaluate(desk => {
+    const h = document.querySelector(desk ? '#drawer' : '#sheet'), on = !!(h && !h.hidden && h.classList.contains('on'));
+    const sp = x => (x || '').replace(/\u00a0/g, ' '), L = window.__lt.S;
+    return { open: on, view: L.view, n: L.st.mine.sessions.length, picks: L.picks.length,
+             t: on ? sp(h.querySelector('h2').textContent) : '', b: on ? sp((h.querySelector('.sh-b') || {}).textContent) : '',
+             chart: !!(on && h.querySelector('.pc')), main: on ? ((h.querySelector('.btn-chinh') || {}).textContent || '') : '',
+             btns: on ? Array.from(h.querySelectorAll('[data-a="pcmore"],[data-a="pcgo"]')).map(b => b.textContent).join('|') : '' };
+  }, t.desk);
+}
+const closeAsk = t => t.page.locator(t.desk ? '#drawer [data-a="closedrawer"]' : '#sheet .sh-h [data-a="closesheet"]').click();
 const pkText = page => page.evaluate(() => (document.querySelector('#pkList') || {}).textContent || '');
 const near = (a, b) => Math.abs(a - b) <= 1.2;
 async function note(t) {
@@ -162,9 +174,25 @@ async function tier1(browser, server, mobile) {
   n = await note(t);
   if (!mobile) { c = await chart(t); ok('bỏ chọn về 2: câu cũ + khoảng Acid trở lại', /Mỗi tuần 3 buổi/.test(n.t) && near(c.gapW, 25) && near(c.ring, 50), [n, c]); }
   else { m = await mini(t); ok('bỏ chọn về 2: câu cũ + ô Acid trở lại', /Mỗi tuần 3 buổi/.test(n.t) && m && m.segs === 'on,on,,x-', [n, m]); }
-  /* đặt 2 buổi → màn "Đã đặt lịch" có dòng "Thêm 1 buổi để đúng nhịp" (đúng lúc khách còn trên trang) · "Xong" → phiếu thường vẫn có */
+  /* lời nhắc lần 2 (chủ studio 04/12 14:39): bấm Đặt khi mới 2 / 3 buổi → hỏi trước khi gửi */
+  await page.locator(t.desk ? '#cta' : '#ctaM').click(); await sleep(800);
+  let q = await ask(t);
+  ok('bấm Đặt với 2 / 3 buổi: hỏi lại trước khi gửi (' + (mobile ? 'cửa sổ chi tiết' : 'ngăn kéo có màn che') + '), chưa gửi gì', q.open && q.view === 'book' && q.n === 0 && q.picks === 2, q);
+  ok('lời hỏi: "Tuần này 2 buổi, thiếu 1 buổi so với nhịp." · "Giữ 2 buổi mỗi tuần, đến 24.12 dư 7 buổi." · có biểu đồ',
+     q.t === 'Tuần này 2 buổi, thiếu 1 buổi so với nhịp.' && q.b === 'Giữ 2 buổi mỗi tuần, đến 24.12 dư 7 buổi.' && q.chart, q);
+  ok('nút: "Chọn thêm 1 buổi" (chính, Acid) · "Vẫn đặt 2 buổi"', q.btns === 'Chọn thêm 1 buổi|Vẫn đặt 2 buổi' && q.main === 'Chọn thêm 1 buổi', q);
+  await closeAsk(t); await sleep(600);
+  n = await note(t); q = await ask(t);
+  ok('đóng không chọn: lời hỏi nằm lại trên ' + (mobile ? 'thẻ' : 'sàn') + (mobile ? '' : ' (kèm hai nút)') + ', vẫn 2 buổi đang chọn, chưa gửi',
+     !q.open && n && /^Tuần này 2 buổi, thiếu 1 buổi so với nhịp/.test(n.t) && (mobile || n.btn) && q.picks === 2 && q.n === 0, [n, q]);
+  await pick(t, '2026-10-21', 19); await sleep(800);
+  n = await note(t);
+  ok('chọn thêm một ô: lời hỏi tự gỡ → "Tuần này 3 buổi, đúng nhịp"', n && /^Tuần này 3 buổi, đúng nhịp/.test(n.t), n);
+  await pick(t, '2026-10-21', 19); await sleep(800);
+  /* đặt 2 buổi → không hỏi lại trong tuần → màn "Đã đặt lịch" có dòng "Thêm 1 buổi để đúng nhịp" · "Xong" → phiếu thường vẫn có */
   await page.locator(t.desk ? '#cta' : '#ctaM').click();
   await waitView(page, 'ticket'); await sleep(900);
+  ok('bấm Đặt lần nữa (đã hỏi tuần này): gửi luôn, không hỏi lại', await page.evaluate(() => window.__lt.S.st.mine.sessions.length === 2));
   const ln0 = await page.evaluate(() => { const b = document.querySelector('#prLine .prl'); return b ? { t: b.textContent, a: b.dataset.a, v: window.__lt.S.tkVariant } : null; });
   ok('vừa đặt 2 buổi (màn "Đã đặt lịch"): "Thêm 1 buổi để đúng nhịp"', ln0 && ln0.t === 'Thêm 1 buổi để đúng nhịp' && ln0.a === 'goadd' && ln0.v !== 'home', ln0);
   await page.locator('[data-a="tkdone"] >> visible=true').first().click(); await sleep(1200);
@@ -226,11 +254,42 @@ async function tier2(browser, server, mobile) {
     ok('cửa sổ chi tiết bậc 2: thang 0 … 5 · vạch Tối đa 80 % · vòng 80 % · chú giải có "Tối đa"', c && c.labels.join('|') === 'Cần 5|0|1|2|3|4|5' && near(c.mx, 80) && near(c.ring, 80) && near(c.gapW, 20) && c.lg === '4 tuần qua|Tuần này|Cần|Tối đa|Còn thiếu', c);
     await page.locator('#sheet [data-a="closesheet"] >> visible=true').first().click(); await sleep(400);
   }
+  /* lời nhắc lần 2 bậc 2: còn 3 buổi (dưới tối đa 4) → hỏi · "Chọn thêm 1 buổi" → về bảng */
+  await pick(t, '2026-10-24', 19); await sleep(500);
+  await page.locator(t.desk ? '#cta' : '#ctaM').click(); await sleep(800);
+  let q = await ask(t);
+  ok('bậc 2 · bấm Đặt với 3 buổi: hỏi "Tuần này 3 buổi, còn thêm được 1 buổi." · "Giữ 3 buổi mỗi tuần, đến 15.11 dư 7 buổi. Đặt 4 buổi mỗi tuần còn dư 3 buổi."',
+     q.open && q.n === 0 && q.t === 'Tuần này 3 buổi, còn thêm được 1 buổi.' && q.b === 'Giữ 3 buổi mỗi tuần, đến 15.11 dư 7 buổi. Đặt 4 buổi mỗi tuần còn dư 3 buổi.' && q.btns === 'Chọn thêm 1 buổi|Vẫn đặt 3 buổi', q);
+  await page.locator((t.desk ? '#drawer' : '#sheet') + ' [data-a="pcmore"]').click(); await sleep(700);
+  n = await note(t); q = await ask(t);
+  ok('"Chọn thêm 1 buổi": đóng lời hỏi, về thẻ nhịp bậc 2, vẫn 3 buổi đang chọn, chưa gửi', !q.open && q.view === 'book' && q.picks === 3 && q.n === 0 && /vẫn dư 3 buổi/.test(n.t), [n, q]);
+  await pick(t, '2026-10-24', 19); await sleep(500);
   await page.locator(t.desk ? '#cta' : '#ctaM').click();
   await waitView(page, 'ticket'); await sleep(800);
+  ok('chọn đủ 4 rồi bấm Đặt: gửi luôn (đã đủ tối đa, không hỏi)', await page.evaluate(() => window.__lt.S.st.mine.sessions.length === 4));
   ok('màn "Đã đặt lịch" bậc 2: không có dòng nhịp', await page.evaluate(() => document.querySelector('#prLine').textContent === ''));
   await page.locator('[data-a="tkdone"] >> visible=true').first().click(); await sleep(1200);
   ok('phiếu bậc 2: không có dòng nhịp', await page.evaluate(() => document.querySelector('#prLine').textContent === ''));
+  ok('không lệnh nào ra máy chủ thật · 0 lỗi console / CSP', t.hits === 0 && t.errs.length === 0, t.errs);
+  await t.ctx.close();
+}
+
+/* "Vẫn đặt 2 buổi": gửi đúng 2 buổi → màn "Đã đặt lịch" + dòng "Thêm 1 buổi để đúng nhịp" */
+async function askGo(browser, server, mobile) {
+  console.log('\n== lời nhắc lần 2 · "Vẫn đặt" · ' + (mobile ? 'mobile 320 × 568' : 'desktop 960 × 700') + ' ==');
+  const t = await open(browser, server, mobile), page = t.page;
+  if (mobile) await page.setViewportSize({ width: 320, height: 568 }); else await page.setViewportSize({ width: 960, height: 700 });
+  await login(t, 'bao ngan', '1515');
+  await waitView(page, 'book'); await sleep(900);
+  await pick(t, '2026-10-20', 19); await pick(t, '2026-10-23', 19);
+  await page.locator(t.desk ? '#cta' : '#ctaM').click(); await sleep(800);
+  let q = await ask(t);
+  const fit = await page.evaluate(desk => { const h = document.querySelector(desk ? '#drawer' : '#sheet'); const b = h.querySelector('[data-a="pcgo"]').getBoundingClientRect(); return { sw: document.documentElement.scrollWidth, vw: innerWidth, bottom: Math.round(b.bottom), vh: innerHeight, bh: Math.round(b.height) }; }, t.desk);
+  ok('lời hỏi vừa màn (nút trong màn, cao ≥ 44 px, không tràn ngang)', q.open && fit.sw === fit.vw && fit.bottom <= fit.vh && fit.bh >= 44, fit);
+  await page.locator((t.desk ? '#drawer' : '#sheet') + ' [data-a="pcgo"]').click();
+  await waitView(page, 'ticket'); await sleep(900);
+  const r = await page.evaluate(() => ({ n: window.__lt.S.st.mine.sessions.length, ln: (document.querySelector('#prLine .prl') || {}).textContent || '', dr: !document.querySelector('#drawer.on,#sheet.on') }));
+  ok('"Vẫn đặt 2 buổi": gửi 2 buổi → màn "Đã đặt lịch" có "Thêm 1 buổi để đúng nhịp", lời hỏi đã đóng', r.n === 2 && r.ln === 'Thêm 1 buổi để đúng nhịp' && r.dr, r);
   ok('không lệnh nào ra máy chủ thật · 0 lỗi console / CSP', t.hits === 0 && t.errs.length === 0, t.errs);
   await t.ctx.close();
 }
@@ -284,6 +343,8 @@ async function gate(browser, server) {
     await tier1(browser, server, true);
     await tier2(browser, server, false);
     await tier2(browser, server, true);
+    await askGo(browser, server, false);
+    await askGo(browser, server, true);
     await others(browser, server);
     await gate(browser, server);
   } catch (e) { fail++; console.log('  FAIL  lỗi chạy test: ' + (e && e.stack || e)); }
