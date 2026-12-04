@@ -35,6 +35,23 @@ ID hai file Google Sheets: `BA_ID` (file BA: MEMBERS · SESSION LOG · TRIAL · 
 
 ## Đang ở đâu (04/12/2026)
 
+- **1.10.1 · nhịp gói: LỜI NHẮC LẦN 2, CHỈ Ở QC** (chủ studio 04/12 14:39: khách vẫn chọn ít hơn "cần" thì không có gì nhắc lại → chọn
+  "Cửa sổ nhắc khi bấm Đặt"). `paceAsk` / `openPaceq` (`app.js`): bấm Đặt / Thêm khi số buổi tuần này (`paceCount`) < cần (bậc 2: < 4), còn
+  chọn thêm được (giới hạn lượt + ngày còn ô trống `freeDays`) và giữ số buổi này mỗi tuần thì dư ≥ 2 → hỏi **một lần mỗi tuần** (LS `lt_pcq`
+  = mã | tuần, ghi lúc hỏi; bấm Đặt lần nữa là gửi luôn). Điện thoại: cửa sổ chi tiết; desktop: ngăn kéo phải (`.drawer.pq`) có màn che —
+  để lần bấm thứ hai không lọt qua khi chưa đọc. Nội dung: "Tuần này 2 buổi, thiếu 1 buổi so với nhịp." · "Giữ 2 buổi mỗi tuần, đến 24.12
+  dư 7 buổi." (bậc 2: "Tuần này 3 buổi, còn thêm được 1 buổi." · "… Đặt 4 buổi mỗi tuần còn dư 3 buổi.") + biểu đồ + chú giải · "Chọn thêm N
+  buổi" (chính, Acid) · "Vẫn đặt k buổi" (màn Thêm buổi: "Vẫn thêm j buổi"). Đóng không chọn → lời hỏi nằm lại trên sàn (kèm 2 nút) / thẻ;
+  chọn thêm ô → tự gỡ. Máy chủ (parity): `pace` thêm `left` (còn, kể cả buổi tuần này đã đánh dấu) · `rest` (ngày từ T2 tuần đặt tới hạn) →
+  dư theo k = round(left − k × rest ÷ 7). Chữ mới chờ soát: hai câu hỏi trên + nhãn hai nút.
+  Test: `gas_lt` 420 · parity 473 (1107 lượt giống hệt) · concurrency 37 · robust 86 · http 13 · live 25 · story 37 · realdata 17 · `ke_core`
+  3115 · `coach_cases` mục 25 thêm left / rest (tính tay) · ui_pace 92 (thêm: hỏi trước khi gửi, đóng không chọn, chọn thêm tự gỡ, không hỏi
+  lại trong tuần, "Chọn thêm", "Vẫn đặt" 960 × 700 + 320 × 568, bậc 2) · ui_states 119 · ui_qc 84 · ui_duo 48 · ui_live 28 · ui_notice 110 ·
+  ui_smoke 24 · ui_sw 8 · ui_peak 71 · ui_ke 126 · ui_tk3d 81 · ui_png 93 · rv_* PASS (b0b.js không đổi, không chạy lại `b0b_check`).
+  Deploy trang: `main` `7f5b828` (10 tệp SHA-256 khớp raw) · Pages success 15:17:56 · trang thật (Claude in Chrome) index · app.js · app.css ·
+  sw.js · ke.html khớp commit, `__lt.ver` 1.10.1, 5 thẻ `?v=1.10.1`, bộ đệm SW chỉ `lt-1.10.1`, không thẻ / lời hỏi nhịp, `lt_ping` pending 0,
+  không lỗi console của trang. Worker thật vẫn `1ce87d6`, Apps Script V44.
+
 - **1.10.0 · NHỊP GÓI, CHỈ Ở QC** (chủ studio 04/12: khách tập tempo chậm, có nguy cơ dư buổi khi hết hạn phải thấy cần tăng tần suất ·
   "hãy tư duy giải pháp thiết kế trước, tôi duyệt thì mới đưa lên live" → chọn phương án "Đúng lúc đặt lịch"; 13:31 điện thoại nhỏ không
   đặt biểu đồ đầy đủ bên ngoài; 13:35 tự kiểm visibility / UX theo mục đích sản phẩm). **Luật cứng: không bao giờ có chức năng "nhắn coach"**
