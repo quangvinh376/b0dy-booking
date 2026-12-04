@@ -28,6 +28,7 @@ export const LT = {
   LEAD: 12 * 3600e3,                                 // đặt muộn / thêm buổi / khung mới khi đổi lịch / mời: cách hiện tại ≥ 12 giờ
   CHG_LEAD: 24 * 3600e3,                             // đổi lịch: buổi đang có phải cách hiện tại ≥ 24 giờ (chủ studio chốt 22/10, khớp hợp đồng)
   MIN: 2, MAX: 4, CHANGES: 2,
+  PACE_DAYS: 28, PACE_MIN: 14, PACE_OVER: 2,              // nhịp gói (04/12, bản QC): 28 ngày gần nhất · cần ≥ 14 ngày dữ liệu · nhắc khi dư dự kiến ≥ 2 buổi
   CAP: 4,                                            // dự phòng khi ⚙️ 2 không có "Sức chứa tối đa / khung"
   REMEMBER: 60 * 864e5, SESSION: 12 * 3600e3,        // nhớ máy 60 ngày · không nhớ thì 12 giờ
   FAILS: 5, LOCK_S: 15 * 60, MEMBER_FAILS: 20,       // sai 5 lần → khoá máy 15 phút · sai 20 lần/giờ trên một tên → khoá tên
@@ -443,7 +444,14 @@ export function marksLayout(top) {
   if (!hd) return null;
   return { first: hd.r + 2, cD: hd.h.indexOf('ngay'), cN: hd.h.indexOf('hoc vien'), cS: hd.h.indexOf('trang thai') };
 }
-/** SESSION LOG → điểm danh của tuần: {"Họ tên|yyyy-MM-dd": "done" | "absent"}. cols = [ngày[], tên[], trạng thái[]] */
+/** Ngày cần đọc điểm danh: 28 ngày trước hôm nay (nhịp gói) + 7 ngày của tuần đang đặt (trạng thái buổi trên phiếu). */
+export function marksDays(ctx) {
+  const out = [], seen = {};
+  for (let i = LT.PACE_DAYS; i >= 1; i--) { const d = addDays(ctx.today, -i); seen[d] = 1; out.push(d); }
+  ctx.days.forEach(d => { if (!seen[d]) out.push(d); });
+  return out;
+}
+/** SESSION LOG → điểm danh của các ngày `days`: {"Họ tên|yyyy-MM-dd": "done" | "absent"}. cols = [ngày[], tên[], trạng thái[]] */
 export function marksFrom(cols, days) {
   const out = {}, inWeek = {};
   days.forEach(d => { inWeek[d] = 1; });
@@ -930,6 +938,35 @@ export function duoState(ctx, person, env, m, list) {
     .sort((a, b) => a.short.localeCompare(b.short, 'vi') || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
   return { duoHours: LT.DUO_HOURS, wait: wait, pairs: pairs, invOut: invOut, invIn: invIn, peers: peers };
 }
+/**
+ * Nhịp gói (chủ studio chốt 04/12): khách đang tập chậm hơn nhịp cần để dùng hết buổi trước hạn. marks: điểm danh marksDays(ctx).
+ *  · nhịp = buổi đã trừ gói (Đã tập + Vắng) trong 28 ngày trước hôm nay ÷ số ngày × 7; gói bắt đầu chưa tới 28 ngày thì tính từ ngày bắt
+ *    đầu, cần ít nhất 14 ngày.
+ *  · tuần còn lại = số ngày từ thứ Hai tuần đang đặt tới ngày hết hạn (tính cả hai đầu) ÷ 7; buổi còn tính từ thứ Hai đó (cộng lại các
+ *    buổi trong tuần đã trừ gói tới hôm nay).
+ *  · cần = buổi còn ÷ tuần còn lại, làm tròn lên · dư = buổi còn − nhịp × tuần còn lại, làm tròn.
+ * Trả null khi không nhắc: dư dưới 2 · không có hạn / hạn rơi vào tuần đang đặt (nhường thông báo "Gói hết hạn") · chưa đủ 14 ngày.
+ * Có nhắc: {rate (buổi / tuần, 2 số lẻ), days (số ngày tính nhịp), need (≤ LT.MAX), over}; tập 4 buổi mỗi tuần vẫn dư ≥ 1 buổi (bậc 2):
+ * need > LT.MAX và over4 = số buổi dư khi tập 4 buổi mỗi tuần.
+ */
+export function paceOf(ctx, person, marks) {
+  if (!person.exp || !(person.left > 0) || person.exp <= ctx.days[ctx.days.length - 1]) return null;
+  const to = addDays(ctx.today, -1);
+  let from = addDays(ctx.today, -LT.PACE_DAYS);
+  if (person.start && person.start > from) from = person.start;
+  const span = Math.round((dayMs(to) - dayMs(from)) / 864e5) + 1;
+  if (span < LT.PACE_MIN) return null;
+  let used = 0, back = 0;
+  for (let d = from; d <= to; d = addDays(d, 1)) if (marks[person.name + '|' + d]) used++;
+  ctx.days.forEach(d => { if (d <= ctx.today && marks[person.name + '|' + d]) back++; });
+  const left = person.left + back, days = Math.round((dayMs(person.exp) - dayMs(ctx.mon)) / 864e5) + 1;
+  const over = Math.round(left - used * days / span);
+  if (over < LT.PACE_OVER) return null;
+  const need = Math.ceil(left * 7 / days), over4 = Math.round(left - LT.MAX * days / 7);
+  const out = { rate: Math.round(used * 700 / span) / 100, days: span, need: Math.min(need, LT.MAX), over: over };
+  if (over4 >= 1) { out.need = need; out.over4 = over4; }
+  return out;
+}
 /** Gói thông tin trả cho trình duyệt (không có SĐT; tên người khác chỉ có ở phần gói 1:2 — bạn tập cùng coach). list: danh sách
     hội viên còn hiệu lực (gói 1:2 cần để lấy tên gọi + danh sách mời). */
 export function stateOf(ctx, person, env, m, marks, list) {
@@ -962,6 +999,9 @@ export function stateOf(ctx, person, env, m, marks, list) {
   /* gói ban ngày: các khung được đặt — trang chỉ hiện các hàng này (+ giờ của buổi đã đặt trước khi đổi gói); máy chủ cũ không gửi
      → trang như trước, máy chủ vẫn chặn (why → thap_diem) */
   if (person.off) out.offpeak = { hours: LT.OFF_HOURS };
+  /* nhịp gói: chỉ số của chính hội viên; trang chỉ hiện khi bật (PACE_LIVE) hoặc ở chế độ QC */
+  const pace = paceOf(ctx, person, marks);
+  if (pace) out.pace = pace;
   return out;
 }
 /** Màn công khai (chưa xác minh): thông tin tuần để hiện tìm tên hoặc đếm ngược. sched / list: lịch coach + hội viên còn gói (anyOpen). */

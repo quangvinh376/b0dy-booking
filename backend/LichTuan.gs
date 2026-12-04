@@ -27,6 +27,7 @@ var LT = {
   LEAD: 12 * 3600e3,                                 // đặt muộn / thêm buổi / khung mới khi đổi lịch / mời: cách hiện tại ≥ 12 giờ
   CHG_LEAD: 24 * 3600e3,                             // đổi lịch: buổi đang có phải cách hiện tại ≥ 24 giờ (chủ studio chốt 22/10, khớp hợp đồng)
   MIN: 2, MAX: 4, CHANGES: 2,
+  PACE_DAYS: 28, PACE_MIN: 14, PACE_OVER: 2,              // nhịp gói (04/12, bản QC): 28 ngày gần nhất · cần ≥ 14 ngày dữ liệu · nhắc khi dư dự kiến ≥ 2 buổi
   CAP: 4,                                            // dự phòng khi ⚙️ 2 không có "Sức chứa tối đa / khung"
   REMEMBER: 60 * 864e5, SESSION: 12 * 3600e3,        // nhớ máy 60 ngày · không nhớ thì 12 giờ
   FAILS: 5, LOCK_S: 15 * 60, MEMBER_FAILS: 20,       // sai 5 lần → khoá máy 15 phút · sai 20 lần/giờ trên một tên → khoá tên
@@ -414,7 +415,14 @@ function ltCanonRows_(rows, persons) {
 }
 function ltAssign_(o, a, b) { var k; for (k in a) o[k] = a[k]; for (k in b) o[k] = b[k]; return o; }
 
-/** SESSION LOG → điểm danh của tuần: {"Họ tên|yyyy-MM-dd": "done" | "absent"} */
+/** Ngày cần đọc điểm danh: 28 ngày trước hôm nay (nhịp gói) + 7 ngày của tuần đang đặt (trạng thái buổi trên phiếu). */
+function ltMarksDays_(ctx) {
+  var out = [], seen = {}, i, d;
+  for (i = LT.PACE_DAYS; i >= 1; i--) { d = ltAdd_(ctx.today, -i); seen[d] = 1; out.push(d); }
+  ctx.days.forEach(function (x) { if (!seen[x]) out.push(x); });
+  return out;
+}
+/** SESSION LOG → điểm danh của các ngày `days`: {"Họ tên|yyyy-MM-dd": "done" | "absent"} */
 function ltMarks_(days) {
   var ss = ltBa_(), sh = ss.getSheetByName('SESSION LOG'), out = {};
   if (!sh) return out;
@@ -903,6 +911,28 @@ function ltPeerIds_(st) {
   });
   return st;
 }
+/**
+ * Nhịp gói (chủ studio chốt 04/12) — giống paceOf (core.js): nhịp 28 ngày gần nhất (Đã tập + Vắng; gói mới tính từ ngày bắt đầu, cần
+ * ≥ 14 ngày) · tuần còn lại từ thứ Hai tuần đang đặt tới hạn · cần = buổi còn ÷ tuần còn lại (làm tròn lên) · dư = buổi còn − nhịp × tuần
+ * còn lại. null khi dư < 2, không có hạn, hạn trong tuần đang đặt, chưa đủ 14 ngày. Bậc 2 (4 buổi mỗi tuần vẫn dư ≥ 1): need > LT.MAX, over4.
+ */
+function ltPaceOf_(ctx, person, marks) {
+  if (!person.exp || !(person.left > 0) || person.exp <= ctx.days[ctx.days.length - 1]) return null;
+  var to = ltAdd_(ctx.today, -1), from = ltAdd_(ctx.today, -LT.PACE_DAYS), d;
+  if (person.start && person.start > from) from = person.start;
+  var span = Math.round((ltDayMs_(to) - ltDayMs_(from)) / 864e5) + 1;
+  if (span < LT.PACE_MIN) return null;
+  var used = 0, back = 0;
+  for (d = from; d <= to; d = ltAdd_(d, 1)) if (marks[person.name + '|' + d]) used++;
+  ctx.days.forEach(function (x) { if (x <= ctx.today && marks[person.name + '|' + x]) back++; });
+  var left = person.left + back, days = Math.round((ltDayMs_(person.exp) - ltDayMs_(ctx.mon)) / 864e5) + 1;
+  var over = Math.round(left - used * days / span);
+  if (over < LT.PACE_OVER) return null;
+  var need = Math.ceil(left * 7 / days), over4 = Math.round(left - LT.MAX * days / 7);
+  var out = { rate: Math.round(used * 700 / span) / 100, days: span, need: Math.min(need, LT.MAX), over: over };
+  if (over4 >= 1) { out.need = need; out.over4 = over4; }
+  return out;
+}
 /** Gói thông tin trả cho trình duyệt (không có SĐT; tên người khác chỉ có ở phần gói 1:2 — bạn tập cùng coach). persons: danh sách
     hội viên còn hiệu lực (gói 1:2 cần để lấy tên gọi + danh sách mời). */
 function ltStateOf_(ctx, person, env, mine, marks, persons) {
@@ -934,6 +964,9 @@ function ltStateOf_(ctx, person, env, mine, marks, persons) {
   if (ltIsDuo_(person.kind)) out.duo = ltDuoState_(ctx, person, env, mine, persons);
   /* gói ban ngày: các khung được đặt — trang chỉ hiện các hàng này (+ giờ của buổi đã đặt trước khi đổi gói) */
   if (person.off) out.offpeak = { hours: LT.OFF_HOURS };
+  /* nhịp gói: chỉ số của chính hội viên; trang chỉ hiện khi bật (PACE_LIVE) hoặc ở chế độ QC */
+  var pace = ltPaceOf_(ctx, person, marks);
+  if (pace) out.pace = pace;
   return out;
 }
 
@@ -1031,7 +1064,7 @@ function ltLoadState_(ctx, person, persons) {
   var closed = ltClosedNow_(), cap = ltCapNow_(), sched = ltCached_('lt:sc2', 60, ltSched_);
   var rows = ltCanonRows_(ltLogRows_(ltLogSheet_()), persons);   /* mã cũ của khách gia hạn → khoá hiện tại */
   var trials = ltCached_('lt:tr2:' + ctx.key, 30, function () { return ltTrials_(ctx.days); });   /* tr2: mỗi khung là danh sách coach (bản cũ: số) */
-  var marks = ltCached_('lt:mk:' + ctx.key, 60, function () { return ltMarks_(ctx.days); });
+  var marks = ltCached_('lt:mk2:' + ctx.key + ':' + ctx.today, 60, function () { return ltMarks_(ltMarksDays_(ctx)); });   /* mk2 (04/12): thêm 28 ngày trước hôm nay */
   if (persons) ltSnapshot_(persons, cap, ctx.now);
   return ltPeerIds_(ltStateOf_(ctx, person, ltEnv_(ctx, rows, trials, closed, cap, sched), ltMine_(rows, person, ctx), marks, persons));
 }
@@ -1230,7 +1263,7 @@ function ltLocked_(pre, p, write) {
     lock.releaseLock();
   }
   if (!trials) trials = ltTrials_(ctx.days);
-  var st = ltPeerIds_(ltStateOf_(ctx, pre.me, ltEnv_(ctx, rows, trials, pre.closed, pre.cap, pre.sched), ltMine_(rows, pre.me, ctx), ltMarks_(ctx.days), pre.persons));
+  var st = ltPeerIds_(ltStateOf_(ctx, pre.me, ltEnv_(ctx, rows, trials, pre.closed, pre.cap, pre.sched), ltMine_(rows, pre.me, ctx), ltMarks_(ltMarksDays_(ctx)), pre.persons));
   if (res.dup) st.dup = true;
   if (!res.ok) {
     st.ok = false;

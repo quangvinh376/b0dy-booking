@@ -1,0 +1,294 @@
+/* Nhịp gói (chủ studio chốt 04/12) — chạy trên chế độ QC (?qc · máy chủ giả = mã Worker thật · SESSION LOG giả có lịch sử tập 5 tuần).
+   Khúc Bảo Ngân 1515 (bậc 1: nhịp 2, cần 3, dư 7, hạn 24.12) · Đàm Thục Nghi 1616 (bậc 2: cần 5, tập 4 buổi mỗi tuần vẫn dư 3, hạn 15.11).
+   Kiểm: desktop — thẻ thông báo trên sàn + biểu đồ một hàng · chấm / vạch / vòng / khoảng Acid đúng vị trí · vòng chạy theo số buổi đang
+   chọn mà thẻ không vẽ lại · thẻ buổi tuỳ chọn cột trái nói lý do ("Để đúng nhịp" · "Để bớt dư"). Mobile (13:31: không đặt biểu đồ đầy đủ
+   bên ngoài) — thẻ bản mini: tiêu đề + dải ô tuần này + "2 / 3 buổi" (đổi theo từng lần chọn, thẻ không vẽ lại); chạm → cửa sổ chi tiết có
+   biểu đồ đầy đủ (thang số 0 … M) + chú giải. Chọn đủ → "Tuần này 3 buổi, đúng nhịp" · bỏ chọn → về câu cũ · bậc 2 chỉ nêu con số (không
+   nút), chọn 4 vẫn còn phần thiếu · phiếu (bậc 1, cả màn "Đã đặt lịch"): "Thêm 1 buổi để đúng nhịp" → luồng Thêm buổi · thêm đủ → dòng biến
+   mất · bậc 2: phiếu không có dòng · số và "buổi" dính nhau (nbsp) · hội viên khác không có thẻ · đặt muộn (giữa tuần) thắng nhịp gói ·
+   trang thật (không ?qc): máy chủ có gửi pace nhưng trang KHÔNG hiện (PACE_LIVE false) · 0 lỗi console / CSP.
+   node test/ui_pace.js */
+'use strict';
+const { chromium } = require('playwright');
+const { startServer, backend, attach, vn, API } = require('./ui_harness');
+
+const EXE = require('./pw_exe');
+const ARGS = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+let pass = 0, fail = 0;
+function ok(label, cond, extra) {
+  if (cond) { pass++; console.log('  PASS  ' + label); }
+  else { fail++; console.log('  FAIL  ' + label + (extra !== undefined ? '  ' + JSON.stringify(extra).slice(0, 700) : '')); }
+}
+async function until(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 < (ms || 6000)) { try { if (await fn()) return true; } catch (e) { /* trang đang chuyển */ } await sleep(100); } return false; }
+
+async function open(browser, server, mobile, scen) {
+  const ctx = await browser.newContext(mobile ? { viewport: { width: 393, height: 852 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }
+                                              : { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
+  const page = await ctx.newPage();
+  const t = { page, ctx, errs: [], hits: 0, desk: !mobile };
+  page.on('pageerror', e => t.errs.push('pageerror: ' + e.message));
+  page.on('console', m => { if (m.type() === 'error') t.errs.push('console: ' + m.text()); });
+  await page.route(API + '**', r => { t.hits++; r.abort(); });
+  await page.goto(server.url + 'img/favicon.svg');
+  await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
+  await page.goto(server.url + '?qc&tk3d=0');
+  await page.waitForSelector('.qc-tab');
+  if (scen) {
+    await page.click('.qc-tab'); await page.waitForSelector('#qcp:not([hidden])');
+    await Promise.all([page.waitForEvent('load'), page.click('#qcp [data-qc="scn"][data-k="' + scen + '"]')]);
+    await page.waitForSelector('.qc-tab'); await sleep(300);
+  }
+  return t;
+}
+const view = page => page.evaluate(() => window.__lt.S.view);
+async function waitView(page, v, ms) { await page.waitForFunction(x => window.__lt && window.__lt.S.view === x && !document.querySelector('.page.leave-fwd,.page.leave-back'), v, { timeout: ms || 8000 }); }
+async function login(t, q, pin) {
+  const page = t.page;
+  await waitView(page, 'find');
+  await page.fill('#q', q);
+  await page.waitForSelector('.rrow');
+  await page.locator('.rrow').first().click();
+  await waitView(page, 'verify');
+  await page.focus('#pin');
+  await page.keyboard.type(pin);
+  await page.locator(t.desk ? '#vgo' : '#vgoM').click();
+}
+async function signOut(page) {
+  await page.evaluate(() => { [localStorage, sessionStorage].forEach(s => Object.keys(s).filter(k => k.indexOf('qc:') === 0 && k !== 'qc:lt_dev').forEach(k => s.removeItem(k))); });
+  await page.reload(); await page.waitForSelector('.qc-tab');
+}
+const pick = async (t, d, h) => { await t.page.locator('#wkb .c[data-d="' + d + '"][data-h="' + h + '"] >> visible=true').first().click(); await sleep(150); };
+
+/** biểu đồ đang hiện (desktop: sàn · mobile: cửa sổ chi tiết): vị trí theo % chiều rộng thang, đo bằng hình thật (getBoundingClientRect) */
+async function chart(t, sel) {
+  return t.page.evaluate(sel => {
+    const e = document.querySelector(sel);
+    if (!e) return null;
+    const tr = e.querySelector('.pc-t').getBoundingClientRect(), x = el => { const r = el.getBoundingClientRect(); return Math.round((r.left + r.width / 2 - tr.left) / tr.width * 1000) / 10; };
+    const ac = e.querySelector('.pc-ac').getBoundingClientRect(), rg = e.querySelector('.pc-rw');
+    return { dot: x(e.querySelector('.pc-dt')), need: x(e.querySelector('.pc-nd')), ring: x(e.querySelector('.pc-rg')), ringOn: getComputedStyle(rg).opacity === '1',
+             gap0: Math.round((ac.left - tr.left) / tr.width * 1000) / 10, gapW: Math.round(ac.width / tr.width * 1000) / 10,
+             mx: e.querySelector('.pc-mx') ? x(e.querySelector('.pc-mx')) : null,
+             labels: Array.from(e.querySelectorAll('.pc-lt,.pc-lb')).map(l => l.textContent), aria: e.getAttribute('aria-label'),
+             lg: Array.from(document.querySelectorAll('#sheet .pc-lg span')).map(l => l.textContent).join('|') };
+  }, sel || (t.desk ? '#floor .pc' : '#sheet .pc'));
+}
+/** thẻ mobile bản mini: lớp từng ô ('' = Acid còn thiếu · on = đã chọn · x = ẩn · cap = ô vượt tối đa) + số + câu đọc to; null nếu có biểu đồ đầy đủ ngoài thẻ */
+async function mini(t) {
+  return t.page.evaluate(() => {
+    const e = document.querySelector('#mNote .pm');
+    if (!e || document.querySelector('#mNote .pc')) return null;
+    const vis = Array.from(e.querySelectorAll('.pm-s i')).map(i => i.className.replace('pm-', '') + (getComputedStyle(i).display === 'none' ? '-' : ''));
+    return { segs: vis.join(','), l: e.querySelector('.pm-l').textContent, sr: e.querySelector('.pm-sr').textContent, h: Math.round(document.querySelector('#mNote .mnt').getBoundingClientRect().height) };
+  });
+}
+const pkText = page => page.evaluate(() => (document.querySelector('#pkList') || {}).textContent || '');
+const near = (a, b) => Math.abs(a - b) <= 1.2;
+async function note(t) {
+  return t.page.evaluate(desk => {
+    const sp = x => x && x.replace(/\u00a0/g, ' ');
+    if (desk) { const n = document.querySelector('#floor .nt'); return n ? { t: sp(n.querySelector('.nt-t').textContent), raw: n.querySelector('.nt-t').textContent, b: sp((n.querySelector('.nt-b') || {}).textContent), warn: n.classList.contains('warn'), btn: !!n.querySelector('button'), ic: n.querySelector('.nt-ic path') && n.querySelector('.nt-ic path').getAttribute('d') } : null; }
+    const n = document.querySelector('#mNote .mnt'), ic = n && n.querySelector(':scope>.ic path, .pcw-r>.ic path');
+    return n ? { t: sp(n.querySelector('.mnt-t').textContent), raw: n.querySelector('.mnt-t').textContent, warn: n.classList.contains('warn'), ic: ic && ic.getAttribute('d') } : null;
+  }, t.desk);
+}
+const CHECK = 'M3 12.5L9 18.5L21 5.5';
+
+async function tier1(browser, server, mobile) {
+  console.log('\n== bậc 1 · Khúc Bảo Ngân · ' + (mobile ? 'mobile 393 × 852' : 'desktop 1440 × 900') + ' ==');
+  const t = await open(browser, server, mobile), page = t.page;
+  await login(t, 'bao ngan', '1515');
+  await waitView(page, 'book'); await sleep(900);
+  let n = await note(t), c, m;
+  ok('thẻ nhịp gói: "Mỗi tuần 3 buổi để dùng hết gói"', n && n.t === (mobile ? 'Mỗi tuần 3 buổi để dùng hết gói' : 'Mỗi tuần 3 buổi để dùng hết gói.') && !n.warn, n);
+  ok('số và "buổi" dính nhau (nbsp): "3\\u00a0buổi"', n && n.raw.indexOf('3 buổi') > 0, n && n.raw);
+  if (!mobile) {
+    c = await chart(t);
+    ok('thân: "Còn 26 buổi đến 24.12. Giữ 2 buổi mỗi tuần sẽ dư 7 buổi." · không nút trong thẻ', n.b === 'Còn 26 buổi đến 24.12. Giữ 2 buổi mỗi tuần sẽ dư 7 buổi.' && !n.btn, n);
+    ok('biểu đồ: chấm 2 (50 %) · vạch cần 3 (75 %) · chưa có vòng · khoảng Acid 50 → 75 %', c && near(c.dot, 50) && near(c.need, 75) && !c.ringOn && near(c.gap0, 50) && near(c.gapW, 25), c);
+    ok('nhãn: Cần 3 · 4 tuần qua · 0 · 4', c && c.labels.join('|') === 'Cần 3|4 tuần qua|0|4', c && c.labels);
+  } else {
+    m = await mini(t);
+    ok('mobile: thẻ bản mini (không biểu đồ đầy đủ bên ngoài) · 3 ô Acid còn thiếu, ô thứ 4 ẩn · "0 / 3 buổi"', m && m.segs === ',,,x-' && m.l === '0 / 3 buổi', m);
+    ok('mobile: thẻ mini gọn (≤ 72 px) · đọc to "… đang chọn 0 buổi, cần 3 buổi."', m && m.h <= 72 && /đang chọn 0 buổi, cần 3 buổi\.$/.test(m.sr), m);
+  }
+  const sel0 = t.desk ? '#floor .pc' : '#mNote .pm', el0 = await page.evaluateHandle(s => document.querySelector(s), sel0);
+  await pick(t, '2026-10-20', 19); await sleep(500);
+  if (!mobile) {
+    c = await chart(t);
+    ok('chọn 1: vòng ở 1 (25 %), khoảng Acid từ vòng tới vạch (25 → 75 %)', near(c.ring, 25) && c.ringOn && near(c.gap0, 25) && near(c.gapW, 50), c);
+  } else {
+    m = await mini(t);
+    ok('chọn 1: ô 1 Mực, 2 ô Acid · "1 / 3 buổi"', m && m.segs === 'on,,,x-' && m.l === '1 / 3 buổi', m);
+  }
+  await pick(t, '2026-10-23', 19); await sleep(500);
+  n = await note(t);
+  if (!mobile) {
+    c = await chart(t);
+    ok('chọn 2: vòng trùng chấm (50 %), còn khoảng Acid 50 → 75 %, câu giữ nguyên', near(c.ring, 50) && near(c.gap0, 50) && near(c.gapW, 25) && /Mỗi tuần 3 buổi/.test(n.t), [c, n]);
+    ok('đọc to: "… tuần này đang chọn 2 buổi."', /cần 3 buổi, tuần này đang chọn 2 buổi\.$/.test(c.aria), c.aria);
+    const pk = await pkText(page);
+    ok('cột trái: buổi thứ 3 ghi "Để đúng nhịp" (không "Tuỳ chọn")', /Để đúng nhịp/.test(pk) && !/Tuỳ chọn/.test(pk), pk);
+  } else {
+    m = await mini(t);
+    ok('chọn 2: 2 ô Mực, 1 ô Acid · "2 / 3 buổi" · câu giữ nguyên', m && m.segs === 'on,on,,x-' && m.l === '2 / 3 buổi' && /Mỗi tuần 3 buổi/.test(n.t), [m, n]);
+  }
+  ok('chọn thêm buổi không vẽ lại thẻ (cùng phần tử ' + (mobile ? 'dải ô' : 'biểu đồ') + ')', await page.evaluate(o => o.a === document.querySelector(o.s), { a: el0, s: sel0 }));
+  if (mobile) {
+    await page.locator('#mNote .mnt').click();
+    await page.waitForSelector('#sheet.on'); await sleep(400);
+    const sh = await page.evaluate(() => ({ t: document.querySelector('#sheetT').textContent.replace(/ /g, ' '), b: ((document.querySelector('#sheet .sh-b') || {}).textContent || '').replace(/ /g, ' ') }));
+    ok('chạm thẻ → cửa sổ chi tiết: tiêu đề + "Còn 26 buổi đến 24.12. Giữ 2 buổi mỗi tuần sẽ dư 7 buổi."', sh.t === 'Mỗi tuần 3 buổi để dùng hết gói.' && sh.b === 'Còn 26 buổi đến 24.12. Giữ 2 buổi mỗi tuần sẽ dư 7 buổi.', sh);
+    c = await chart(t);
+    ok('cửa sổ chi tiết: biểu đồ đầy đủ · chấm 2 (50 %) · vòng 2 (50 %) · vạch cần 3 (75 %) · khoảng Acid 50 → 75 %', c && near(c.dot, 50) && near(c.ring, 50) && c.ringOn && near(c.need, 75) && near(c.gapW, 25), c);
+    ok('cửa sổ chi tiết: thang số (Cần 3 · 0 1 2 3 4) + chú giải "4 tuần qua · Tuần này · Cần · Còn thiếu"', c && c.labels.join('|') === 'Cần 3|0|1|2|3|4' && c.lg === '4 tuần qua|Tuần này|Cần|Còn thiếu', c);
+    await page.locator('#sheet [data-a="closesheet"] >> visible=true').first().click(); await sleep(400);
+  }
+  await pick(t, '2026-10-21', 19); await sleep(900);
+  n = await note(t);
+  ok('chọn đủ 3: "Tuần này 3 buổi, đúng nhịp" · icon dấu tích', n && n.t === (mobile ? 'Tuần này 3 buổi, đúng nhịp' : 'Tuần này 3 buổi, đúng nhịp.') && n.ic === CHECK, n);
+  if (!mobile) {
+    c = await chart(t);
+    ok('chọn đủ 3: vòng chạm vạch (75 %), hết khoảng Acid', near(c.ring, 75) && c.gapW < 0.5, c);
+    ok('thân khi đủ: "Còn 26 buổi đến 24.12, mỗi tuần 3 buổi để dùng hết gói."', n.b === 'Còn 26 buổi đến 24.12, mỗi tuần 3 buổi để dùng hết gói.', n);
+    const pk = await pkText(page);
+    ok('cột trái: buổi thứ 4 lại là "Tuỳ chọn" (đã đủ nhịp)', /Tuỳ chọn/.test(pk) && !/Để đúng nhịp/.test(pk), pk);
+  } else {
+    m = await mini(t);
+    ok('chọn đủ 3: 3 ô Mực, hết ô Acid · "3 / 3 buổi"', m && m.segs === 'on,on,on,x-' && m.l === '3 / 3 buổi', m);
+  }
+  await pick(t, '2026-10-21', 19); await sleep(900);
+  n = await note(t);
+  if (!mobile) { c = await chart(t); ok('bỏ chọn về 2: câu cũ + khoảng Acid trở lại', /Mỗi tuần 3 buổi/.test(n.t) && near(c.gapW, 25) && near(c.ring, 50), [n, c]); }
+  else { m = await mini(t); ok('bỏ chọn về 2: câu cũ + ô Acid trở lại', /Mỗi tuần 3 buổi/.test(n.t) && m && m.segs === 'on,on,,x-', [n, m]); }
+  /* đặt 2 buổi → màn "Đã đặt lịch" có dòng "Thêm 1 buổi để đúng nhịp" (đúng lúc khách còn trên trang) · "Xong" → phiếu thường vẫn có */
+  await page.locator(t.desk ? '#cta' : '#ctaM').click();
+  await waitView(page, 'ticket'); await sleep(900);
+  const ln0 = await page.evaluate(() => { const b = document.querySelector('#prLine .prl'); return b ? { t: b.textContent, a: b.dataset.a, v: window.__lt.S.tkVariant } : null; });
+  ok('vừa đặt 2 buổi (màn "Đã đặt lịch"): "Thêm 1 buổi để đúng nhịp"', ln0 && ln0.t === 'Thêm 1 buổi để đúng nhịp' && ln0.a === 'goadd' && ln0.v !== 'home', ln0);
+  await page.locator('[data-a="tkdone"] >> visible=true').first().click(); await sleep(1200);
+  const ln = await page.evaluate(() => { const b = document.querySelector('#prLine .prl'); return b ? { t: b.textContent, a: b.dataset.a } : null; });
+  ok('phiếu thường: "Thêm 1 buổi để đúng nhịp" → luồng Thêm buổi', ln && ln.t === 'Thêm 1 buổi để đúng nhịp' && ln.a === 'goadd', ln);
+  await page.locator('#prLine .prl').click();
+  await waitView(page, 'book'); await sleep(600);
+  ok('bấm dòng → màn Thêm buổi', await page.evaluate(() => window.__lt.S.addMode === true));
+  n = await note(t);
+  ok('Thêm buổi: thẻ nhịp gói thay thông báo Thêm buổi', n && /^Mỗi tuần 3 buổi/.test(n.t), n);
+  if (mobile) { m = await mini(t); ok('Thêm buổi: dải ô tính cả buổi đã đặt · "2 / 3 buổi"', m && m.segs === 'on,on,,x-' && m.l === '2 / 3 buổi' && /đang chọn 2 buổi/.test(m.sr), m); }
+  else { const pk = await pkText(page); ok('Thêm buổi: cột trái "Chọn buổi 3" (buổi bắt buộc của luồng thêm)', /Chọn buổi 3/.test(pk), pk); }
+  await pick(t, '2026-10-21', 19); await sleep(900);
+  n = await note(t);
+  ok('Thêm buổi chọn 1: "Tuần này 3 buổi, đúng nhịp"', n && /^Tuần này 3 buổi, đúng nhịp/.test(n.t) && n.ic === CHECK, n);
+  await page.locator(t.desk ? '#cta' : '#ctaM').click();
+  await waitView(page, 'ticket'); await sleep(900);
+  const ln1 = await page.evaluate(() => document.querySelector('#prLine').textContent);
+  ok('đã thêm đủ 3 buổi (màn vừa thêm): không còn dòng nhịp', ln1 === '', ln1);
+  await page.locator('[data-a="tkdone"] >> visible=true').first().click(); await sleep(1200);
+  const ln2 = await page.evaluate(() => document.querySelector('#prLine').textContent);
+  ok('phiếu thường: không còn dòng nhịp', ln2 === '', ln2);
+  ok('không lệnh nào ra máy chủ thật · 0 lỗi console / CSP', t.hits === 0 && t.errs.length === 0, t.errs);
+  await t.ctx.close();
+}
+
+async function tier2(browser, server, mobile) {
+  console.log('\n== bậc 2 · Đàm Thục Nghi · ' + (mobile ? 'mobile' : 'desktop') + ' ==');
+  const t = await open(browser, server, mobile), page = t.page;
+  await login(t, 'thuc nghi', '1616');
+  await waitView(page, 'book'); await sleep(900);
+  let n = await note(t), c, m;
+  ok('thẻ bậc 2: ' + (mobile ? '"4 buổi mỗi tuần vẫn dư 3 buổi"' : '"Đặt 4 buổi mỗi tuần, đến 15.11 vẫn dư 3 buổi."') + ' · cảnh báo',
+     n && n.t === (mobile ? '4 buổi mỗi tuần vẫn dư 3 buổi' : 'Đặt 4 buổi mỗi tuần, đến 15.11 vẫn dư 3 buổi.') && n.warn, n);
+  if (!mobile) {
+    c = await chart(t);
+    ok('thân: "Còn 19 buổi đến 15.11, mỗi tuần đặt tối đa 4 buổi." · không nút', n.b === 'Còn 19 buổi đến 15.11, mỗi tuần đặt tối đa 4 buổi.' && !n.btn, n);
+    ok('thang tới 5: chấm 2,5 (50 %) · vạch "Tối đa" 4 (80 %) · cần 5 (100 %)', c && near(c.dot, 50) && near(c.mx, 80) && near(c.need, 100), c);
+    ok('nhãn: Cần 5 · 4 tuần qua · 0 · Tối đa', c && c.labels.join('|') === 'Cần 5|4 tuần qua|0|Tối đa', c && c.labels);
+  } else {
+    m = await mini(t);
+    ok('mobile mini: 4 ô Acid + ô tách riêng phần vượt tối đa · "0 / 5 buổi"', m && m.segs === ',,,,cap' && m.l === '0 / 5 buổi', m);
+  }
+  for (const d of ['2026-10-19', '2026-10-21']) await pick(t, d, 19);
+  await sleep(500);
+  if (!mobile) { const pk = await pkText(page); ok('cột trái: buổi thứ 3 ghi "Để bớt dư"', /Để bớt dư/.test(pk) && !/Tuỳ chọn/.test(pk), pk); }
+  for (const d of ['2026-10-23', '2026-10-24']) await pick(t, d, 19);
+  await sleep(900);
+  n = await note(t);
+  if (!mobile) {
+    c = await chart(t);
+    ok('chọn 4: câu giữ nguyên (không có "đúng nhịp") · vòng ở Tối đa (80 %) · còn khoảng Acid 80 → 100 %', /vẫn dư 3 buổi/.test(n.t) && near(c.ring, 80) && near(c.gapW, 20), [n, c]);
+  } else {
+    m = await mini(t);
+    ok('chọn 4: câu giữ nguyên · 4 ô Mực + ô vượt tối đa vẫn Acid · "4 / 5 buổi"', /vẫn dư 3 buổi/.test(n.t) && m && m.segs === 'on,on,on,on,cap' && m.l === '4 / 5 buổi', [n, m]);
+    await page.locator('#mNote .mnt').click();
+    await page.waitForSelector('#sheet.on'); await sleep(400);
+    c = await chart(t);
+    ok('cửa sổ chi tiết bậc 2: thang 0 … 5 · vạch Tối đa 80 % · vòng 80 % · chú giải có "Tối đa"', c && c.labels.join('|') === 'Cần 5|0|1|2|3|4|5' && near(c.mx, 80) && near(c.ring, 80) && near(c.gapW, 20) && c.lg === '4 tuần qua|Tuần này|Cần|Tối đa|Còn thiếu', c);
+    await page.locator('#sheet [data-a="closesheet"] >> visible=true').first().click(); await sleep(400);
+  }
+  await page.locator(t.desk ? '#cta' : '#ctaM').click();
+  await waitView(page, 'ticket'); await sleep(800);
+  ok('màn "Đã đặt lịch" bậc 2: không có dòng nhịp', await page.evaluate(() => document.querySelector('#prLine').textContent === ''));
+  await page.locator('[data-a="tkdone"] >> visible=true').first().click(); await sleep(1200);
+  ok('phiếu bậc 2: không có dòng nhịp', await page.evaluate(() => document.querySelector('#prLine').textContent === ''));
+  ok('không lệnh nào ra máy chủ thật · 0 lỗi console / CSP', t.hits === 0 && t.errs.length === 0, t.errs);
+  await t.ctx.close();
+}
+
+async function others(browser, server) {
+  console.log('\n== hội viên khác · thứ tự thông báo ==');
+  let t = await open(browser, server, false), page = t.page;
+  await login(t, 'minh khoi', '1111');
+  await waitView(page, 'book'); await sleep(900);
+  ok('Trịnh Minh Khôi (đủ nhịp): không có thẻ nhịp, không biểu đồ', await page.evaluate(() => !document.querySelector('.pc') && !(window.__lt.S.st || {}).pace));
+  await signOut(page);
+  await login(t, 'bao ngan', '1515');
+  await waitView(page, 'ticket').catch(() => {});
+  await t.ctx.close();
+  /* giữa tuần (T4 21.10 08:30, đặt muộn): thông báo đặt muộn đứng trước nhịp gói */
+  t = await open(browser, server, false, 'giua'); page = t.page;
+  await login(t, 'bao ngan', '1515');
+  await waitView(page, 'book'); await sleep(900);
+  const n = await note(t);
+  ok('giữa tuần: thông báo "Đặt muộn …" thắng nhịp gói (máy chủ vẫn gửi pace)', n && /^Đặt muộn/.test(n.t) && await page.evaluate(() => !!window.__lt.S.st.pace && !document.querySelector('.pc')), n);
+  ok('0 lỗi console / CSP', t.errs.length === 0, t.errs);
+  await t.ctx.close();
+}
+
+/* trang thật (không ?qc): nhịp gói CHƯA bật (PACE_LIVE false) — máy chủ (Apps Script giả) có gửi pace, trang không hiện gì */
+async function gate(browser, server) {
+  console.log('\n== trang thật (không ?qc) ==');
+  const t = backend(vn('2026-10-18', '07:00'));
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } }), page = await ctx.newPage(), errs = [], got = [];
+  page.on('pageerror', e => errs.push('pageerror: ' + e.message));
+  page.on('console', m => { if (m.type() === 'error') errs.push(m.type() + ': ' + m.text()); });
+  page.on('response', async r => { if (r.url().indexOf(API) === 0 && r.request().method() === 'POST') { try { const j = await r.json(); if (j.pace) got.push(j.pace); } catch (e) { /* bỏ qua */ } } });
+  await attach(page, t);
+  await page.goto(server.url);
+  await page.waitForSelector('.pg-find');
+  await page.fill('#q', 'duc nam'); await page.waitForSelector('.rrow'); await page.locator('.rrow').first().click();
+  await page.waitForSelector('.pg-verify'); await page.keyboard.type('0001'); await page.click('#vgo');
+  await page.waitForSelector('.pg-book'); await sleep(1500);
+  const g = await page.evaluate(() => ({ pc: !!document.querySelector('.pc'), txt: /nhịp/.test(document.body.textContent), ver: window.__lt && window.__lt.ver }));
+  ok('máy chủ gửi pace cho hội viên tập chậm (Hoàng Đức Nam: chưa có buổi nào trong 28 ngày)', got.length > 0 && got[0].rate === 0, got[0]);
+  ok('trang thật: không thẻ nhịp, không biểu đồ, không chữ "nhịp"', !g.pc && !g.txt, g);
+  ok('trang thật: 0 lỗi console', errs.length === 0, errs);
+  await ctx.close();
+}
+
+(async () => {
+  const server = await startServer();
+  const browser = await chromium.launch({ executablePath: EXE, args: ARGS });
+  try {
+    await tier1(browser, server, false);
+    await tier1(browser, server, true);
+    await tier2(browser, server, false);
+    await tier2(browser, server, true);
+    await others(browser, server);
+    await gate(browser, server);
+  } catch (e) { fail++; console.log('  FAIL  lỗi chạy test: ' + (e && e.stack || e)); }
+  await browser.close();
+  server.close && server.close();
+  console.log('\n' + pass + ' PASS, ' + fail + ' FAIL');
+  process.exit(fail ? 1 : 0);
+})();

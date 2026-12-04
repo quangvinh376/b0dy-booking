@@ -15,7 +15,7 @@ const vn = (iso, hm) => dateIn(VN, iso, hm).getTime();     /* thời điểm the
 /** extra: hội viên bịa thêm [số, họ tên, coach, SĐT, Mã KH, loại (mặc định 1:1), khung giờ (mặc định trống = toàn thời gian), hết hạn, bắt đầu,
     _kh (mặc định tính như công thức cột X thật), còn lại (mặc định 20)]
     (gói 48 buổi còn 20, hạn 2027) — dùng cho phần tìm tên */
-function baSheets(extra, trials) {
+function baSheets(extra, trials, marks) {
   const H = ['', '#', 'Tên', 'Gói', 'Số buổi', 'Loại', 'Đơn giá buổi', 'Coach', 'SĐT', 'Người bán gói', 'Ngày ký', 'Ghi chú', 'Đã tập', 'Còn lại', 'Trạng thái', 'Ngày bắt đầu', 'Ngày kết thúc', 'Ngày hết hạn', 'Mã KH', '_key', 'Khung giờ', '_kh'];
   /* tier: cột "Khung giờ" (31/10) — "Thấp điểm" / "Toàn thời gian" / trống (= toàn thời gian).
      kh: cột "_kh" (BA 30/10: Mã KH dòng đầu cùng SĐT = một NGƯỜI) — bỏ trống (undefined) thì tự tính như công thức của sheet */
@@ -50,7 +50,7 @@ function baSheets(extra, trials) {
   const LH = ['', '#', 'Ngày', 'Thứ', 'Khung giờ', 'Coach', 'Mã coach', 'Học viên', 'Mã HV', 'Loại', 'Khung', 'Trạng thái', '_h', '_tuần', 'Ký điện tử', '_mrow'];
   const log = [['', '— SESSION LOG'], ['', 'test'], [], LH,
     ['', '0001', d('2026-10-19'), 'T2', '', 'Quyết Hán', '', 'Hoàng Đức Nam', '901', '1:1', '', 'Đã tập', '', '', 'app 06:02 · ký: Quyết Hán', 1],
-    ['', '0002', d('2026-10-19'), 'T2', '', 'Quyết Hán', '', 'Ninh Ngọc Nam', '902', '1:2', '', 'Vắng', '', '', '', 2]];
+    ['', '0002', d('2026-10-19'), 'T2', '', 'Quyết Hán', '', 'Ninh Ngọc Nam', '902', '1:2', '', 'Vắng', '', '', '', 2]].concat(marks || []);   /* marks: dòng điểm danh bịa thêm (nhịp gói, mục 25) */
   const TH = ['', '#', 'Ngày hẹn', 'Giờ hẹn', 'Họ & tên / Username', 'Số điện thoại', 'Ghi chú (không bắt buộc)', 'Trạng thái', 'Coach tiếp nhận'];
   const trial = [['', '— TRIAL'], ['', 'test'], [], TH,
     ['', '01', d('2026-10-20'), '18:00', 'Khách tập thử', '0911111111', '', 'Chờ xác nhận', ''],
@@ -74,7 +74,7 @@ function outSheets(log, sched) {
 }
 function setup(nowMs, opts) {
   const clock = { now: nowMs };
-  const files = { BA: new Spreadsheet('BA', LA, baSheets(opts && opts.members, opts && opts.trials)), OUT: new Spreadsheet('OUT', 'Asia/Saigon', outSheets(opts && opts.log, opts && opts.sched)) };
+  const files = { BA: new Spreadsheet('BA', LA, baSheets(opts && opts.members, opts && opts.trials, opts && opts.marks)), OUT: new Spreadsheet('OUT', 'Asia/Saigon', outSheets(opts && opts.log, opts && opts.sched)) };
   files.OUT.title = '[B0DY Studio] Lịch tập tuần';
   const env = makeEnv(files, clock, Object.assign({ props: { BA_ID: 'BA', LT_OUT_ID: 'OUT' } }, opts || {}));
   return { env, clock, files, log: files.OUT.getSheetByName('Sổ đặt lịch') };

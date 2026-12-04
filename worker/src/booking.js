@@ -460,9 +460,9 @@ export class BookingCore {
   async marksFor(ctx) {
     const mk = await this.getMarksData();
     const m = this.marksMemo;
-    if (m && m.mk === mk && m.key === ctx.key) return m.v;
-    const v = C.marksFrom(mk.cols, ctx.days);
-    this.marksMemo = { mk: mk, key: ctx.key, v: v };
+    if (m && m.mk === mk && m.key === ctx.key && m.today === ctx.today) return m.v;
+    const v = C.marksFrom(mk.cols, C.marksDays(ctx));   /* tuần đang đặt + 28 ngày trước hôm nay (nhịp gói) */
+    this.marksMemo = { mk: mk, key: ctx.key, today: ctx.today, v: v };
     return v;
   }
 

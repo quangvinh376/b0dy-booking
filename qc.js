@@ -82,7 +82,12 @@ const PERSONAS = [
   { code: 'B811DY', name: 'Mẫn Thục Quyên', pkg: 24, kind: '1:2', coach: LN, phone: '0900001212', left: 16, start: '2026-08-03', exp: '2027-02-28', test: 'Gói 1:2 cùng coach Lâm với Tạ Uyển Nhi · đặt một khung rồi mời bạn, hoặc mở trang xem lời mời bạn gửi' },
   /* gói ban ngày (MEMBERS cột "Khung giờ", từ 31/10; tên "Ban ngày" từ 01/11): chỉ đặt các khung 06:00 → hết khung 16:00 (06:00–17:00) */
   { code: 'B812DY', name: 'Văn Thục Đoan', pkg: 24, kind: '1:1', coach: BN, phone: '0900001313', left: 20, start: '2026-08-03', exp: '2027-02-28', tier: 'Ban ngày', test: 'Gói ban ngày · bảng chỉ có các khung 06 · 07 · 08 · 09 · 10 · 11 · 12 · 14 · 15 · 16 (06:00–17:00)' },
-  { code: 'B813DY', name: 'Tiêu Hạ Miên', pkg: 24, kind: '1:2', coach: LN, phone: '0900001414', left: 20, start: '2026-08-03', exp: '2027-02-28', tier: 'Ban ngày', test: 'Gói 1:2 ban ngày · chỉ các khung 06:00–17:00 · Uyển Nhi, Thục Quyên chỉ mời được bạn này vào các khung đó' }
+  { code: 'B813DY', name: 'Tiêu Hạ Miên', pkg: 24, kind: '1:2', coach: LN, phone: '0900001414', left: 20, start: '2026-08-03', exp: '2027-02-28', tier: 'Ban ngày', test: 'Gói 1:2 ban ngày · chỉ các khung 06:00–17:00 · Uyển Nhi, Thục Quyên chỉ mời được bạn này vào các khung đó' },
+  /* nhịp gói (04/12): lịch sử tập 5 tuần trước tuần 43 trên SESSION LOG giả (hist: ngày trong tuần theo tuần thứ wi, 0 = T2) */
+  { code: 'B814DY', name: 'Khúc Bảo Ngân', pkg: 48, kind: '1:1', coach: BN, phone: '0900001515', left: 26, start: '2026-07-06', exp: '2026-12-24', hist: () => [1, 4],
+    test: 'Nhịp gói bậc 1 · 4 tuần qua tập 2 buổi mỗi tuần, cần 3 để dùng hết 26 buổi trước 24.12 · thẻ "Mỗi tuần 3 buổi để dùng hết gói" + biểu đồ trên bảng đặt: vòng chạy theo số buổi đang chọn, chọn đủ 3 → "Tuần này 3 buổi, đúng nhịp" · đặt 2 buổi rồi về phiếu: dòng "Thêm 1 buổi để đúng nhịp"' },
+  { code: 'B815DY', name: 'Đàm Thục Nghi', pkg: 36, kind: '1:1', coach: KP, phone: '0900001616', left: 19, start: '2026-08-17', exp: '2026-11-15', hist: wi => wi % 2 ? [0, 2, 4] : [1, 4],
+    test: 'Nhịp gói bậc 2 · còn 19 buổi đến 15.11, tập 4 buổi mỗi tuần vẫn dư 3 · thẻ chỉ nêu con số, không nút · thang biểu đồ tới 5, vạch "Tối đa" ở 4' }
 ];
 /* Người tập nền: lấp bảng giờ cho giống ngày mở đặt thật (đã so với file BA thật như trên). Coach xoay vòng Quyết · Mai · Khải ·
    Lâm · Ngọc; hai người của Lâm (Quách Tuấn Kiệt, Bế Thảo Vy) mua gói 1:2 — để thử luật ghép 1:2 cùng coach. */
@@ -107,7 +112,7 @@ const BUSY = [
   [0, 15, ['LN22']]];
 const TAG = { QH: QH, HM: HM, KP: KP, LN: LN, BN: BN };
 /* Đổi dữ liệu thế giới giả (người tập nền, khung bận) → tăng số này: máy đã mở ?qc trước đó dựng lại thế giới mới khi tải trang. */
-const WORLD_V = 8;                                   /* 6 (31/10): cột "Khung giờ" + 2 hội viên thử gói thấp điểm · Lịch coach có 12:00 · 7 (01/11): "Ban ngày" 06–17 · 8 (09/11): tab "Kể về bạn" */
+const WORLD_V = 9;                                   /* 6 (31/10): cột "Khung giờ" + 2 hội viên thử gói thấp điểm · Lịch coach có 12:00 · 7 (01/11): "Ban ngày" 06–17 · 8 (09/11): tab "Kể về bạn" · 9 (04/12): lịch sử tập 5 tuần + 2 hội viên nhịp gói */
 /* Lịch coach giả (tab "Lịch coach" của file Lịch tập tuần, từ 19/10): Quyết nghỉ T5 06–07 (ô "Coach nghỉ" một phần ngày) và nhận
    CN 08–11; Mai nhận CN 14–17; coach khác không có lưới → T2–T7 đủ giờ, CN nghỉ (khối "COACH NGHỈ" trọn ngày). */
 function schedRows() {
@@ -179,17 +184,42 @@ function seedWrites() {
   });
   return out.sort((x, y) => x.at - y.at);
 }
-/** SESSION LOG: điểm danh mọi buổi "Đã đặt" đã bắt đầu trước `at` (coach check-in bằng app) — phần lớn Đã tập, vài buổi Vắng. */
+/**
+ * Lịch sử tập 5 tuần trước tuần 43 (T2 14.09 – T7 17.10) cho nhịp gói: mỗi người tập đủ nhịp cần để dùng hết gói (+1 buổi, tối đa 4)
+ * → không ai bị nhắc, trừ người có `hist` riêng (hội viên thử nhịp gói). Từ ngày bắt đầu gói; 18:00 (người tập nền 07:00). [{iso, h, m}]
+ */
+const HIST_DAYS = { 1: [2], 2: [1, 4], 3: [0, 2, 4], 4: [0, 1, 3, 4] };
+function histSessions() {
+  const out = [], mon0 = C.addDays(MON, -35);
+  PERSONAS.concat(BG).forEach(m => {
+    if (m.exp < MON) return;
+    const days = Math.round((C.dayMs(m.exp) - C.dayMs(MON)) / DAY) + 1, need = Math.ceil(m.left * 7 / days);
+    for (let wi = 0; wi < 5; wi++) {
+      const mon = C.addDays(mon0, wi * 7);
+      (m.hist ? m.hist(wi) : HIST_DAYS[Math.min(LT.MAX, need + 1)]).forEach(i => {
+        const iso = C.addDays(mon, i);
+        if (iso >= m.start) out.push({ iso: iso, h: BG.indexOf(m) >= 0 ? 7 : 18, m: m });
+      });
+    }
+  });
+  return out.sort((x, y) => x.iso < y.iso ? -1 : x.iso > y.iso ? 1 : x.m.code < y.m.code ? -1 : 1);
+}
+/** SESSION LOG: lịch sử tập (histSessions) + điểm danh mọi buổi "Đã đặt" tuần 43 đã bắt đầu trước `at` (coach check-in bằng app) —
+    phần lớn Đã tập, vài buổi Vắng (tuần 43: theo thứ tự buổi như trước 04/12, không đổi trạng thái buổi nào trên phiếu). */
 function marksBefore(at, writes) {
-  const ses = [];
+  const ses = [], out = [];
+  histSessions().forEach((x, j) => {
+    const n = out.length + 1, st = j % 11 === 6 ? 'Vắng' : 'Đã tập', hh = C.hm(x.h);
+    out.push(['', String(n).padStart(4, '0'), mdy(x.iso), LT.DOW[C.dowOf(x.iso)], hh, x.m.coach, '', x.m.name, x.m.code, x.m.kind, '', st, '', '', st === 'Đã tập' ? 'app ' + hh + ' · ký: ' + x.m.coach : '', n]);
+  });
   writes.forEach(w => w.rows.forEach(r => { if (r[ST_IDX] === LT.ON) ses.push(r); }));
   ses.sort((x, y) => x[3] < y[3] ? -1 : x[3] > y[3] ? 1 : parseInt(x[5], 10) - parseInt(y[5], 10));
-  const out = [];
+  let k = 0;
   ses.forEach(r => {
     const iso = r[3], h = parseInt(r[5], 10);
     if (C.slotMs(iso, h) >= at) return;
-    const n = out.length + 1, kh = r[15];
-    const st = kh === 'B807DY' ? 'Đã tập' : kh === 'B808DY' || n % 7 === 4 ? 'Vắng' : 'Đã tập';
+    const n = out.length + 1, kh = r[15], n43 = ++k;
+    const st = kh === 'B807DY' ? 'Đã tập' : kh === 'B808DY' || n43 % 7 === 4 ? 'Vắng' : 'Đã tập';
     out.push(['', String(n).padStart(4, '0'), mdy(iso), r[4], r[5], r[8], '', r[6], kh, r[9], '', st, '', '', st === 'Đã tập' ? 'app ' + r[5] + ' · ký: ' + r[8] : '', n]);
   });
   return out;
