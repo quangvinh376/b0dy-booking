@@ -33,7 +33,25 @@ ID hai file Google Sheets: `BA_ID` (file BA: MEMBERS · SESSION LOG · TRIAL · 
 6. Sau mỗi lần đẩy: xác minh commit bằng hash và SHA-256 từng tệp trên `raw.githubusercontent.com/quangvinh376/b0dy-booking/<commit>/…`.
 7. Chỉ MỘT tiến trình Playwright / Chromium một lúc (máy test nhỏ từng hết RAM).
 
-## Đang ở đâu (04/12/2026)
+## Đang ở đâu (05/12/2026)
+
+- **1.10.2 · nhịp gói: CÂU CHỮ MỚI + CẢNH BÁO HIỆN LẠI MỖI LẦN BẤM ĐẶT, CHỈ Ở QC** (chủ studio 04/12 23:23: "Wording đang rất tối nghĩa" ·
+  đóng cửa sổ cảnh báo rồi bấm "Đặt lịch" mà đặt luôn 2 buổi là không hợp lý → cảnh báo hiện lại mỗi lần bấm Đặt khi chưa đủ buổi). Bỏ
+  "hỏi một lần mỗi tuần" (LS `lt_pcq`, trang tự xoá khoá cũ): chỉ "Vẫn đặt k buổi" (`pcgo` → `submitBook(true)`) mới gửi. Câu chữ (bậc 1,
+  chủ studio đọc từng câu): thẻ khi thiếu "Bạn cần đặt tối thiểu 3 buổi để tập đúng hạn." · thân "Nếu chỉ tập 2 buổi mỗi tuần, đến 24.12 gói
+  của bạn sẽ hết hạn với 7 buổi dư." (số = nhịp 28 ngày; nhịp 0 giữ "Còn L buổi đến dd.mm. N tuần qua chưa có buổi nào.") · đủ: "Tuần này 3
+  buổi, đúng nhịp." (giữ) + "Còn 26 buổi đến 24.12, duy trì mỗi tuần tối thiểu 3 buổi để dùng hết gói." · lời hỏi: cùng tiêu đề + "Nếu chỉ
+  tập k buổi …" (k = số buổi tuần này). Bậc 2 em viết cùng giọng (chờ soát): thẻ "Bạn cần đặt đủ 4 buổi để bớt buổi dư." · "Mỗi tuần đặt tối
+  đa 4 buổi. Kể cả tập đủ 4 buổi mỗi tuần, đến 15.11 gói của bạn vẫn sẽ hết hạn với 3 buổi dư." · chọn đủ 4: "Tuần này 4 buổi, mức tối
+  đa." · lời hỏi: "Nếu chỉ tập 3 buổi mỗi tuần, … 7 buổi dư. Tập đủ 4 buổi mỗi tuần thì còn dư 3 buổi." Thẻ mini mobile nay 2 dòng tiêu
+  đề (83 px ở 393 và 320). Ngăn kéo desktop: tiêu đề `text-wrap:balance`. Máy chủ không đổi (Worker `1ce87d6`, Apps Script V44).
+  Test: ui_pace 98 (thêm: đóng rồi bấm Đặt → hỏi lại · lần thứ ba vẫn hỏi · bỏ chọn về 2 rồi bấm Đặt → hỏi · "Vẫn đặt 2 buổi" mới gửi ·
+  trang thật không có "đúng hạn" / "buổi dư") · ui_states 119 · ui_qc 84 · ui_duo 48 · ui_live 28 · ui_notice 110 · ui_smoke 24 · ui_sw 8 ·
+  ui_peak 71 · ui_ke 126 · ui_tk3d 81 · ui_png 93 · rv_* PASS (máy chủ / b0b.js không đổi → không chạy lại gas_lt · run_all · ke_core ·
+  b0b_check, kết quả 1.10.1).
+  Deploy trang: `main` `92a6a42` (7 tệp SHA-256 khớp raw) · Pages success 00:00:35 05/12 · trang thật (Claude in Chrome) index · app.js ·
+  app.css · sw.js · ke.html khớp commit, `__lt.ver` 1.10.2, 5 thẻ `?v=1.10.2`, bộ đệm SW chỉ `lt-1.10.2`, không thẻ / chữ nhịp gói,
+  `lt_ping` pending 0, không lỗi console của trang.
 
 - **1.10.1 · nhịp gói: LỜI NHẮC LẦN 2, CHỈ Ở QC** (chủ studio 04/12 14:39: khách vẫn chọn ít hơn "cần" thì không có gì nhắc lại → chọn
   "Cửa sổ nhắc khi bấm Đặt"). `paceAsk` / `openPaceq` (`app.js`): bấm Đặt / Thêm khi số buổi tuần này (`paceCount`) < cần (bậc 2: < 4), còn
