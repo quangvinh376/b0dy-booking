@@ -33,7 +33,35 @@ ID hai file Google Sheets: `BA_ID` (file BA: MEMBERS · SESSION LOG · TRIAL · 
 6. Sau mỗi lần đẩy: xác minh commit bằng hash và SHA-256 từng tệp trên `raw.githubusercontent.com/quangvinh376/b0dy-booking/<commit>/…`.
 7. Chỉ MỘT tiến trình Playwright / Chromium một lúc (máy test nhỏ từng hết RAM).
 
-## Đang ở đâu (09/11/2026)
+## Đang ở đâu (04/12/2026)
+
+- **1.10.0 · NHỊP GÓI, CHỈ Ở QC** (chủ studio 04/12: khách tập tempo chậm, có nguy cơ dư buổi khi hết hạn phải thấy cần tăng tần suất ·
+  "hãy tư duy giải pháp thiết kế trước, tôi duyệt thì mới đưa lên live" → chọn phương án "Đúng lúc đặt lịch"; 13:31 điện thoại nhỏ không
+  đặt biểu đồ đầy đủ bên ngoài; 13:35 tự kiểm visibility / UX theo mục đích sản phẩm). **Luật cứng: không bao giờ có chức năng "nhắn coach"**
+  (nhắn coach là việc chủ động bên ngoài, booking không làm). (1) **Máy chủ** (`core.js` · `paceOf` / `LichTuan.gs` · `ltPaceOf_`, parity):
+  `LT.PACE_DAYS` 28 · `PACE_MIN` 14 · `PACE_OVER` 2. Cửa sổ max(hôm nay − 28, ngày bắt đầu) → hôm qua (≥ 14 ngày, không thì không tính);
+  nhịp = (Đã tập + Vắng) × 7 / số ngày; còn lại = `left` + buổi đã đánh dấu tuần này tới hôm nay; ngày còn = hết hạn − thứ Hai tuần đặt + 1;
+  dư = round(còn − nhịp × ngày còn); cần = ceil(còn × 7 / ngày còn); bậc 2 (`over4`) khi tập 4 buổi / tuần vẫn dư ≥ 1. `pace` = {rate, days,
+  need, over, over4?} chỉ khi dư ≥ 2 và hạn sau tuần đặt. SESSION LOG đọc thêm 28 ngày trước hôm nay (`marksDays`; Apps Script cache
+  `lt:mk2:<tuần>:<hôm nay>`). (2) **Trang**: `PACE_LIVE = false` → trang thật không hiện gì (máy chủ có gửi `pace` cũng bỏ qua); `?qc` mới có.
+  Thứ tự thông báo: … đặt muộn → **nhịp gói** → 1:2 / ban ngày; ở màn Thêm buổi nhịp gói thắng thông báo Thêm buổi (khép vòng "đúng nhịp").
+  Desktop: thẻ trên sàn + biểu đồ một hàng (chấm = nhịp N tuần qua · vạch = cần · vòng = tuần này, chạy theo từng lần chọn · khoảng Acid giấy
+  = còn thiếu · bậc 2 thang tới "cần", vạch "Tối đa" ở 4); cột trái: buổi tuỳ chọn còn trong "cần" ghi "Để đúng nhịp" (bậc 2 "Để bớt dư").
+  Mobile: thẻ bản mini (tiêu đề + dải ô tuần này + "2 / 3 buổi", 64 px ở 393, 83 px ở 320) → chạm → cửa sổ chi tiết: biểu đồ đầy đủ (thang
+  số 0 … M) + chú giải. Phiếu bậc 1 (mọi màn phiếu, cả "Đã đặt lịch"): "Thêm N buổi để đúng nhịp" → Thêm buổi. Bậc 2 chỉ nêu con số, không nút.
+  Vị trí trong biểu đồ đặt bằng CSSOM từ `data-x` (CSP chặn `style=` trong HTML). (3) **QC**: Khúc Bảo Ngân 1515 (bậc 1: nhịp 2, cần 3, dư 7,
+  hạn 24.12) · Đàm Thục Nghi 1616 (bậc 2: cần 5, 4 buổi / tuần vẫn dư 3, hạn 15.11) · SESSION LOG giả có lịch sử 5 tuần · `WORLD_V` 9 (tên
+  / SĐT so với BA 04/12: 0 trùng). (4) **Dữ liệu thật** (BA 04/12, chỉ đếm): 52 hội viên còn hiệu lực → 15 bậc 1 + 2 bậc 2 sẽ thấy thẻ.
+  Chữ mới chờ chủ studio soát: "Giữ 1,8 buổi …" (số lẻ) · "N tuần qua chưa có buổi nào." · "Tuần này N buổi, đúng nhịp." · "2 / 3 buổi" ·
+  chú giải · "Để đúng nhịp" / "Để bớt dư". **Bật live = `PACE_LIVE = true` + deploy Worker + Apps Script (parity) — chỉ sau khi chủ studio duyệt.**
+  Test: `gas_lt` 420 · parity 473 (1107 lượt giống hệt) · concurrency 37 · robust 86 · http 13 · live 25 · story 37 · realdata 17 · `ke_core`
+  3115 · `coach_cases` mục 25 mới (a–m) · ui_states 119 · ui_qc 84 · ui_duo 48 · ui_live 28 (một lượt chết giữa chừng, chạy lại PASS) ·
+  ui_notice 110 · ui_smoke 24 · ui_sw 8 · ui_peak 71 · ui_ke 126 · **ui_pace 68 (mới)** · ui_tk3d 81 · ui_png 93 · rv_* PASS · `b0b_check`
+  29/31 (Idle fps + cảnh báo GL ReadPixels của máy test, b0b.js không đổi).
+  Deploy trang: `main` `3551dc9` (14 tệp SHA-256 khớp raw tại commit) · Pages success 14:13:24 · trang thật (Claude in Chrome) index · app.js ·
+  app.css · sw.js · qc.js · ke.html · ke.js · ke-core.js khớp commit (app.js / app.css lượt đầu trả bản cũ từ bộ đệm CDN, thêm `?x=` thì khớp),
+  `__lt.ver` 1.10.0, 5 thẻ `?v=1.10.0`, bộ đệm SW chỉ `lt-1.10.0`, không thẻ / biểu đồ nhịp, `lt_ping` pending 0, không lỗi console của trang.
+  Worker thật vẫn `1ce87d6`, Apps Script vẫn V44 — không deploy tới khi bật live.
 
 - **1.9.1 · hành trình CHỈ Ở QC + thanh truyện bấm được + "Tới cuối →"** (chủ studio 09/11 20:42: "… Cho tới khi tư duy được hết những
   thứ này, và thời điểm hợp lý để trigger journey lên cho khách xem thì mới đẩy lên live. Tạm thời hiện tại cứ để nó ở QC đã").
@@ -342,10 +370,10 @@ Mỗi lần đổi tệp tĩnh: tăng `VER` trong `app.js` **và** `sw.js`, cùn
 
 ```bash
 npm i playwright && npx playwright install chromium   # máy mới; hoặc PW_CHROMIUM=<đường dẫn chrome>
-node test/gas_lt.js                      # luật + Apps Script (358)
+node test/gas_lt.js                      # luật + Apps Script (420)
 cd worker && node test/run_all.mjs       # parity · concurrency · robust · http · live · story · realdata
 node test/ke_core.js                     # "Để B0DY kể về bạn": câu chữ đúng artifact + dữ liệu ngẫu nhiên
-node test/ui_states.js && node test/ui_qc.js && node test/ui_duo.js && node test/ui_live.js && node test/ui_notice.js && node test/ui_smoke.js && node test/ui_sw.js && node test/ui_peak.js && node test/ui_ke.js
+node test/ui_states.js && node test/ui_qc.js && node test/ui_duo.js && node test/ui_live.js && node test/ui_notice.js && node test/ui_smoke.js && node test/ui_sw.js && node test/ui_peak.js && node test/ui_ke.js && node test/ui_pace.js
 node test/ui_tk3d.js all && node test/ui_png.js all && node test/b0b_check.js && for f in test/rv_*.js; do node $f; done
 ```
 
