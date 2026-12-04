@@ -62,6 +62,9 @@ ID hai file Google Sheets: `BA_ID` (file BA: MEMBERS · SESSION LOG · TRIAL · 
   app.css · sw.js · qc.js · ke.html · ke.js · ke-core.js khớp commit (app.js / app.css lượt đầu trả bản cũ từ bộ đệm CDN, thêm `?x=` thì khớp),
   `__lt.ver` 1.10.0, 5 thẻ `?v=1.10.0`, bộ đệm SW chỉ `lt-1.10.0`, không thẻ / biểu đồ nhịp, `lt_ping` pending 0, không lỗi console của trang.
   Worker thật vẫn `1ce87d6`, Apps Script vẫn V44 — không deploy tới khi bật live.
+  Kiểm UX toàn app (doc claude.ai "B0DY Booking · Kiểm UX và khả năng đọc (04.12)", artifact `S9uzY4hFXnWS2JufYFvsuj`): 10 điểm trượt có từ
+  trước (ô lưới mobile 45 × 26 px · chữ Mono 9–10 px · "Không phải bạn?" 104 × 20 · nút đóng cửa sổ 32 px · "Nghỉ trưa" / "Coach nghỉ" 1,94 : 1 …)
+  — chủ studio 04/12 chọn **"Để sau, duyệt nhịp gói trước"**: chưa sửa, không tự làm.
 
 - **1.9.1 · hành trình CHỈ Ở QC + thanh truyện bấm được + "Tới cuối →"** (chủ studio 09/11 20:42: "… Cho tới khi tư duy được hết những
   thứ này, và thời điểm hợp lý để trigger journey lên cho khách xem thì mới đẩy lên live. Tạm thời hiện tại cứ để nó ở QC đã").
