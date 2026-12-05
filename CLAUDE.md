@@ -24,7 +24,7 @@ ID hai file Google Sheets: `BA_ID` (file BA: MEMBERS · SESSION LOG · TRIAL · 
    biến `CLOUDFLARE_API_TOKEN` (quyền Workers Scripts: Edit) + `CLOUDFLARE_ACCOUNT_ID` thì `cd worker && npx wrangler deploy` trực tiếp.
    Không áp dụng cho: sửa hàng loạt Google Sheets (luật 5), đưa Apps Script dự phòng lên (luật 4). Cách deploy: mục "Máy chủ" dưới.
 4. Apps Script dự phòng (`backend/LichTuan.gs`): đưa lên bằng Deploy ▸ Manage deployments ▸ New version; KHÔNG bấm Run.
-   Đang chạy **V44 = `backend/LichTuan.gs` của `1ce87d6`** (05/11; 31/10 chủ studio "mọi quyền deploy đều được cho phép"). Số version là của
+   Đang chạy **V45 = `backend/LichTuan.gs` của `14ce371`** (05/12; 31/10 chủ studio "mọi quyền deploy đều được cho phép"). Số version là của
    cả project: V39 (28/10) là của deployment tập thử, không phải trang đặt lịch. Đổi luật ở repo thì đưa
    bản mới lên cùng lúc với Worker (chạy parity trước). Ô "Description" của New version để trống → deployment mất tên ("Untitled"):
    luôn gõ mô tả.
@@ -35,13 +35,10 @@ ID hai file Google Sheets: `BA_ID` (file BA: MEMBERS · SESSION LOG · TRIAL · 
 
 ## Đang ở đâu (05/12/2026)
 
-- **1.11.0 · NHỊP GÓI LÊN LIVE — TRANG ĐÃ LÊN, WORKER + APPS SCRIPT CHỜ DEPLOY** (chủ studio 05/12 09:49: "tiến hành cập nhật lên bản live và QC
-  toàn diện, đảm bảo tính năng hoạt động chính xác không có bất kỳ bug nào xảy ra"). `PACE_LIVE = true`: trang thật hiện nhịp gói khi máy chủ
-  gửi `pace` — Worker thật vẫn `1ce87d6` (không gửi) nên **khách chưa thấy gì tới khi Worker `14ce371` lên**. Deploy dở vì Claude in Chrome
-  không kết nối được (máy cloud không có token Cloudflare, proxy chặn booking.b0dy.studio): còn (1) Worker: `node tools/worker_deploy_snippet.mjs
-  14ce371` → Console tab dash → `OK etag=…`, 5 binding, cron → `lt_ping`; (2) Apps Script **V45** = `backend/LichTuan.gs` của `14ce371` (SHA
-  `c73b5f66…`), mô tả "Lich tap tuan (booking.b0dy.studio) - nhip goi live, 05/12" → `/exec` `lt_boot`; (3) kiểm trang thật (index · app.js ·
-  app.css · sw.js · ke.html khớp commit, `__lt.ver` 1.11.0, bộ đệm SW `lt-1.11.0`).
+- **1.11.0 · NHỊP GÓI LIVE 05/12 ~15:48** (chủ studio 05/12 09:49: "tiến hành cập nhật lên bản live và QC toàn diện, đảm bảo tính năng
+  hoạt động chính xác không có bất kỳ bug nào xảy ra"; 15:42 "tiến hành thực hiện nốt những thứ chưa làm xong"). `PACE_LIVE = true` + Worker
+  `14ce371` gửi `pace` → khách thật thấy thẻ / lời hỏi nhịp gói. Thứ tự lần này: trang trước (11:01, an toàn — Worker cũ không gửi `pace`), rồi
+  Worker, rồi Apps Script. Câu chữ bậc 2 (em viết) vẫn chờ chủ studio soát.
   QC 05/12 tìm ra + sửa: (a) **"cần" = số buổi mỗi tuần ÍT NHẤT để dư dưới 2** (cùng ngưỡng thẻ; `paceOf` / `ltPaceOf_`, parity), không dưới
   `LT.MIN` 2; bậc 2 khi cần > 4 (over4 = dư(4) ≥ 2). Trước: làm tròn lên (left × 7 ÷ ngày) → ca biên (10 buổi / 34 ngày: "cần 3" nhưng 2 buổi
   dư 0) chọn dưới "cần" mà KHÔNG có lời nhắc, trái luật 23:23. Dữ liệu thật (BA 05/12, chỉ đếm): 51 hội viên còn hiệu lực, tuần 50 có 15 thấy
@@ -58,7 +55,15 @@ ID hai file Google Sheets: `BA_ID` (file BA: MEMBERS · SESSION LOG · TRIAL · 
   ui_states 119 (E07 / E09 cho khách có lịch sử đủ nhịp: có thẻ nhịp gói thì dòng gói mobile nhường chỗ) · ui_qc 84 · ui_duo 48 · ui_live 28 ·
   ui_notice 110 · ui_smoke 24 · ui_sw 8 · ui_peak 71 · ui_ke 126 · ui_tk3d 81 · ui_png 93 · rv_* PASS (`rv_a11y2` như E09) · `b0b_check` 30/31
   (cảnh báo GL ReadPixels của máy test, b0b.js không đổi). `ui_harness` xuất `mark()` (dòng SESSION LOG bịa).
-  Deploy trang: `main` `14ce371` (13 tệp SHA-256 khớp raw tại commit) · Pages success 11:01:06 05/12. Phiên bản 1.11.0.
+  Deploy: trang `main` `14ce371` (13 tệp SHA-256 khớp raw tại commit) · Pages success 11:01:06 05/12 · Worker `14ce371` ~15:45 qua Claude in
+  Chrome (tab dash, `tools/worker_deploy_snippet.mjs 14ce371` — 7 module SHA khớp): `OK etag=2577c6f51c`, 5 binding (DO `BOOK` · `ALLOW_ORIGINS`
+  · `BA_ID` · `OUT_ID` · secret `SA_JSON`), cron `* * * * *` → `lt_ping` pending 0, `lastError` rỗng · `lt_boot` tuần 49 7 ngày · `lt_find`
+  'zqxj' → `[]` (cả hai lượt kèm `dev` — thiếu `dev` máy chủ trả `thieu_may`) · Apps Script **V45** 15:47 "Lich tap tuan (booking.b0dy.studio)
+  - nhip goi live, 05/12" (ID giữ `AKfycbxyoH2Ipok…qGYnqdA`; LichTuan.gs thay từ raw `14ce371`, SHA `c73b5f66…` cả sau khi tải lại, Code.gs /
+  Discord.gs không đổi; ô mô tả của New version điền sẵn chuỗi cũ — chọn hết rồi gõ, đọc lại giá trị trước khi bấm Deploy) → `/exec`
+  `lt_boot` tuần 49 · `lt_find` 'zqxj' → `[]` · trang thật (tab booking.b0dy.studio, fetch no-store) index · app.js · app.css · sw.js · ke.html
+  · qc.js · ke.js · ke-core.js khớp commit, 5 thẻ `?v=1.11.0` (index) + 4 (ke.html), `__lt.ver` 1.11.0, bộ đệm SW chỉ `lt-1.11.0`, không lỗi
+  console của trang.
 
 - **1.10.2 · nhịp gói: CÂU CHỮ MỚI + CẢNH BÁO HIỆN LẠI MỖI LẦN BẤM ĐẶT, CHỈ Ở QC** (chủ studio 04/12 23:23: "Wording đang rất tối nghĩa" ·
   đóng cửa sổ cảnh báo rồi bấm "Đặt lịch" mà đặt luôn 2 buổi là không hợp lý → cảnh báo hiện lại mỗi lần bấm Đặt khi chưa đủ buổi). Bỏ
