@@ -24,7 +24,7 @@ ID hai file Google Sheets: `BA_ID` (file BA: MEMBERS · SESSION LOG · TRIAL · 
    biến `CLOUDFLARE_API_TOKEN` (quyền Workers Scripts: Edit) + `CLOUDFLARE_ACCOUNT_ID` thì `cd worker && npx wrangler deploy` trực tiếp.
    Không áp dụng cho: sửa hàng loạt Google Sheets (luật 5), đưa Apps Script dự phòng lên (luật 4). Cách deploy: mục "Máy chủ" dưới.
 4. Apps Script dự phòng (`backend/LichTuan.gs`): đưa lên bằng Deploy ▸ Manage deployments ▸ New version; KHÔNG bấm Run.
-   Đang chạy **V45 = `backend/LichTuan.gs` của `14ce371`** (05/12; 31/10 chủ studio "mọi quyền deploy đều được cho phép"). Số version là của
+   Đang chạy **V46 = `backend/LichTuan.gs` của `4a19562`** (05/12 17:07; 31/10 chủ studio "mọi quyền deploy đều được cho phép"). Số version là của
    cả project: V39 (28/10) là của deployment tập thử, không phải trang đặt lịch. Đổi luật ở repo thì đưa
    bản mới lên cùng lúc với Worker (chạy parity trước). Ô "Description" của New version để trống → deployment mất tên ("Untitled"):
    luôn gõ mô tả.
@@ -34,6 +34,37 @@ ID hai file Google Sheets: `BA_ID` (file BA: MEMBERS · SESSION LOG · TRIAL · 
 7. Chỉ MỘT tiến trình Playwright / Chromium một lúc (máy test nhỏ từng hết RAM).
 
 ## Đang ở đâu (05/12/2026)
+
+- **1.12.0 · TỐI ĐA 5 BUỔI / TUẦN + ĐỔI LỊCH CHỈ CẦN TRƯỚC 12 GIỜ — LIVE 05/12 ~17:07** (chủ studio 05/12 15:53: "Nâng giới hạn số buổi có
+  thể đặt từ 4 lên thành 5 buổi, áp dụng cho toàn bộ" · "Giảm thời gian có thể sửa lịch từ trước 24h xuống còn trước 12h, vậy là giờ các
+  mốc thời gian của đặt lịch và sửa lịch đều chỉ cần trước 12h" · "Audit kỹ toàn site"). Máy chủ (`core.js` · `LichTuan.gs`, parity):
+  `LT.MAX` 4 → **5** (mọi gói, cả 1:2, ban ngày; vẫn tự hạ theo số buổi còn / số ngày mở) · bỏ `LT.CHG_LEAD` — buổi đang có lẫn khung mới
+  đều `LT.LEAD` 12 giờ (kể cả dời vào nhóm 1:2 "Ghép", nhận lời mời) · mã lỗi `buoi_duoi_24h` → **`buoi_duoi_12h`** · nhịp gói bậc 2 theo
+  `LT.MAX`: `over4` → **`overMax`** (= dư khi tập 5 buổi / tuần, có khi cần > 5). Trang: `WMAX` 5, `LEAD` 12 giờ (ô "Dưới 12 giờ",
+  `changeable`, lời mời), luật "Mỗi tuần đặt 2–5 buổi" · "Đổi lịch tối đa 2 lần mỗi tuần: buổi muốn đổi và buổi mới đều phải cách hiện tại
+  ít nhất 12 giờ." · phiếu (DOM + PNG dự phòng) **"Báo trước khi đổi 12H"** (rà soát bắt được: phiếu còn ghi cứng "24H") · ICS · dòng mobile
+  "Không huỷ · đổi tối đa 2 lần, trước 12 giờ" · nhịp gói: thang biểu đồ 0 … 5, dải mini bậc 2 = 5 ô + ô vượt, câu bậc 2 "Bạn cần đặt đủ 5
+  buổi để bớt buổi dư" (câu bậc 2 vẫn chờ chủ studio soát) · vẫn hiểu `buoi_duoi_24h` của máy chủ cũ lúc chuyển giao ("Buổi này đã quá gần
+  giờ tập để đổi."). QC: Đàm Thục Nghi còn 23 buổi (vẫn bậc 2: cần 6, tập 5 buổi / tuần vẫn dư 3), `WORLD_V` 10.
+  Dữ liệu thật (BA 05/12, chỉ đếm, tuần 50): 51 hội viên còn hiệu lực, 48 còn ≥ 5 buổi; nhịp gói 15 người = 14 bậc 1 + 1 bậc 2 (cần 3: 10 ·
+  4: 3 · 5: 1 · 6: 1) — 1 khách từ bậc 2 sang bậc 1.
+  Rà soát độc lập (agent riêng): không lỗi logic; đã thêm mã lỗi cũ lúc chuyển giao + test "Ghép" mốc 12 giờ + sửa chú thích cũ
+  (`tools/sim_week.mjs`, chữ test QC Bảo Ngân). Còn để ngỏ (chủ studio chọn chữ nếu muốn): tuần chỉ mở được ít ngày hơn "cần" (coach nhận
+  ít ngày) → thẻ vẫn ghi "cần N" dù tuần đó tối đa < N (lời hỏi không ép — `maxPicks` chặn); trang 1.11.0 còn trong bộ đệm gặp Worker mới
+  vài phút: khách bậc 2 thấy như bậc 1 (thiếu `over4`), không lỗi.
+  Test: `gas_lt` 444 (mục 26 tối đa 5 buổi mọi gói · 27 "Ghép" mốc 12 giờ · 19 đổi lịch 12 giờ · 25q bậc 2 cần 6) · parity 497 (1170 lượt
+  giống hệt) · concurrency 37 · robust 86 · http 13 · live 25 · story 37 · realdata 17 · ui_pace 140 (hằng số trang = máy chủ) · ui_states
+  121 (E12: T3 06:59 buổi còn 12 giờ 01 đổi được, 07:01 khoá "Dưới 12 giờ") · ui_qc 84 · ui_duo 48 · ui_live 28 · ui_notice 110 · ui_smoke
+  24 · ui_sw 8 · ui_peak 71 · ui_ke 126 · ui_tk3d 88 · ui_png 111 (phiếu 5 buổi desktop + mobile, "12H") · rv_* PASS · `b0b_check` 29/31
+  (Idle fps + cảnh báo GL ReadPixels của máy test, b0b.js không đổi). Kiểm bằng mắt: phiếu 5 buổi (HTML · PNG · 3D), cột trái 5 thẻ ở
+  1440 × 900 · 1366 × 768 · 1280 × 720 · 1024 × 768 · 960 × 700 (cỡ thấp: cột chính cuộn như lưới), mobile 320 / 393, Gói & luật.
+  Deploy (Worker trước, trang sau): commit `4a19562` đẩy nhánh `claude/v1-12-0` trước (20 tệp SHA-256 khớp raw) → Worker qua Claude in
+  Chrome (tab dash, `tools/worker_deploy_snippet.mjs 4a19562`, 7 module SHA khớp) `OK etag=d6d48f1781`, 5 binding, cron `* * * * *` → `main`
+  fast-forward 17:03:51 · Pages success 17:04:27 · `lt_ping` pending 0, `lastError` rỗng · `lt_boot` tuần 49 7 ngày · `lt_find` 'zqxj' → `[]`
+  (kèm `dev`) · trang thật index · app.js · app.css · sw.js · ke.html · qc.js khớp commit, 5 thẻ `?v=1.12.0` (index) + 4 (ke.html), `__lt.ver`
+  1.12.0, bộ đệm SW chỉ `lt-1.12.0`, phiếu đang mở trên Chrome chủ studio ghi "12H", không lỗi console của trang · Apps Script **V46** 17:07
+  "Lich tap tuan (booking.b0dy.studio) - toi da 5 buoi + doi lich 12h, 05/12" (ID giữ; LichTuan.gs SHA `6a5de2d6…` cả sau khi tải lại, Code.gs
+  / Discord.gs không đổi) → `/exec` `lt_boot` tuần 49 · `lt_find` 'zqxj' → `[]`.
 
 - **1.11.0 · NHỊP GÓI LIVE 05/12 ~15:48** (chủ studio 05/12 09:49: "tiến hành cập nhật lên bản live và QC toàn diện, đảm bảo tính năng
   hoạt động chính xác không có bất kỳ bug nào xảy ra"; 15:42 "tiến hành thực hiện nốt những thứ chưa làm xong"). `PACE_LIVE = true` + Worker
@@ -438,7 +469,7 @@ Mỗi lần đổi tệp tĩnh: tăng `VER` trong `app.js` **và** `sw.js`, cùn
 
 ```bash
 npm i playwright && npx playwright install chromium   # máy mới; hoặc PW_CHROMIUM=<đường dẫn chrome>
-node test/gas_lt.js                      # luật + Apps Script (420)
+node test/gas_lt.js                      # luật + Apps Script (444)
 cd worker && node test/run_all.mjs       # parity · concurrency · robust · http · live · story · realdata
 node test/ke_core.js                     # "Để B0DY kể về bạn": câu chữ đúng artifact + dữ liệu ngẫu nhiên
 node test/ui_states.js && node test/ui_qc.js && node test/ui_duo.js && node test/ui_live.js && node test/ui_notice.js && node test/ui_smoke.js && node test/ui_sw.js && node test/ui_peak.js && node test/ui_ke.js && node test/ui_pace.js
