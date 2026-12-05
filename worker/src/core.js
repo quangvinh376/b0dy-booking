@@ -28,7 +28,7 @@ export const LT = {
   LEAD: 12 * 3600e3,                                 // đặt muộn / thêm buổi / khung mới khi đổi lịch / mời: cách hiện tại ≥ 12 giờ
   CHG_LEAD: 24 * 3600e3,                             // đổi lịch: buổi đang có phải cách hiện tại ≥ 24 giờ (chủ studio chốt 22/10, khớp hợp đồng)
   MIN: 2, MAX: 4, CHANGES: 2,
-  PACE_DAYS: 28, PACE_MIN: 14, PACE_OVER: 2,              // nhịp gói (04/12, bản QC): 28 ngày gần nhất · cần ≥ 14 ngày dữ liệu · nhắc khi dư dự kiến ≥ 2 buổi
+  PACE_DAYS: 28, PACE_MIN: 14, PACE_OVER: 2,              // nhịp gói (04/12 · live 05/12): 28 ngày gần nhất · cần ≥ 14 ngày dữ liệu · nhắc khi dư dự kiến ≥ 2 buổi
   CAP: 4,                                            // dự phòng khi ⚙️ 2 không có "Sức chứa tối đa / khung"
   REMEMBER: 60 * 864e5, SESSION: 12 * 3600e3,        // nhớ máy 60 ngày · không nhớ thì 12 giờ
   FAILS: 5, LOCK_S: 15 * 60, MEMBER_FAILS: 20,       // sai 5 lần → khoá máy 15 phút · sai 20 lần/giờ trên một tên → khoá tên
@@ -944,10 +944,11 @@ export function duoState(ctx, person, env, m, list) {
  *    đầu, cần ít nhất 14 ngày.
  *  · tuần còn lại = số ngày từ thứ Hai tuần đang đặt tới ngày hết hạn (tính cả hai đầu) ÷ 7; buổi còn tính từ thứ Hai đó (cộng lại các
  *    buổi trong tuần đã trừ gói tới hôm nay).
- *  · cần = buổi còn ÷ tuần còn lại, làm tròn lên · dư = buổi còn − nhịp × tuần còn lại, làm tròn.
+ *  · dư(k) = buổi còn − k × tuần còn lại, làm tròn · dư = dư(nhịp) · cần = k ít nhất để dư(k) < 2 (05/12; trước là làm tròn lên), không
+ *    dưới LT.MIN (mỗi tuần đặt ít nhất 2 buổi: "cần 1" vô nghĩa với khách).
  * Trả null khi không nhắc: dư dưới 2 · không có hạn / hạn rơi vào tuần đang đặt (nhường thông báo "Gói hết hạn") · chưa đủ 14 ngày.
- * Có nhắc: {rate (buổi / tuần, 2 số lẻ), days (số ngày tính nhịp), need (≤ LT.MAX), over}; tập 4 buổi mỗi tuần vẫn dư ≥ 1 buổi (bậc 2):
- * need > LT.MAX và over4 = số buổi dư khi tập 4 buổi mỗi tuần.
+ * Có nhắc: {rate (buổi / tuần, 2 số lẻ), days (số ngày tính nhịp), need, over, left, rest}; tập 4 buổi mỗi tuần vẫn dư ≥ 2 buổi (bậc 2):
+ * need > LT.MAX và over4 = dư(4).
  */
 export function paceOf(ctx, person, marks) {
   if (!person.exp || !(person.left > 0) || person.exp <= ctx.days[ctx.days.length - 1]) return null;
@@ -962,10 +963,17 @@ export function paceOf(ctx, person, marks) {
   const left = person.left + back, days = Math.round((dayMs(person.exp) - dayMs(ctx.mon)) / 864e5) + 1;
   const over = Math.round(left - used * days / span);
   if (over < LT.PACE_OVER) return null;
-  const need = Math.ceil(left * 7 / days), over4 = Math.round(left - LT.MAX * days / 7);
-  /* left · rest: số buổi còn (kể cả buổi tuần này đã đánh dấu) và số ngày từ thứ Hai tuần đặt tới hạn — trang tính "giữ k buổi mỗi tuần thì dư" */
-  const out = { rate: Math.round(used * 700 / span) / 100, days: span, need: Math.min(need, LT.MAX), over: over, left: left, rest: days };
-  if (over4 >= 1) { out.need = need; out.over4 = over4; }
+  /* dư nếu giữ k buổi mỗi tuần tới hạn — đúng biểu thức trang dùng cho lời nhắc khi bấm Đặt (left · rest gửi kèm) */
+  const overAt = k => Math.round(left - k * days / 7);
+  /* cần = số buổi mỗi tuần ÍT NHẤT để dư dưới ngưỡng nhắc (PACE_OVER, cùng ngưỡng hiện thẻ) — 05/12: trước là làm tròn lên (left × 7 ÷ ngày),
+     có ca chọn ít hơn "cần" mà dư dưới 2 nên không có lời nhắc; nay chọn ít hơn "cần" thì luôn dư ≥ 2 → luôn nhắc. Bậc 2 = cần vượt 4. */
+  let need = Math.max(1, Math.floor((left - LT.PACE_OVER + 0.5) * 7 / days) + 1);
+  while (need > 1 && overAt(need - 1) < LT.PACE_OVER) need--;
+  while (overAt(need) >= LT.PACE_OVER) need++;
+  need = Math.max(need, LT.MIN);
+  /* left · rest: số buổi còn (kể cả buổi tuần này đã đánh dấu) và số ngày từ thứ Hai tuần đặt tới hạn */
+  const out = { rate: Math.round(used * 700 / span) / 100, days: span, need: need, over: over, left: left, rest: days };
+  if (need > LT.MAX) out.over4 = overAt(LT.MAX);
   return out;
 }
 /** Gói thông tin trả cho trình duyệt (không có SĐT; tên người khác chỉ có ở phần gói 1:2 — bạn tập cùng coach). list: danh sách

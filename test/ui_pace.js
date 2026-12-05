@@ -6,10 +6,12 @@
    biểu đồ đầy đủ (thang số 0 … M) + chú giải. Chọn đủ → "Tuần này 3 buổi, đúng nhịp" · bỏ chọn → về câu cũ · bậc 2 chỉ nêu con số (không
    nút), chọn 4 vẫn còn phần thiếu · phiếu (bậc 1, cả màn "Đã đặt lịch"): "Thêm 1 buổi để đúng nhịp" → luồng Thêm buổi · thêm đủ → dòng biến
    mất · bậc 2: phiếu không có dòng · số và "buổi" dính nhau (nbsp) · hội viên khác không có thẻ · đặt muộn (giữa tuần) thắng nhịp gói ·
-   trang thật (không ?qc): máy chủ có gửi pace nhưng trang KHÔNG hiện (PACE_LIVE false) · 0 lỗi console / CSP.
+   trang thật (không ?qc, nhịp gói bật cho khách thật 05/12) + Apps Script giả: thẻ, lời hỏi, "Vẫn đặt", dưới ngưỡng không hỏi · 0 lỗi console / CSP.
    Lời nhắc lần 2: bấm Đặt khi còn thiếu → cửa sổ hỏi; đóng rồi bấm Đặt lại → hỏi lại MỖI lần (chủ studio 04/12 23:23), chỉ "Vẫn đặt k
    buổi" mới gửi. Câu chữ 23:23: "Bạn cần đặt tối thiểu 3 buổi để tập đúng hạn." · "Nếu chỉ tập 2 buổi mỗi tuần, đến 24.12 gói của bạn sẽ
    hết hạn với 7 buổi dư." · "Còn 26 buổi đến 24.12, duy trì mỗi tuần tối thiểu 3 buổi để dùng hết gói."
+   Rà soát 05/12: lời hỏi cũ khi số buổi đổi (không gửi theo câu cũ) · nhịp hiện ra làm tròn xuống · hạn đúng CN cuối tuần → "Gói hết hạn" ·
+   bậc 2 mini "w / 4 buổi" · nbsp số + "buổi" ở nút / dòng phiếu / "4 tuần qua".
    node test/ui_pace.js */
 'use strict';
 const { chromium } = require('playwright');
@@ -73,8 +75,8 @@ async function chart(t, sel) {
     return { dot: x(e.querySelector('.pc-dt')), need: x(e.querySelector('.pc-nd')), ring: x(e.querySelector('.pc-rg')), ringOn: getComputedStyle(rg).opacity === '1',
              gap0: Math.round((ac.left - tr.left) / tr.width * 1000) / 10, gapW: Math.round(ac.width / tr.width * 1000) / 10,
              mx: e.querySelector('.pc-mx') ? x(e.querySelector('.pc-mx')) : null,
-             labels: Array.from(e.querySelectorAll('.pc-lt,.pc-lb')).map(l => l.textContent), aria: e.getAttribute('aria-label'),
-             lg: Array.from(document.querySelectorAll('#sheet .pc-lg span')).map(l => l.textContent).join('|') };
+             labels: Array.from(e.querySelectorAll('.pc-lt,.pc-lb')).map(l => l.textContent.replace(/\u00a0/g, ' ')), aria: e.getAttribute('aria-label'),
+             lg: Array.from(document.querySelectorAll('#sheet .pc-lg span')).map(l => l.textContent.replace(/\u00a0/g, ' ')).join('|') };
   }, sel || (t.desk ? '#floor .pc' : '#sheet .pc'));
 }
 /** thẻ mobile bản mini: lớp từng ô ('' = Acid còn thiếu · on = đã chọn · x = ẩn · cap = ô vượt tối đa) + số + câu đọc to; null nếu có biểu đồ đầy đủ ngoài thẻ */
@@ -83,7 +85,7 @@ async function mini(t) {
     const e = document.querySelector('#mNote .pm');
     if (!e || document.querySelector('#mNote .pc')) return null;
     const vis = Array.from(e.querySelectorAll('.pm-s i')).map(i => i.className.replace('pm-', '') + (getComputedStyle(i).display === 'none' ? '-' : ''));
-    return { segs: vis.join(','), l: e.querySelector('.pm-l').textContent, sr: e.querySelector('.pm-sr').textContent, h: Math.round(document.querySelector('#mNote .mnt').getBoundingClientRect().height) };
+    return { segs: vis.join(','), l: e.querySelector('.pm-l').textContent.replace(/\u00a0/g, ' '), nb: /\u00a0buổi$/.test(e.querySelector('.pm-l').textContent), sr: e.querySelector('.pm-sr').textContent, h: Math.round(document.querySelector('#mNote .mnt').getBoundingClientRect().height) };
   });
 }
 /** lời hỏi lần 2 (ngăn kéo desktop · cửa sổ chi tiết mobile) + trạng thái: còn ở bảng đặt, số buổi đã gửi */
@@ -94,7 +96,8 @@ async function ask(t) {
     return { open: on, view: L.view, n: L.st.mine.sessions.length, picks: L.picks.length,
              t: on ? sp(h.querySelector('h2').textContent) : '', b: on ? sp((h.querySelector('.sh-b') || {}).textContent) : '',
              chart: !!(on && h.querySelector('.pc')), main: on ? ((h.querySelector('.btn-chinh') || {}).textContent || '') : '',
-             btns: on ? Array.from(h.querySelectorAll('[data-a="pcmore"],[data-a="pcgo"]')).map(b => b.textContent).join('|') : '' };
+             btns: on ? Array.from(h.querySelectorAll('[data-a="pcmore"],[data-a="pcgo"]')).map(b => sp(b.textContent)).join('|') : '',
+             nb: on ? Array.from(h.querySelectorAll('[data-a="pcmore"],[data-a="pcgo"]')).every(b => /\d\u00a0buổi$/.test(b.textContent)) : false };
   }, t.desk);
 }
 const closeAsk = t => t.page.locator(t.desk ? '#drawer [data-a="closedrawer"]' : '#sheet .sh-h [data-a="closesheet"]').click();
@@ -185,7 +188,7 @@ async function tier1(browser, server, mobile) {
   ok('bấm Đặt với 2 / 3 buổi: hỏi lại trước khi gửi (' + (mobile ? 'cửa sổ chi tiết' : 'ngăn kéo có màn che') + '), chưa gửi gì', q.open && q.view === 'book' && q.n === 0 && q.picks === 2, q);
   ok('lời hỏi: "Bạn cần đặt tối thiểu 3 buổi để tập đúng hạn." · "Nếu chỉ tập 2 buổi mỗi tuần, đến 24.12 gói của bạn sẽ hết hạn với 7 buổi dư." · có biểu đồ',
      q.t === 'Bạn cần đặt tối thiểu 3 buổi để tập đúng hạn.' && q.b === 'Nếu chỉ tập 2 buổi mỗi tuần, đến 24.12 gói của bạn sẽ hết hạn với 7 buổi dư.' && q.chart, q);
-  ok('nút: "Chọn thêm 1 buổi" (chính, Acid) · "Vẫn đặt 2 buổi"', q.btns === 'Chọn thêm 1 buổi|Vẫn đặt 2 buổi' && q.main === 'Chọn thêm 1 buổi', q);
+  ok('nút: "Chọn thêm 1 buổi" (chính, Acid) · "Vẫn đặt 2 buổi" · số và "buổi" dính nhau (nbsp)', q.btns === 'Chọn thêm 1 buổi|Vẫn đặt 2 buổi' && q.main.replace(/\u00a0/g, ' ') === 'Chọn thêm 1 buổi' && q.nb, q);
   await closeAsk(t); await sleep(600);
   n = await note(t); q = await ask(t);
   ok('đóng không chọn: lời hỏi nằm lại trên ' + (mobile ? 'thẻ' : 'sàn') + (mobile ? '' : ' (kèm hai nút)') + ' (cảnh báo), vẫn 2 buổi đang chọn, chưa gửi',
@@ -209,10 +212,10 @@ async function tier1(browser, server, mobile) {
   await page.locator((t.desk ? '#drawer' : '#sheet') + ' [data-a="pcgo"]').click();
   await waitView(page, 'ticket'); await sleep(900);
   ok('"Vẫn đặt 2 buổi": gửi 2 buổi', await page.evaluate(() => window.__lt.S.st.mine.sessions.length === 2));
-  const ln0 = await page.evaluate(() => { const b = document.querySelector('#prLine .prl'); return b ? { t: b.textContent, a: b.dataset.a, v: window.__lt.S.tkVariant } : null; });
-  ok('vừa đặt 2 buổi (màn "Đã đặt lịch"): "Thêm 1 buổi để đúng nhịp"', ln0 && ln0.t === 'Thêm 1 buổi để đúng nhịp' && ln0.a === 'goadd' && ln0.v !== 'home', ln0);
+  const ln0 = await page.evaluate(() => { const b = document.querySelector('#prLine .prl'); return b ? { t: b.textContent.replace(/\u00a0/g, ' '), nb: /1\u00a0buổi/.test(b.textContent), a: b.dataset.a, v: window.__lt.S.tkVariant } : null; });
+  ok('vừa đặt 2 buổi (màn "Đã đặt lịch"): "Thêm 1 buổi để đúng nhịp"', ln0 && ln0.t === 'Thêm 1 buổi để đúng nhịp' && ln0.nb && ln0.a === 'goadd' && ln0.v !== 'home', ln0);
   await page.locator('[data-a="tkdone"] >> visible=true').first().click(); await sleep(1200);
-  const ln = await page.evaluate(() => { const b = document.querySelector('#prLine .prl'); return b ? { t: b.textContent, a: b.dataset.a } : null; });
+  const ln = await page.evaluate(() => { const b = document.querySelector('#prLine .prl'); return b ? { t: b.textContent.replace(/\u00a0/g, ' '), a: b.dataset.a } : null; });
   ok('phiếu thường: "Thêm 1 buổi để đúng nhịp" → luồng Thêm buổi', ln && ln.t === 'Thêm 1 buổi để đúng nhịp' && ln.a === 'goadd', ln);
   await page.locator('#prLine .prl').click();
   await waitView(page, 'book'); await sleep(600);
@@ -249,7 +252,7 @@ async function tier2(browser, server, mobile) {
     ok('nhãn: Cần 5 · 4 tuần qua · 0 · Tối đa', c && c.labels.join('|') === 'Cần 5|4 tuần qua|0|Tối đa', c && c.labels);
   } else {
     m = await mini(t);
-    ok('mobile mini: 4 ô Acid + ô tách riêng phần vượt tối đa · "0 / 5 buổi"', m && m.segs === ',,,,cap' && m.l === '0 / 5 buổi', m);
+    ok('mobile mini: 4 ô Acid + ô tách riêng phần vượt tối đa · "0 / 4 buổi" (cùng câu "đặt đủ 4 buổi") · đọc to "tối đa 4 buổi"', m && m.segs === ',,,,cap' && m.l === '0 / 4 buổi' && m.nb && /đang chọn 0 buổi, tối đa 4 buổi\.$/.test(m.sr), m);
   }
   for (const d of ['2026-10-19', '2026-10-21']) await pick(t, d, 19);
   await sleep(500);
@@ -262,7 +265,7 @@ async function tier2(browser, server, mobile) {
     ok('chọn 4: "Tuần này 4 buổi, mức tối đa." (không có "đúng nhịp") · vẫn cảnh báo · vòng ở Tối đa (80 %) · còn khoảng Acid 80 → 100 %', n.t === 'Tuần này 4 buổi, mức tối đa.' && n.warn && n.b === 'Mỗi tuần đặt tối đa 4 buổi. Kể cả tập đủ 4 buổi mỗi tuần, đến 15.11 gói của bạn vẫn sẽ hết hạn với 3 buổi dư.' && near(c.ring, 80) && near(c.gapW, 20), [n, c]);
   } else {
     m = await mini(t);
-    ok('chọn 4: "Tuần này 4 buổi, mức tối đa" · 4 ô Mực + ô vượt tối đa vẫn Acid · "4 / 5 buổi"', n.t === 'Tuần này 4 buổi, mức tối đa' && n.warn && m && m.segs === 'on,on,on,on,cap' && m.l === '4 / 5 buổi', [n, m]);
+    ok('chọn 4: "Tuần này 4 buổi, mức tối đa" · 4 ô Mực + ô vượt tối đa vẫn Acid · "4 / 4 buổi"', n.t === 'Tuần này 4 buổi, mức tối đa' && n.warn && m && m.segs === 'on,on,on,on,cap' && m.l === '4 / 4 buổi', [n, m]);
     await page.locator('#mNote .mnt').click();
     await page.waitForSelector('#sheet.on'); await sleep(400);
     c = await chart(t);
@@ -303,7 +306,7 @@ async function askGo(browser, server, mobile) {
   ok('lời hỏi vừa màn (nút trong màn, cao ≥ 44 px, không tràn ngang)', q.open && fit.sw === fit.vw && fit.bottom <= fit.vh && fit.bh >= 44, fit);
   await page.locator((t.desk ? '#drawer' : '#sheet') + ' [data-a="pcgo"]').click();
   await waitView(page, 'ticket'); await sleep(900);
-  const r = await page.evaluate(() => ({ n: window.__lt.S.st.mine.sessions.length, ln: (document.querySelector('#prLine .prl') || {}).textContent || '', dr: !document.querySelector('#drawer.on,#sheet.on') }));
+  const r = await page.evaluate(() => ({ n: window.__lt.S.st.mine.sessions.length, ln: ((document.querySelector('#prLine .prl') || {}).textContent || '').replace(/\u00a0/g, ' '), dr: !document.querySelector('#drawer.on,#sheet.on') }));
   ok('"Vẫn đặt 2 buổi": gửi 2 buổi → màn "Đã đặt lịch" có "Thêm 1 buổi để đúng nhịp", lời hỏi đã đóng', r.n === 2 && r.ln === 'Thêm 1 buổi để đúng nhịp' && r.dr, r);
   ok('không lệnh nào ra máy chủ thật · 0 lỗi console / CSP', t.hits === 0 && t.errs.length === 0, t.errs);
   await t.ctx.close();
@@ -312,6 +315,14 @@ async function askGo(browser, server, mobile) {
 async function others(browser, server) {
   console.log('\n== hội viên khác · thứ tự thông báo ==');
   let t = await open(browser, server, false), page = t.page;
+  /* nhịp hiện ra làm tròn XUỐNG (rà soát 05/12): 2,95 → "2,9" (làm tròn thường ra "3" = đúng "cần 3", thẻ tự mâu thuẫn) */
+  await login(t, 'bao ngan', '1515');
+  await waitView(page, 'book'); await sleep(700);
+  await page.evaluate(() => { window.__lt.S.st.pace.rate = 2.95; });
+  await pick(t, '2026-10-20', 19); await pick(t, '2026-10-20', 19); await sleep(700);
+  let nr = await note(t);
+  ok('nhịp 2,95 / cần 3: "Nếu chỉ tập 2,9 buổi mỗi tuần …" (không phải 3)', nr && /^Nếu chỉ tập 2,9 buổi mỗi tuần/.test(nr.b), nr);
+  await signOut(page);
   await login(t, 'minh khoi', '1111');
   await waitView(page, 'book'); await sleep(900);
   ok('Trịnh Minh Khôi (đủ nhịp): không có thẻ nhịp, không biểu đồ', await page.evaluate(() => !document.querySelector('.pc') && !(window.__lt.S.st || {}).pace));
@@ -329,24 +340,120 @@ async function others(browser, server) {
   await t.ctx.close();
 }
 
-/* trang thật (không ?qc): nhịp gói CHƯA bật (PACE_LIVE false) — máy chủ (Apps Script giả) có gửi pace, trang không hiện gì */
-async function gate(browser, server) {
-  console.log('\n== trang thật (không ?qc) ==');
-  const t = backend(vn('2026-10-18', '07:00'));
+/* trang thật (không ?qc) — nhịp gói BẬT cho khách thật (05/12) · máy chủ = Apps Script giả (LichTuan.gs thật): kiểm trọn vòng phía dự phòng.
+   Hoàng Đức Nam (901): còn 10 buổi, hạn 21.11, chưa tập buổi nào trong 28 ngày.
+   (a) CN 18.10: 34 ngày tới hạn → cần 2 (2 buổi mỗi tuần dư 0,29 → 0; làm tròn lên cũ ra 3) → thẻ, chọn 2 "đúng nhịp", gửi luôn, phiếu không còn dòng.
+   (b) CN 01.11: 20 ngày tới hạn → cần 3 (3 buổi dư 1,43 → 1) · giữ 2 buổi dư 4 → bấm Đặt hỏi, đóng rồi bấm lại vẫn hỏi, "Vẫn đặt 2 buổi" mới gửi. */
+async function live(browser, server, mobile) {
+  console.log('\n== trang thật (không ?qc) · nhịp gói bật · Apps Script · ' + (mobile ? 'mobile 393 × 852' : 'desktop 1440 × 900') + ' ==');
+  for (const [day, cut] of [['2026-10-18', 'a'], ['2026-11-01', 'b']]) {
+    const be = backend(vn(day, '07:00'));
+    const ctx = await browser.newContext(mobile ? { viewport: { width: 393, height: 852 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true } : { viewport: { width: 1440, height: 900 } });
+    const page = await ctx.newPage(), errs = [], got = [], t = { page, desk: !mobile };
+    page.on('pageerror', e => errs.push('pageerror: ' + e.message));
+    page.on('console', m => { if (m.type() === 'error') errs.push(m.type() + ': ' + m.text()); });
+    page.on('response', async r => { if (r.url().indexOf(API) === 0 && r.request().method() === 'POST') { try { const j = await r.json(); if (j.pace) got.push(j.pace); } catch (e) { /* bỏ qua */ } } });
+    await attach(page, be);
+    await page.goto(server.url);
+    await page.waitForSelector('.pg-find');
+    await page.fill('#q', 'duc nam'); await page.waitForSelector('.rrow'); await page.locator('.rrow').first().click();
+    await page.waitForSelector('.pg-verify'); await page.focus('#pin'); await page.keyboard.type('0001'); await page.locator(mobile ? '#vgoM' : '#vgo').click();
+    await page.waitForSelector('.pg-book'); await sleep(1500);
+    const v = await page.evaluate(() => ({ qc: !!document.querySelector('.qc-tab'), ver: window.__lt.ver }));
+    ok(cut + ': trang thật (không có bảng QC)', !v.qc, v);
+    let n = await note(t);
+    if (cut === 'a') {
+      ok('a: Apps Script gửi pace {rate 0, days 28, need 2, over 10, left 10, rest 34}', got.length > 0 && JSON.stringify(got[0]) === JSON.stringify({ rate: 0, days: 28, need: 2, over: 10, left: 10, rest: 34 }), got[0]);
+      ok('a: thẻ "Bạn cần đặt tối thiểu 2 buổi để tập đúng hạn"', n && n.t === (mobile ? 'Bạn cần đặt tối thiểu 2 buổi để tập đúng hạn' : 'Bạn cần đặt tối thiểu 2 buổi để tập đúng hạn.') && !n.warn, n);
+      if (!mobile) {
+        ok('a: thân "Còn 10 buổi đến 21.11. 4 tuần qua chưa có buổi nào." · có biểu đồ', n.b === 'Còn 10 buổi đến 21.11. 4 tuần qua chưa có buổi nào.' && await page.evaluate(() => !!document.querySelector('#floor .pc')), n);
+      } else {
+        const m = await mini(t);
+        ok('a: mobile thẻ mini "0 / 2 buổi"', m && m.l === '0 / 2 buổi', m);
+      }
+      await pick(t, '2026-10-20', 19); await pick(t, '2026-10-23', 19); await sleep(900);
+      n = await note(t);
+      ok('a: chọn 2 → "Tuần này 2 buổi, đúng nhịp"', n && /^Tuần này 2 buổi, đúng nhịp/.test(n.t), n);
+      await page.locator(mobile ? '#ctaM' : '#cta').click();
+      await page.waitForSelector('.pg-tk'); await sleep(900);
+      const r = await page.evaluate(() => ({ n: window.__lt.S.st.mine.sessions.length, ln: ((document.querySelector('#prLine .prl') || {}).textContent || '').replace(/\u00a0/g, ' '), dr: !document.querySelector('#drawer.on,#sheet.on') }));
+      ok('a: đủ "cần" → bấm Đặt gửi luôn, không hỏi · phiếu không có dòng nhịp', r.n === 2 && r.dr && r.ln === '', r);
+      ok('a: sổ (Apps Script) có đúng 2 dòng của Đức Nam', be.rows().filter(x => x[2] === 'B901DY' || x.indexOf('B901DY') >= 0).length === 2, be.rows().length);
+    } else {
+      ok('b: Apps Script gửi pace {rate 0, days 28, need 3, over 10, left 10, rest 20}', got.length > 0 && JSON.stringify(got[0]) === JSON.stringify({ rate: 0, days: 28, need: 3, over: 10, left: 10, rest: 20 }), got[0]);
+      ok('b: thẻ "Bạn cần đặt tối thiểu 3 buổi để tập đúng hạn"', n && /^Bạn cần đặt tối thiểu 3 buổi để tập đúng hạn/.test(n.t), n);
+      await pick(t, '2026-11-03', 19); await pick(t, '2026-11-05', 19); await sleep(500);
+      const cta = () => page.locator(mobile ? '#ctaM' : '#cta').click();
+      await cta(); await sleep(800);
+      let q = await ask(t);
+      ok('b: bấm Đặt 2 / 3 buổi → hỏi · "Nếu chỉ tập 2 buổi mỗi tuần, đến 21.11 gói của bạn sẽ hết hạn với 4 buổi dư." · "Chọn thêm 1 buổi|Vẫn đặt 2 buổi"',
+         q.open && q.n === 0 && q.t === 'Bạn cần đặt tối thiểu 3 buổi để tập đúng hạn.' && q.b === 'Nếu chỉ tập 2 buổi mỗi tuần, đến 21.11 gói của bạn sẽ hết hạn với 4 buổi dư.' && q.btns === 'Chọn thêm 1 buổi|Vẫn đặt 2 buổi' && q.chart, q);
+      await closeAsk(t); await sleep(600);
+      await cta(); await sleep(800);
+      q = await ask(t);
+      ok('b: đóng rồi bấm Đặt lại → hỏi lại, chưa gửi (sổ trống)', q.open && q.n === 0 && be.rows().length === 0, [q, be.rows().length]);
+      await page.locator((mobile ? '#sheet' : '#drawer') + ' [data-a="pcgo"]').click();
+      await page.waitForSelector('.pg-tk'); await sleep(900);
+      const r = await page.evaluate(() => ({ n: window.__lt.S.st.mine.sessions.length, ln: ((document.querySelector('#prLine .prl') || {}).textContent || '').replace(/\u00a0/g, ' ') }));
+      ok('b: "Vẫn đặt 2 buổi" → gửi 2 buổi · phiếu "Thêm 1 buổi để đúng nhịp"', r.n === 2 && r.ln === 'Thêm 1 buổi để đúng nhịp' && be.rows().length === 2, [r, be.rows().length]);
+    }
+    ok(cut + ': 0 lỗi console', errs.length === 0, errs);
+    await ctx.close();
+  }
+}
+
+/* lời hỏi cũ khi số buổi đổi (rà soát 05/12): bậc 2 (đích 4) · chọn 3 → hỏi (3) · (1) bảng làm mới gỡ một ô khi cửa sổ đang mở → "Vẫn đặt 3
+   buổi" KHÔNG gửi 2 buổi theo câu cũ mà hỏi lại theo 2 · (2) đóng rồi bỏ một buổi ở cột trái → lời hỏi cũ trên sàn biến mất, bấm Đặt hỏi theo số mới */
+async function stale(browser, server) {
+  console.log('\n== lời hỏi cũ khi số buổi đổi · bậc 2 · desktop ==');
+  const t = await open(browser, server, false), page = t.page;
+  await login(t, 'thuc nghi', '1616');
+  await waitView(page, 'book'); await sleep(900);
+  for (const d of ['2026-10-19', '2026-10-21', '2026-10-23']) await pick(t, d, 19);
+  await sleep(400);
+  await page.locator('#cta').click(); await sleep(800);
+  let q = await ask(t);
+  ok('chọn 3 → hỏi "Nếu chỉ tập 3 buổi …" · "Vẫn đặt 3 buổi"', q.open && /^Nếu chỉ tập 3 buổi/.test(q.b) && /Vẫn đặt 3 buổi$/.test(q.btns), q);
+  await page.evaluate(() => { window.__lt.S.picks.pop(); });   /* như bảng làm mới gỡ một ô (dropInvalid) khi cửa sổ đang mở */
+  await page.locator('#drawer [data-a="pcgo"]').click(); await sleep(900);
+  q = await ask(t);
+  ok('(1) số buổi đổi khi đang hỏi → "Vẫn đặt" không gửi theo câu cũ, hỏi lại theo 2 buổi', q.open && q.n === 0 && q.picks === 2 && /^Nếu chỉ tập 2 buổi/.test(q.b) && /Vẫn đặt 2 buổi$/.test(q.btns), q);
+  await page.locator('#drawer [data-a="pcmore"]').click(); await sleep(700);
+  await pick(t, '2026-10-24', 19); await sleep(400);
+  await page.locator('#cta').click(); await sleep(800);
+  await closeAsk(t); await sleep(600);
+  let n = await note(t);
+  ok('đóng lời hỏi (3 buổi): lời hỏi nằm lại trên sàn kèm hai nút', n && n.btn && /^Bạn cần đặt đủ 4 buổi/.test(n.t), n);
+  await page.locator('#app [data-a="unpick"][data-d="2026-10-24"]').first().click(); await sleep(800);
+  n = await note(t);
+  ok('(2) bỏ một buổi ở cột trái → lời hỏi cũ (3 buổi) biến mất khỏi sàn, về thẻ nhịp gói không nút', n && !n.btn && !/Vẫn đặt 3/.test(JSON.stringify(n)), n);
+  await page.locator('#cta').click(); await sleep(800);
+  q = await ask(t);
+  ok('(2) bấm Đặt: hỏi theo 2 buổi, chưa gửi', q.open && q.n === 0 && /^Nếu chỉ tập 2 buổi/.test(q.b), q);
+  ok('0 lỗi console / CSP', t.hits === 0 && t.errs.length === 0, t.errs);
+  await t.ctx.close();
+}
+
+/* hạn đúng CN cuối tuần đang đặt, còn nhiều buổi hơn đặt được (rà soát 05/12): máy chủ không gửi nhịp gói (nhường thông báo hết hạn) →
+   trang phải báo "Gói hết hạn" (trước chỉ báo khi hạn TRƯỚC ngày cuối tuần → khách không thấy gì). Lê Mỹ Ngọc 904: còn 30, hạn CN 28.02.27. */
+async function expSun(browser, server) {
+  console.log('\n== hạn đúng CN cuối tuần · trang thật + Apps Script ==');
+  const be = backend(vn('2027-02-21', '07:00'));
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } }), page = await ctx.newPage(), errs = [], got = [];
   page.on('pageerror', e => errs.push('pageerror: ' + e.message));
   page.on('console', m => { if (m.type() === 'error') errs.push(m.type() + ': ' + m.text()); });
-  page.on('response', async r => { if (r.url().indexOf(API) === 0 && r.request().method() === 'POST') { try { const j = await r.json(); if (j.pace) got.push(j.pace); } catch (e) { /* bỏ qua */ } } });
-  await attach(page, t);
+  page.on('response', async r => { if (r.url().indexOf(API) === 0 && r.request().method() === 'POST') { try { const j = await r.json(); if (j.me) got.push(j); } catch (e) { /* bỏ qua */ } } });
+  await attach(page, be);
   await page.goto(server.url);
   await page.waitForSelector('.pg-find');
-  await page.fill('#q', 'duc nam'); await page.waitForSelector('.rrow'); await page.locator('.rrow').first().click();
-  await page.waitForSelector('.pg-verify'); await page.keyboard.type('0001'); await page.click('#vgo');
-  await page.waitForSelector('.pg-book'); await sleep(1500);
-  const g = await page.evaluate(() => ({ pc: !!document.querySelector('.pc'), txt: /nhịp|đúng hạn|buổi dư/.test(document.body.textContent), ver: window.__lt && window.__lt.ver }));
-  ok('máy chủ gửi pace cho hội viên tập chậm (Hoàng Đức Nam: chưa có buổi nào trong 28 ngày)', got.length > 0 && got[0].rate === 0, got[0]);
-  ok('trang thật: không thẻ nhịp, không biểu đồ, không chữ "nhịp" / "đúng hạn" / "buổi dư"', !g.pc && !g.txt, g);
-  ok('trang thật: 0 lỗi console', errs.length === 0, errs);
+  await page.fill('#q', 'my ngoc'); await page.waitForSelector('.rrow'); await page.locator('.rrow').first().click();
+  await page.waitForSelector('.pg-verify'); await page.focus('#pin'); await page.keyboard.type('0004'); await page.click('#vgo');
+  await page.waitForSelector('.pg-book'); await sleep(1200);
+  const n = await note({ page, desk: true }), sub = await page.evaluate(() => (document.querySelector('#hSub') || {}).textContent || '');
+  ok('máy chủ không gửi nhịp gói (hạn trong tuần đang đặt)', got.length > 0 && got[got.length - 1].pace === undefined && got[got.length - 1].me.exp === '2027-02-28', got.length && got[got.length - 1].me);
+  ok('thông báo "Gói hết hạn … 28.02." · "… không mất 26 buổi còn lại."', n && /^Gói hết hạn .*28\.02\.$/.test(n.t) && /không mất 26 buổi còn lại\.$/.test(n.b), n);
+  ok('dòng phụ: "Gói hết hạn … · đặt tối đa 4 buổi"', /^Gói hết hạn .*· đặt tối đa 4 buổi$/.test(sub.replace(/ /g, ' ')), sub);
+  ok('0 lỗi console', errs.length === 0, errs);
   await ctx.close();
 }
 
@@ -361,7 +468,10 @@ async function gate(browser, server) {
     await askGo(browser, server, false);
     await askGo(browser, server, true);
     await others(browser, server);
-    await gate(browser, server);
+    await live(browser, server, false);
+    await live(browser, server, true);
+    await stale(browser, server);
+    await expSun(browser, server);
   } catch (e) { fail++; console.log('  FAIL  lỗi chạy test: ' + (e && e.stack || e)); }
   await browser.close();
   server.close && server.close();

@@ -9,7 +9,7 @@
 'use strict';
 
 /* ============================== CẤU HÌNH ============================== */
-var VER = '1.10.2';
+var VER = '1.11.0';
 var API_URL = 'https://b0dy-booking-api.little-bonus-1d87.workers.dev/';
 var API_SLOW = false;                 /* true khi chạy Apps Script (chậm hơn nhiều) → nới thời gian chờ */
 /* kênh live: Worker chỉ nhận từ trang thật (ALLOW_ORIGINS) → trang chạy chỗ khác (test trên máy) không nối, khỏi gõ cửa máy chủ thật.
@@ -2105,6 +2105,7 @@ function flipList(host, cards) {
 
 /* ============================== THÔNG BÁO THEO TÌNH HUỐNG ============================== */
 function bookNotice() {
+  if (S.notice && S.notice.type === 'paceq' && S.notice.k !== paceCount()) paceqDrop();
   if (S.notice) return S.notice;
   var st = S.st, w = st.week, me = st.me, l = st.limits;
   if (S.addMode) {
@@ -2124,7 +2125,8 @@ function bookNotice() {
              body: 'Ngày nghỉ' + (hol ? ' lễ' : '') + ' đã khoá trên bảng. Chọn ngày khác trong tuần.', mtitle: dShort(d0) + ' phòng nghỉ · chọn ngày khác.' };
   }
   var last = w.days[w.days.length - 1];
-  if (me.exp && me.exp >= w.days[0] && me.exp < last) {
+  /* hạn rơi vào tuần đang đặt (máy chủ không gửi nhịp gói, nhường chỗ này) · hạn đúng ngày cuối tuần chỉ báo khi sẽ mất buổi */
+  if (expWeek(w, me, l)) {
     var lost = me.left - l.max;
     return { tone: 'warn', title: 'Gói hết hạn ' + dFull(me.exp) + '.',
              body: 'Còn ' + me.left + ' buổi, tuần này đặt tối đa ' + l.max + ' buổi trước hạn.' + (lost > 0 ? ' Gia hạn trước ' + ddmm(me.exp) + ' để không mất ' + lost + ' buổi còn lại.' : ''),
@@ -2166,22 +2168,24 @@ function inviteNotice() {
 }
 /* ============================== NHỊP GÓI (chủ studio chốt 04/12) ==============================
    Máy chủ (paceOf · ltPaceOf_) trả `pace` khi khách đang tập chậm hơn nhịp cần để dùng hết buổi trước hạn (dư dự kiến ≥ 2 buổi):
-   {rate: nhịp 28 ngày (Đã tập + Vắng) · days: số ngày tính nhịp (14–28) · need: buổi mỗi tuần cần · over: buổi dư nếu giữ nhịp ·
-   over4: có = bậc 2 (tập 4 buổi mỗi tuần vẫn dư)}. Trang nói một con số đúng lúc chọn lịch tuần: thẻ thông báo trên bảng đặt (sau lời
+   {rate: nhịp 28 ngày (Đã tập + Vắng) · days: số ngày tính nhịp (14–28) · need: buổi mỗi tuần ÍT NHẤT để dư dưới 2 (05/12) · over: buổi
+   dư nếu giữ nhịp · left · rest: còn bao nhiêu buổi / bao nhiêu ngày tới hạn · over4: có = bậc 2 (tập 4 buổi mỗi tuần vẫn dư ≥ 2)}. Trang nói một con số đúng lúc chọn lịch tuần: thẻ thông báo trên bảng đặt (sau lời
    mời, ngày nghỉ, gói hết hạn, gói bắt đầu, đặt muộn) mang một hàng biểu đồ — chấm = nhịp, vạch = cần, vòng = số buổi đang chọn (chạy theo
    từng lần chọn), khoảng Acid = phần còn thiếu. Chọn đủ → "Tuần này N buổi, đúng nhịp". Phiếu (bậc 1): "Thêm N buổi để đúng nhịp" →
    luồng Thêm buổi. Bậc 2 chỉ nêu con số, không có nút. Không có lời khen, không "nhắn coach".
-   CHƯA BẬT CHO KHÁCH THẬT: chỉ chế độ QC (?qc) — bật = PACE_LIVE true sau khi chủ studio duyệt bản QC. */
-var PACE_LIVE = false, PACE_MAX = 4, PACE = { w: -1 };
+   Bật cho khách thật 05/12 (chủ studio duyệt bản QC 1.10.2: "tiến hành cập nhật lên bản live"). PACE_LIVE false = chỉ chế độ QC (?qc). */
+var PACE_LIVE = true, PACE_MAX = 4, PACE = { w: -1 };
 function paceSt() { var p = (QC || PACE_LIVE) && S.st ? S.st.pace : null; return p && p.need > 0 && S.st.me && S.st.me.exp ? p : null; }
 /* số buổi của tuần đang so với "cần": bảng đặt = đang chọn (+ đã đặt khi thêm buổi) · phiếu = đã đặt */
 function paceCount() { var st = S.st; if (!st) return 0; return S.view === 'book' ? (S.addMode ? st.mine.sessions.length : 0) + S.picks.length : st.mine.sessions.length; }
-function paceNum(v) { return String(Math.round(v * 10) / 10).replace('.', ','); }
+/* nhịp hiện ra làm tròn XUỐNG 1 số lẻ: máy chủ bảo đảm nhịp < cần, làm tròn lên có thể ra đúng "cần" (2,95 → 3) — thẻ tự mâu thuẫn */
+function paceFl(v) { return Math.floor(v * 10 + 1e-9) / 10; }
+function paceNum(v) { return String(paceFl(v)).replace('.', ','); }
 function paceWk(p) { return Math.max(2, Math.min(4, Math.floor((p.days || 28) / 7))); }
 function paceNotice() {
   /* câu chữ chủ studio 04/12 23:23: câu cảnh báo nói thẳng số buổi cần đặt + điều xảy ra nếu giữ nhịp cũ */
   var p = paceSt(); if (!p) return null;
-  var me = S.st.me, k = paceCount(), d = ddmm(me.exp), r = Math.round(p.rate * 10) / 10;
+  var me = S.st.me, k = paceCount(), d = ddmm(me.exp), r = paceFl(p.rate);
   if (p.over4 !== undefined) {
     var t2 = k >= PACE_MAX ? 'Tuần này ' + PACE_MAX + ' buổi, mức tối đa' : 'Bạn cần đặt đủ ' + PACE_MAX + ' buổi để bớt buổi dư';
     return { type: 'pace', pace: p, tone: 'warn', title: t2 + '.', mtitle: t2,
@@ -2192,7 +2196,7 @@ function paceNotice() {
     body: 'Còn ' + me.left + ' buổi đến ' + d + ', duy trì mỗi tuần tối thiểu ' + p.need + ' buổi để dùng hết gói.' };
   var t1 = 'Bạn cần đặt tối thiểu ' + p.need + ' buổi để tập đúng hạn';
   return { type: 'pace', pace: p, tone: 'info', title: t1 + '.', mtitle: t1,
-    body: r > 0 ? paceIf(paceNum(r), d, p.over) : 'Còn ' + me.left + ' buổi đến ' + d + '. ' + paceWk(p) + ' tuần qua chưa có buổi nào.' };
+    body: r > 0 ? paceIf(paceNum(r), d, p.over) : 'Còn ' + me.left + ' buổi đến ' + d + '. ' + paceWk(p) + ' tuần qua chưa có buổi nào.' };
 }
 /* "Nếu chỉ tập k buổi mỗi tuần, đến dd.mm gói của bạn sẽ hết hạn với x buổi dư." — thẻ nhịp gói và lời hỏi khi bấm Đặt dùng chung */
 function paceIf(k, d, x) { return 'Nếu chỉ tập ' + k + ' buổi mỗi tuần, đến ' + d + ' gói của bạn sẽ hết hạn với ' + x + ' buổi dư.'; }
@@ -2208,10 +2212,14 @@ function paceChart(p, cls) {
     '<i class="pc-nd" data-x="' + P(p.need) + '"></i><span class="pc-lt' + (p.need >= M ? ' e1' : '') + '" data-x="' + P(p.need) + '">Cần ' + p.need + '</span>';
   /* nhãn dưới: "N tuần qua" dưới chấm (sát 0 thì canh trái, bỏ nhãn 0) · 0 · đầu thang (4) hoặc "Tối đa" (bậc 2) — nhãn quá gần nhau thì bỏ nhãn mốc */
   /* cửa sổ chi tiết: có chú giải giải nghĩa chấm / vòng / vạch → dưới thang chỉ ghi số 0 … M (không lặp chữ của chú giải) */
-  if (cls === 'pc-s') for (i = 0; i <= M; i++) h += '<span class="pc-lb" data-x="' + P(i) + '">' + i + '</span>';
+  if (cls === 'pc-s') {
+    /* "cần" rất lớn (hạn sát, còn nhiều buổi): nhãn mỗi 2 / 5 nấc để không chồng nhau ở màn 320 · luôn có 0 và đầu thang */
+    var stp = M <= 8 ? 1 : M <= 16 ? 2 : 5;
+    for (i = 0; i <= M; i++) if (i === M || (i % stp === 0 && M - i >= stp)) h += '<span class="pc-lb" data-x="' + P(i) + '">' + i + '</span>';
+  }
   else {
     var lo = r < .75, hiM = M > PACE_MAX ? Math.abs(r - PACE_MAX) >= 1.2 : r <= M - .75;
-    h += '<span class="pc-lb' + (lo ? ' e0' : '') + '" data-x="' + (lo ? '0' : P(r)) + '">' + paceWk(p) + ' tuần qua</span>' +
+    h += '<span class="pc-lb' + (lo ? ' e0' : '') + '" data-x="' + (lo ? '0' : P(r)) + '">' + paceWk(p) + ' tuần qua</span>' +
       (lo ? '' : '<span class="pc-lb e0" data-x="0">0</span>') +
       (!hiM ? '' : M > PACE_MAX ? '<span class="pc-lb" data-x="' + P(PACE_MAX) + '">Tối đa</span>' : '<span class="pc-lb e1" data-x="100">' + M + '</span>');
   }
@@ -2226,7 +2234,7 @@ function paceMini(p) {
 }
 /* chú giải dưới biểu đồ trong cửa sổ chi tiết (bậc 2 thêm vạch "Tối đa" ở 4) */
 function paceLegend(p) {
-  return '<p class="pc-lg"><span><i class="lg-dt"></i>' + paceWk(p) + ' tuần qua</span><span><i class="lg-rg"></i>Tuần này</span><span><i class="lg-nd"></i>Cần</span>' +
+  return '<p class="pc-lg"><span><i class="lg-dt"></i>' + paceWk(p) + ' tuần qua</span><span><i class="lg-rg"></i>Tuần này</span><span><i class="lg-nd"></i>Cần</span>' +
     (p.need > PACE_MAX ? '<span><i class="lg-mx"></i>Tối đa</span>' : '') + '<span><i class="lg-ac"></i>Còn thiếu</span></p>';
 }
 /* vòng (số buổi tuần này) + khoảng Acid (từ vòng — chưa chọn thì từ chấm — tới vạch "cần"). Biểu đồ mới (thẻ vừa vẽ lại khi đổi câu)
@@ -2241,8 +2249,9 @@ function paceSync() {
     };
     if (!e._pm) { e._pm = 1; set(from); void e.offsetWidth; e.classList.add('live'); }
     set(w);
-    e.querySelector('.pm-l').textContent = w + ' / ' + n + ' buổi';
-    e.querySelector('.pm-sr').textContent = '. Tuần này ' + (S.view === 'book' ? 'đang chọn ' : 'đã đặt ') + w + ' buổi, cần ' + n + ' buổi.';
+    /* bậc 2: mẫu số là 4 (tối đa mỗi tuần, cùng câu "đặt đủ 4 buổi"); ô tách riêng vẫn cho thấy phần vượt tối đa */
+    e.querySelector('.pm-l').textContent = w + ' / ' + cap + '\u00a0buổi';
+    e.querySelector('.pm-sr').textContent = '. Tuần này ' + (S.view === 'book' ? 'đang chọn ' : 'đã đặt ') + w + ' buổi, ' + (n > PACE_MAX ? 'tối đa ' : 'cần ') + cap + ' buổi.';
   });
   els.forEach(function (e) {
     var M = +e.dataset.m, r = +e.dataset.r, n = +e.dataset.n, rw = e.querySelector('.pc-rw'), gw = e.querySelector('.pc-gw'), ac = e.querySelector('.pc-ac');
@@ -2262,12 +2271,13 @@ function paceLineHTML() {
   var p = paceSt(); if (!p || p.over4 !== undefined) return '';
   var k = p.need - S.st.mine.sessions.length;
   if (k <= 0 || k > S.st.limits.add) return '';
-  return '<button class="prl" type="button" data-a="goadd">' + pcIn('plus', 'prl-t', 'Thêm ' + k + ' buổi để đúng nhịp', '', '') + '</button>';
+  return '<button class="prl" type="button" data-a="goadd">' + pcIn('plus', 'prl-t', 'Thêm ' + k + ' buổi để đúng nhịp', '', '') + '</button>';
 }
 /* lời nhắc lần 2 (chủ studio 04/12 14:39: khách vẫn chọn ít hơn "cần" thì không có gì nhắc lại): bấm Đặt / Thêm khi tuần này còn dưới
    "cần" (bậc 2: dưới 4) mà còn chọn thêm được → hỏi trước khi gửi, nêu số buổi dư nếu giữ số buổi này mỗi tuần (máy chủ gửi left ·
    rest): "Chọn thêm N buổi" (chính) · "Vẫn đặt k buổi". Hỏi MỖI LẦN bấm Đặt khi còn thiếu (chủ studio 04/12 23:23: đóng cửa sổ rồi bấm
-   Đặt lại mà gửi luôn là không hợp lý) — chỉ "Vẫn đặt k buổi" mới gửi. Giữ số buổi này mà dư dưới 2 buổi (cùng ngưỡng thẻ) → không hỏi.
+   Đặt lại mà gửi luôn là không hợp lý) — chỉ "Vẫn đặt k buổi" mới gửi. Máy chủ tính "cần" = ít nhất để dư dưới 2 → dưới "cần" thì giữ số
+   buổi này luôn dư ≥ 2 (PACE_ASK chỉ là chốt an toàn khi máy chủ cũ còn gửi "cần" làm tròn lên).
    Desktop: ngăn kéo phải có màn che · mobile: cửa sổ chi tiết có biểu đồ. */
 var PACE_ASK = 2;
 LS.del('lt_pcq');   /* 1.10.1 nhớ "đã hỏi tuần này" trên máy — bỏ từ 1.10.2 */
@@ -2283,10 +2293,16 @@ function paceAsk() {
   var title = t2 ? 'Bạn cần đặt đủ ' + PACE_MAX + ' buổi để bớt buổi dư' : 'Bạn cần đặt tối thiểu ' + p.need + ' buổi để tập đúng hạn';
   return { type: 'paceq', pace: p, tone: 'warn', title: title + '.', mtitle: title,
            body: paceIf(k, d, x) + (t2 ? ' Tập đủ ' + PACE_MAX + ' buổi mỗi tuần thì còn dư ' + p.over4 + ' buổi.' : ''),
-           acts: [{ a: 'pcmore', label: 'Chọn thêm ' + m + ' buổi', main: true }, { a: 'pcgo', label: (S.addMode ? 'Vẫn thêm ' : 'Vẫn đặt ') + j + ' buổi' }] };
+           k: k, acts: [{ a: 'pcmore', label: 'Chọn thêm ' + m + ' buổi', main: true }, { a: 'pcgo', label: (S.addMode ? 'Vẫn thêm ' : 'Vẫn đặt ') + j + ' buổi' }] };
 }
 /* lời hỏi là một khoảnh khắc chốt → cửa sổ có màn che (bấm Đặt lần nữa không lọt qua khi chưa đọc): mobile = cửa sổ chi tiết,
    desktop = ngăn kéo phải (cùng chỗ Gói & luật / Tập đôi). Đóng mà không chọn → lời hỏi nằm lại trên sàn / thẻ, bảng giữ nguyên. */
+/* lời hỏi nằm lại trên sàn / thẻ sau khi đóng — bỏ khi số buổi đổi (chọn / bỏ ô, bỏ buổi ở cột trái, bảng làm mới gỡ ô) hoặc khi
+   "Chọn thêm": trả lại thông báo nó đã che (vd "… vừa có người đặt trước" kèm giờ gợi ý) */
+function paceqDrop() {
+  var n = S.notice; if (!n || n.type !== 'paceq') return;
+  var p = n.prev; S.notice = p && !(p.type === 'gone' && !S.gone.length) ? p : null;
+}
 function openPaceq(n) {
   if (!desk()) { openSheet(n); return; }
   var d = $('#drawer'); LASTF = document.activeElement;
@@ -2327,9 +2343,13 @@ VIEWS.book = function () {
   return { page: page, mbar: mb, mood: 'observe', step: add ? 1 : 2, flow: add ? 'add' : 'book', back: add,
            floorAfter: function () { updateBook(true); }, mbarAfter: function () { updateBook(true); }, after: function () { updateBook(true); } };
 };
+function expWeek(w, me, l) {
+  var last = w.days[w.days.length - 1];
+  return !!me.exp && me.exp >= w.days[0] && (me.exp < last || (me.exp === last && me.left > l.max));
+}
 function bookSub() {
-  var st = S.st, w = st.week, me = st.me, l = st.limits, last = w.days[w.days.length - 1];
-  if (me.exp && me.exp >= w.days[0] && me.exp < last) return 'Gói hết hạn ' + dFull(me.exp) + ' · đặt tối đa ' + l.max + ' buổi';
+  var st = S.st, w = st.week, me = st.me, l = st.limits;
+  if (expWeek(w, me, l)) return 'Gói hết hạn ' + dFull(me.exp) + ' · đặt tối đa ' + l.max + ' buổi';
   if (w.phase === 'late') return 'Bạn chưa đặt lịch tuần này · đặt lịch muộn';
   return 'Chọn lịch bạn muốn đặt cho tuần tới';
 }
@@ -2474,8 +2494,8 @@ function onBookCell(b) {
   }
   S.picks.sort(byDate);
   S.gone = S.gone.filter(function (g) { return g.date !== d; });
+  paceqDrop();
   if (S.notice && S.notice.type === 'gone' && !S.gone.length) S.notice = null;
-  if (S.notice && S.notice.type === 'paceq') S.notice = null;
   /* sửa lựa chọn sau một lần gửi chưa rõ kết quả: bỏ thông báo "Gửi lại" nhưng GIỮ lệnh cũ — lệnh mới sẽ mang nó theo (prev)
      để nhận ra nếu chính nó đã vào sổ; máy chủ kiểm bản phiếu nên hai lệnh không thể cùng ghi */
   if (S.notice && (S.notice.type === 'net' || S.notice.type === 'busy' || S.notice.type === 'err')) S.notice = null;
@@ -2489,7 +2509,14 @@ function submitBook(sure) {
   var p = S.pending, resend = !!(p && p.action === 'lt_book' && samePicks(p.body.picks, picks));
   if (!resend && (picks.length < minPicks() || picks.length > maxPicks())) { shake($('#cta')); shake($('#ctaM')); return; }
   /* nhịp gói: tuần này còn dưới "cần" → hỏi trước khi gửi, mỗi lần bấm (paceAsk); chỉ "Vẫn đặt k buổi" (sure) mới gửi */
-  if (!resend && !sure) { var q = paceAsk(); if (q) { S.notice = q; updateBook(); openPaceq(q); return; } }
+  if (!resend && !sure) {
+    var q = paceAsk();
+    if (q) {
+      var pv = S.notice && S.notice.type === 'paceq' ? S.notice.prev : S.notice;
+      q.prev = pv && !noticeForErr(pv).resend ? pv : null;
+      S.notice = q; updateBook(); openPaceq(q); return;
+    }
+  }
   if (S.notice && S.notice.type === 'paceq') S.notice = null;
   if (!resend) S.pending = newPending('lt_book', { picks: picks }, p);
   savePend();
@@ -3696,8 +3723,14 @@ var ACT = {
   verify: verify,
   /* nút chốt luôn đi qua submit…: lựa chọn trên màn đúng y lệnh chờ → gửi lại cùng mã; khác → lệnh mới (mang lệnh cũ theo) */
   book: function () { submitBook(); },
-  pcmore: function () { if (S.sending) return; S.notice = null; closeSheet(); closeDrawer(); updateBook(); },
-  pcgo: function () { if (S.sending) return; closeSheet(true); closeDrawer(true); submitBook(true); },
+  pcmore: function () { if (S.sending) return; paceqDrop(); closeSheet(); closeDrawer(); updateBook(); },
+  pcgo: function () {
+    if (S.sending) return;
+    var n = S.notice; closeSheet(true); closeDrawer(true);
+    /* số buổi đã đổi từ lúc hỏi (bỏ buổi ở cột trái, bảng làm mới gỡ ô): không gửi theo câu cũ — hỏi lại theo số mới (đủ "cần" thì gửi) */
+    if (!n || n.type !== 'paceq' || n.k !== paceCount()) { paceqDrop(); submitBook(); return; }
+    submitBook(true);
+  },
   resend: function () { closeSheet(); if (S.view === 'change') submitChange(); else submitBook(); },
   unpick: function (b) {
     if (S.sending) return;                         /* đang gửi: không sửa lựa chọn (lệnh đang bay là lựa chọn cũ) */

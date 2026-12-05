@@ -941,14 +941,18 @@ async function coachCases(h) {
       ['943', 'Khách Hạn Sau', 'Khải Phan', '0900000243', 'B943DY', '1:1', '', '2026-10-26', '2026-07-01', undefined, 12],
       /* gói A/B cùng người: còn 10 + 16 = 26, hạn xa nhất 24.12, bắt đầu sớm nhất 01.07 → như Khách Nhịp Chậm */
       ['944A', 'Khách Hai Gói', 'Khải Phan', '0900000244', 'B944DY', '1:1', '', '2026-11-30', '2026-07-01', undefined, 10],
-      ['944B', 'Khách Hai Gói', 'Khải Phan', '0900000244', 'B944DY', '1:1', '', '2026-12-24', '2026-10-01', undefined, 16]];
+      ['944B', 'Khách Hai Gói', 'Khải Phan', '0900000244', 'B944DY', '1:1', '', '2026-12-24', '2026-10-01', undefined, 16],
+      /* n · o: "cần" = số buổi mỗi tuần ít nhất để dư dưới 2 (05/12) — hai ca làm tròn lên cũ ra số khác */
+      ['960', 'Khách Ngưỡng Cần', 'Khải Phan', '0900000260', 'B960DY', '1:1', '', '2026-11-21', '2026-07-01', undefined, 10],
+      ['961', 'Khách Biên Bốn', 'Khải Phan', '0900000261', 'B961DY', '1:1', '', '2026-11-02', '2026-07-01', undefined, 10],
+      ['962', 'Khách Cần Một', 'Khải Phan', '0900000262', 'B962DY', '1:1', '', '2026-12-20', '2026-07-01', undefined, 10]];
     const marks = [].concat(two('Khách Nhịp Chậm'), two('Khách Không Kịp'), [mk('2026-09-21', 'Khách Không Kịp'), mk('2026-10-14', 'Khách Không Kịp')],
       two('Khách Đủ Nhịp'), two('Khách Ngưỡng Hai'), two('Khách Ngưỡng Một'),
       /* Có Vắng: 6 Đã tập + 2 Vắng (trừ gói, tính vào nhịp) · dòng ngoài 28 ngày, dòng trạng thái khác, dòng trùng ngày không tính thêm */
       TF.slice(0, 6).map(x => mk(x, 'Khách Có Vắng')), TF.slice(6).map(x => mk(x, 'Khách Có Vắng', 'Vắng')),
       [mk('2026-09-19', 'Khách Có Vắng'), mk('2026-10-17', 'Khách Có Vắng', 'Coach huỷ'), mk('2026-10-16', 'Khách Có Vắng')],
       ['2026-10-06', '2026-10-09', '2026-10-13', '2026-10-16'].map(x => mk(x, 'Khách Mười Bốn')), ['2026-10-06', '2026-10-09', '2026-10-13', '2026-10-16'].map(x => mk(x, 'Khách Mười Hai')),
-      two('Khách Hai Gói'), [mk('2026-10-20', 'Khách Nhịp Chậm')]);
+      two('Khách Hai Gói'), [mk('2026-10-20', 'Khách Nhịp Chậm')], ['2026-09-23', '2026-10-01', '2026-10-08'].map(x => mk(x, 'Khách Cần Một')));
     let t = await setup(vn('2026-10-18', '07:00'), { members: members, marks: marks });
     /* a · 26 buổi, hạn 24.12 (67 ngày từ T2 19.10 = 9,57 tuần), nhịp 2 → cần 3, dư 26 − 2 × 9,57 = 6,86 → 7.
        left · rest = số buổi còn + số ngày tới hạn (trang tính "giữ k buổi mỗi tuần thì dư" ở lời nhắc lần 2) */
@@ -972,9 +976,22 @@ async function coachCases(h) {
     s = await login(t, 'han cuoi', '0242');
     ok('i · hết hạn CN 25.10 (trong tuần đang đặt) → nhường thông báo "Gói hết hạn", không có pace', s.ok && s.pace === undefined, s.pace || s.error);
     s = await login(t, 'han sau', '0243');
-    ok('j · hết hạn T2 26.10 (8 ngày từ T2 19.10, nhịp 0) → bậc 2: cần ⌈12 × 7 ÷ 8⌉ = 11, dư 12, tập 4 buổi mỗi tuần vẫn dư 7', s.ok && s.pace && s.pace.rate === 0 && s.pace.over === 12 && s.pace.need === 11 && s.pace.over4 === 7 && s.pace.left === 12 && s.pace.rest === 8, s.pace || s.error);
+    /* j · cần = ít nhất k để round(12 − 8k ÷ 7) < 2: k 9 → 12 − 10,29 = 1,71 → 2 (còn nhắc) · k 10 → 0,57 → 1 → cần 10 (làm tròn lên cũ ra 11) */
+    ok('j · hết hạn T2 26.10 (8 ngày từ T2 19.10, nhịp 0) → bậc 2: cần 10, dư 12, tập 4 buổi mỗi tuần vẫn dư 12 − 4,57 = 7,43 → 7', s.ok && same(s.pace, { rate: 0, days: 28, need: 10, over: 12, left: 12, rest: 8, over4: 7 }), s.pace || s.error);
     s = await login(t, 'hai goi', '0244');
     ok('k · gói A/B cùng người: còn 10 + 16, hạn xa nhất 24.12 → như a', s.ok && same(s.pace, { rate: 2, days: 28, need: 3, over: 7, left: 26, rest: 67 }), s.pace || s.error);
+    /* n · 10 buổi, hạn 21.11 (34 ngày = 4,86 tuần), nhịp 0: 1 buổi / tuần dư 10 − 4,86 = 5,14 → 5 · 2 buổi dư 0,29 → 0 → cần 2
+       (làm tròn lên cũ: ⌈10 × 7 ÷ 34⌉ = 3 — chọn 2 buổi thì không có lời nhắc vì dư 0, lệch với "cần 3" trên thẻ) */
+    s = await login(t, 'nguong can', '0260');
+    ok('n · cần 2 (không phải ⌈2,06⌉ = 3): chọn đủ 2 là đúng hạn, dư 0', s.ok && same(s.pace, { rate: 0, days: 28, need: 2, over: 10, left: 10, rest: 34 }), s.pace || s.error);
+    /* o · 10 buổi, hạn 02.11 (15 ngày = 2,14 tuần), nhịp 0: 3 buổi dư 10 − 6,43 = 3,57 → 4 · 4 buổi dư 1,43 → 1 → cần 4, BẬC 1 (4 buổi đúng hạn)
+       (cũ: cần ⌈4,67⌉ = 5 + dư 4 buổi = 1 ≥ 1 → bậc 2 "tập đủ 4 buổi vẫn dư 1") */
+    s = await login(t, 'bien bon', '0261');
+    ok('o · cần 4, bậc 1 (4 buổi mỗi tuần dư 1, dưới ngưỡng) — không có over4', s.ok && same(s.pace, { rate: 0, days: 28, need: 4, over: 10, left: 10, rest: 15 }), s.pace || s.error);
+    /* p · 10 buổi, hạn 20.12 (63 ngày = 9 tuần), 3 buổi / 28 ngày (nhịp 0,75): dư 10 − 6,75 = 3,25 → 3 · 1 buổi mỗi tuần dư 1 (< 2) → cần 1,
+       nhưng mỗi tuần đặt ít nhất 2 buổi → cần 2 (thẻ không nói "tối thiểu 1 buổi") */
+    s = await login(t, 'can mot', '0262');
+    ok('p · cần không dưới 2 (tối thiểu mỗi lượt đặt): nhịp 0,75, dư 3, cần 2', s.ok && same(s.pace, { rate: 0.75, days: 28, need: 2, over: 3, left: 10, rest: 63 }), s.pace || s.error);
     /* l · lượt ghi trả state có pace như lượt xem; đặt đủ 3 buổi không đổi số (trang tự so số buổi tuần này với "cần") */
     s = await login(t, 'nhip cham', '0252');
     let r = await book(t, s, [['2026-10-20', 18], ['2026-10-22', 18], ['2026-10-23', 18]]);
@@ -982,14 +999,14 @@ async function coachCases(h) {
     r = await boot(t, s);
     ok('l · mở lại trang: pace giống hệt', r.ok && same(r.pace, { rate: 2, days: 28, need: 3, over: 7, left: 26, rest: 67 }), r.pace || r.error);
     /* m · T4 21.10 10:00 (đặt muộn): cửa sổ 23.09 – 20.10 có 8 buổi (kể cả T3 20.10); buổi trong tuần đã trừ gói cộng lại vào "còn" từ T2:
-       26 + 1 = 27 → dư 27 − 2 × 9,57 = 7,86 → 8; cần ⌈27 ÷ 9,57⌉ = 3 */
+       26 + 1 = 27 → dư 27 − 2 × 9,57 = 7,86 → 8; cần 3 (2 buổi dư 8 · 3 buổi dư −1,7) */
     t.clock.now = vn('2026-10-21', '10:00');
     s = await login(t, 'du nhip', '0254');
     ok('m · giữa tuần: Khách Đủ Nhịp — cửa sổ 23.09 – 20.10 chỉ còn 7 buổi (nhịp 1,75), dư 20 − 1,75 × 10,71 = 1,25 → không nhắc', s.ok && s.pace === undefined, s.pace || s.error);
     s = await login(t, 'nhip cham', '0252');
     ok('m · giữa tuần: buổi T3 20.10 đã trừ gói được cộng lại (còn 27 từ T2) → nhịp 2, cần 3, dư 8', s.ok && same(s.pace, { rate: 2, days: 28, need: 3, over: 8, left: 27, rest: 67 }), s.pace || s.error);
     s = await login(t, 'duc nam', '0001');
-    ok('m · Hoàng Đức Nam: 1 buổi (T2 19.10) trong 28 ngày, còn 20 + 1 → nhịp 0,25, dư 21 − 0,25 × 10,71 = 18,3 → 18, cần ⌈21 × 7 ÷ 75⌉ = 2', s.ok && same(s.pace, { rate: 0.25, days: 28, need: 2, over: 18, left: 21, rest: 75 }), s.pace || s.error);
+    ok('m · Hoàng Đức Nam: 1 buổi (T2 19.10) trong 28 ngày, còn 20 + 1 → nhịp 0,25, dư 21 − 0,25 × 10,71 = 18,3 → 18, cần 2 (1 buổi dư 10,3 · 2 buổi dư −0,4)', s.ok && same(s.pace, { rate: 0.25, days: 28, need: 2, over: 18, left: 21, rest: 75 }), s.pace || s.error);
   }
 }
 

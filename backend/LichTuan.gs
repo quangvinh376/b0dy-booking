@@ -27,7 +27,7 @@ var LT = {
   LEAD: 12 * 3600e3,                                 // đặt muộn / thêm buổi / khung mới khi đổi lịch / mời: cách hiện tại ≥ 12 giờ
   CHG_LEAD: 24 * 3600e3,                             // đổi lịch: buổi đang có phải cách hiện tại ≥ 24 giờ (chủ studio chốt 22/10, khớp hợp đồng)
   MIN: 2, MAX: 4, CHANGES: 2,
-  PACE_DAYS: 28, PACE_MIN: 14, PACE_OVER: 2,              // nhịp gói (04/12, bản QC): 28 ngày gần nhất · cần ≥ 14 ngày dữ liệu · nhắc khi dư dự kiến ≥ 2 buổi
+  PACE_DAYS: 28, PACE_MIN: 14, PACE_OVER: 2,              // nhịp gói (04/12 · live 05/12): 28 ngày gần nhất · cần ≥ 14 ngày dữ liệu · nhắc khi dư dự kiến ≥ 2 buổi
   CAP: 4,                                            // dự phòng khi ⚙️ 2 không có "Sức chứa tối đa / khung"
   REMEMBER: 60 * 864e5, SESSION: 12 * 3600e3,        // nhớ máy 60 ngày · không nhớ thì 12 giờ
   FAILS: 5, LOCK_S: 15 * 60, MEMBER_FAILS: 20,       // sai 5 lần → khoá máy 15 phút · sai 20 lần/giờ trên một tên → khoá tên
@@ -913,8 +913,9 @@ function ltPeerIds_(st) {
 }
 /**
  * Nhịp gói (chủ studio chốt 04/12) — giống paceOf (core.js): nhịp 28 ngày gần nhất (Đã tập + Vắng; gói mới tính từ ngày bắt đầu, cần
- * ≥ 14 ngày) · tuần còn lại từ thứ Hai tuần đang đặt tới hạn · cần = buổi còn ÷ tuần còn lại (làm tròn lên) · dư = buổi còn − nhịp × tuần
- * còn lại. null khi dư < 2, không có hạn, hạn trong tuần đang đặt, chưa đủ 14 ngày. Bậc 2 (4 buổi mỗi tuần vẫn dư ≥ 1): need > LT.MAX, over4.
+ * ≥ 14 ngày) · tuần còn lại từ thứ Hai tuần đang đặt tới hạn · dư(k) = buổi còn − k × tuần còn lại (làm tròn) · dư = dư(nhịp) · cần = k ít
+ * nhất để dư(k) < 2, không dưới LT.MIN. null khi dư < 2, không có hạn, hạn trong tuần đang đặt, chưa đủ 14 ngày. Bậc 2 (4 buổi mỗi tuần vẫn
+ * dư ≥ 2): need > LT.MAX, over4 = dư(4).
  */
 function ltPaceOf_(ctx, person, marks) {
   if (!person.exp || !(person.left > 0) || person.exp <= ctx.days[ctx.days.length - 1]) return null;
@@ -928,10 +929,17 @@ function ltPaceOf_(ctx, person, marks) {
   var left = person.left + back, days = Math.round((ltDayMs_(person.exp) - ltDayMs_(ctx.mon)) / 864e5) + 1;
   var over = Math.round(left - used * days / span);
   if (over < LT.PACE_OVER) return null;
-  var need = Math.ceil(left * 7 / days), over4 = Math.round(left - LT.MAX * days / 7);
-  /* left · rest: số buổi còn (kể cả buổi tuần này đã đánh dấu) và số ngày từ thứ Hai tuần đặt tới hạn — trang tính "giữ k buổi mỗi tuần thì dư" */
-  var out = { rate: Math.round(used * 700 / span) / 100, days: span, need: Math.min(need, LT.MAX), over: over, left: left, rest: days };
-  if (over4 >= 1) { out.need = need; out.over4 = over4; }
+  /* dư nếu giữ k buổi mỗi tuần tới hạn — đúng biểu thức trang dùng cho lời nhắc khi bấm Đặt (left · rest gửi kèm) */
+  var overAt = function (k) { return Math.round(left - k * days / 7); };
+  /* cần = số buổi mỗi tuần ÍT NHẤT để dư dưới ngưỡng nhắc (PACE_OVER, cùng ngưỡng hiện thẻ) — 05/12: trước là làm tròn lên (left × 7 ÷ ngày),
+     có ca chọn ít hơn "cần" mà dư dưới 2 nên không có lời nhắc; nay chọn ít hơn "cần" thì luôn dư ≥ 2 → luôn nhắc. Bậc 2 = cần vượt 4. */
+  var need = Math.max(1, Math.floor((left - LT.PACE_OVER + 0.5) * 7 / days) + 1);
+  while (need > 1 && overAt(need - 1) < LT.PACE_OVER) need--;
+  while (overAt(need) >= LT.PACE_OVER) need++;
+  need = Math.max(need, LT.MIN);
+  /* left · rest: số buổi còn (kể cả buổi tuần này đã đánh dấu) và số ngày từ thứ Hai tuần đặt tới hạn */
+  var out = { rate: Math.round(used * 700 / span) / 100, days: span, need: need, over: over, left: left, rest: days };
+  if (need > LT.MAX) out.over4 = overAt(LT.MAX);
   return out;
 }
 /** Gói thông tin trả cho trình duyệt (không có SĐT; tên người khác chỉ có ở phần gói 1:2 — bạn tập cùng coach). persons: danh sách

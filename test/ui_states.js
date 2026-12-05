@@ -5,7 +5,7 @@
 const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
-const { startServer, backend, attach, vn } = require('./ui_harness');
+const { startServer, backend, attach, vn, mark } = require('./ui_harness');
 
 const SHOTS = path.join(process.env.SHOTS || path.join(require('os').tmpdir(), 'b0dy-ui'), 'states');
 const EXE = require('./pw_exe');
@@ -324,7 +324,9 @@ async function E06E07() {
     ok('E06 ' + k + ': ô sau hạn (T5) không chọn được', await page.evaluate(() => window.__lt.S.picks.length === 3));
     await shot(page, 'E06-' + k, 900);
     await close(page);
-    t = backend(vn('2026-10-18', '20:15'));
+    /* nhịp gói bật cho khách thật (05/12): khách 1:2 tập mỗi tuần một buổi trong 28 ngày → giữ nhịp đó dư 1 buổi (dưới ngưỡng 2) → không
+       có thẻ nhịp gói, thông báo gói 1:2 hiện như cũ (nhịp gói đứng trước 1:2) */
+    t = backend(vn('2026-10-18', '20:15'), { marks: ['2026-09-22', '2026-09-29', '2026-10-06', '2026-10-13'].map(x => mark(x, 'Nguyễn Khải Linh', 'Quyết Hán', '1:2')) });
     page = await open(t, o, 'E07' + k);
     await login(page, 'khai linh', '0002', k === 'd');
     await page.waitForSelector('.pg-book');
@@ -410,8 +412,11 @@ async function E13sameday() {
 }
 async function E09drawer() {
   console.log('\n== E09 hết lượt đổi · ngăn kéo / cửa sổ · bàn phím ==');
+  /* Đức Nam tập T3 + T6 trong 28 ngày → giữ 2 buổi mỗi tuần dùng vừa hết gói (dư 0) → không có thẻ nhịp gói (nhịp gói bật cho khách
+     thật 05/12; có thông báo thì dòng gói trên màn mobile nhường chỗ cho thẻ, ca này kiểm đúng dòng gói đó) */
+  const marks = ['2026-09-22', '2026-09-25', '2026-09-29', '2026-10-02', '2026-10-06', '2026-10-09', '2026-10-13', '2026-10-16'].map(x => mark(x, 'Hoàng Đức Nam', 'Quyết Hán'));
   for (const [k, o] of [['d', DESK], ['m', MOB]]) {
-    const t = backend(vn('2026-10-18', '20:15'));
+    const t = backend(vn('2026-10-18', '20:15'), { marks });
     const page = await open(t, o, 'E09' + k);
     const desk = k === 'd';
     await login(page, 'duc nam', '0001', desk);

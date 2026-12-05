@@ -132,4 +132,6 @@ async function attach(page, t) {
 }
 function cors() { return { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type' }; }
 
-module.exports = { startServer, backend, attach, vn, API, ROOT };
+/* dòng SESSION LOG bịa (nhịp gói): ngày dạng ô ngày của BA, khớp hội viên theo tên */
+const mark = (iso, name, coach, kind, st) => ['', '', d(iso), '', '', coach, '', name, '', kind || '1:1', '', st || 'Đã tập', '', '', '', 0];
+module.exports = { startServer, backend, attach, vn, API, ROOT, mark };
