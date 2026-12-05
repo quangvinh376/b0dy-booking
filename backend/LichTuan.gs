@@ -24,9 +24,10 @@ var LT = {
   OFF_HOURS: [6, 7, 8, 9, 10, 11, 12, 14, 15, 16],
   NDAYS: 7,                                          // T2..CN · ngày / giờ nhận khách của từng coach: tab "Lịch coach" (SCHED)
   OPEN_H: 6,                                         // lịch tuần sau mở lúc 06:00 Chủ Nhật
-  LEAD: 12 * 3600e3,                                 // đặt muộn / thêm buổi / khung mới khi đổi lịch / mời: cách hiện tại ≥ 12 giờ
-  CHG_LEAD: 24 * 3600e3,                             // đổi lịch: buổi đang có phải cách hiện tại ≥ 24 giờ (chủ studio chốt 22/10, khớp hợp đồng)
-  MIN: 2, MAX: 4, CHANGES: 2,
+  /* báo trước ≥ 12 giờ cho mọi thao tác: đặt muộn / thêm buổi / đổi lịch (buổi đang có lẫn khung mới) / mời. 22/10: buổi đang có muốn
+     đổi phải còn ≥ 24 giờ → chủ studio 05/12 hạ xuống 12 giờ ("các mốc thời gian của đặt lịch và sửa lịch đều chỉ cần trước 12h"). */
+  LEAD: 12 * 3600e3,
+  MIN: 2, MAX: 5, CHANGES: 2,                        // mỗi tuần 2–5 buổi (chủ studio 05/12: tối đa 4 → 5, mọi gói), đổi lịch tối đa 2 lần
   PACE_DAYS: 28, PACE_MIN: 14, PACE_OVER: 2,              // nhịp gói (04/12 · live 05/12): 28 ngày gần nhất · cần ≥ 14 ngày dữ liệu · nhắc khi dư dự kiến ≥ 2 buổi
   CAP: 4,                                            // dự phòng khi ⚙️ 2 không có "Sức chứa tối đa / khung"
   REMEMBER: 60 * 864e5, SESSION: 12 * 3600e3,        // nhớ máy 60 ngày · không nhớ thì 12 giờ
@@ -785,7 +786,7 @@ function ltCheckBook_(ctx, person, env, mine, picks) {
   return { ok: true };
 }
 /**
- * Kiểm tra đổi buổi: từ buổi `from` (cách hiện tại ≥ 24 giờ) sang khung `to` (cùng tuần, cách hiện tại ≥ 12 giờ như đặt lịch; ngày khác
+ * Kiểm tra đổi buổi: từ buổi `from` sang khung `to`, cả hai cách hiện tại ≥ 12 giờ như đặt lịch (05/12; trước là buổi đang có ≥ 24 giờ), cùng tuần; ngày khác
  * hoặc giờ khác trong cùng ngày — chủ studio 04/11: đổi giờ trong ngày được, tính một lượt như mọi lần đổi).
  * Gói 1:2: dời một buổi đang lẻ vào cặp đang chờ (ltPairMove_) không tính lượt đổi — còn làm được khi đã hết lượt, và được dời
  * trong cùng ngày. Trả {ok, cur, pair} — pair: ghi "Ghép" thay "Đổi".
@@ -800,7 +801,7 @@ function ltCheckChange_(ctx, person, env, mine, from, to) {
   if (to.date === cur.date && to.h === cur.h) return { error: 'khong_hop_le', why: 'khung' };   /* "đổi" sang chính buổi đang có */
   var pair = duo && ltPairMove_(env, person, cur, to);
   if (!pair && mine.changes >= LT.CHANGES) return { error: 'het_luot_doi' };
-  if (ltSlotMs_(cur.date, cur.h) - ctx.now < LT.CHG_LEAD) return { error: 'khong_hop_le', why: 'buoi_duoi_24h' };
+  if (ltSlotMs_(cur.date, cur.h) - ctx.now < LT.LEAD) return { error: 'khong_hop_le', why: 'buoi_duoi_12h' };
   for (var i = 0; i < mine.sessions.length; i++) if (mine.sessions[i].date === to.date && mine.sessions[i] !== cur) return { error: 'khong_hop_le', why: 'mot_ngay_mot_buoi' };
   var w = ltWhy_(ctx, person, env, to.date, to.h, LT.LEAD);
   if (ltIsFull_(w)) return { error: 'het_cho', full: [{ date: to.date, h: to.h }] };
@@ -914,8 +915,8 @@ function ltPeerIds_(st) {
 /**
  * Nhịp gói (chủ studio chốt 04/12) — giống paceOf (core.js): nhịp 28 ngày gần nhất (Đã tập + Vắng; gói mới tính từ ngày bắt đầu, cần
  * ≥ 14 ngày) · tuần còn lại từ thứ Hai tuần đang đặt tới hạn · dư(k) = buổi còn − k × tuần còn lại (làm tròn) · dư = dư(nhịp) · cần = k ít
- * nhất để dư(k) < 2, không dưới LT.MIN. null khi dư < 2, không có hạn, hạn trong tuần đang đặt, chưa đủ 14 ngày. Bậc 2 (4 buổi mỗi tuần vẫn
- * dư ≥ 2): need > LT.MAX, over4 = dư(4).
+ * nhất để dư(k) < 2, không dưới LT.MIN. null khi dư < 2, không có hạn, hạn trong tuần đang đặt, chưa đủ 14 ngày. Bậc 2 (tối đa LT.MAX buổi mỗi
+ * tuần vẫn dư ≥ 2): need > LT.MAX, overMax = dư(LT.MAX).
  */
 function ltPaceOf_(ctx, person, marks) {
   if (!person.exp || !(person.left > 0) || person.exp <= ctx.days[ctx.days.length - 1]) return null;
@@ -932,14 +933,14 @@ function ltPaceOf_(ctx, person, marks) {
   /* dư nếu giữ k buổi mỗi tuần tới hạn — đúng biểu thức trang dùng cho lời nhắc khi bấm Đặt (left · rest gửi kèm) */
   var overAt = function (k) { return Math.round(left - k * days / 7); };
   /* cần = số buổi mỗi tuần ÍT NHẤT để dư dưới ngưỡng nhắc (PACE_OVER, cùng ngưỡng hiện thẻ) — 05/12: trước là làm tròn lên (left × 7 ÷ ngày),
-     có ca chọn ít hơn "cần" mà dư dưới 2 nên không có lời nhắc; nay chọn ít hơn "cần" thì luôn dư ≥ 2 → luôn nhắc. Bậc 2 = cần vượt 4. */
+     có ca chọn ít hơn "cần" mà dư dưới 2 nên không có lời nhắc; nay chọn ít hơn "cần" thì luôn dư ≥ 2 → luôn nhắc. Bậc 2 = cần vượt LT.MAX. */
   var need = Math.max(1, Math.floor((left - LT.PACE_OVER + 0.5) * 7 / days) + 1);
   while (need > 1 && overAt(need - 1) < LT.PACE_OVER) need--;
   while (overAt(need) >= LT.PACE_OVER) need++;
   need = Math.max(need, LT.MIN);
   /* left · rest: số buổi còn (kể cả buổi tuần này đã đánh dấu) và số ngày từ thứ Hai tuần đặt tới hạn */
   var out = { rate: Math.round(used * 700 / span) / 100, days: span, need: need, over: over, left: left, rest: days };
-  if (need > LT.MAX) out.over4 = overAt(LT.MAX);
+  if (need > LT.MAX) out.overMax = overAt(LT.MAX);
   return out;
 }
 /** Gói thông tin trả cho trình duyệt (không có SĐT; tên người khác chỉ có ở phần gói 1:2 — bạn tập cùng coach). persons: danh sách

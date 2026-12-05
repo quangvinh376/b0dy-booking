@@ -337,8 +337,9 @@ async function E06E07() {
   }
 }
 async function E12chg() {
-  /* đổi lịch theo luật 22/10: buổi muốn đổi còn < 24 giờ → khoá "Dưới 24 giờ"; khung mới chỉ cần ≥ 12 giờ (luật cũ 24 giờ khoá) */
-  console.log('\n== E12 · đổi lịch: buổi muốn đổi ≥ 24 giờ, khung mới ≥ 12 giờ (T3 07:00) ==');
+  /* đổi lịch (chủ studio 05/12): buổi muốn đổi và khung mới đều chỉ cần ≥ 12 giờ (22/10 – 05/12: buổi muốn đổi ≥ 24 giờ).
+     T3 06:59: buổi T3 19:00 còn 12 giờ 01 (luật cũ khoá "Dưới 24 giờ") → đổi được · T3 07:01: còn 11 giờ 59 → khoá "Dưới 12 giờ". */
+  console.log('\n== E12 · đổi lịch: buổi muốn đổi và khung mới ≥ 12 giờ (T3 06:59 · 07:01) ==');
   for (const [k, o] of [['d', DESK], ['m', MOB]]) {
     const t = backend(vn('2026-10-18', '20:15'));
     const page = await open(t, o, 'E12' + k);
@@ -348,20 +349,28 @@ async function E12chg() {
     for (const [d, h] of [['2026-10-20', 19], ['2026-10-23', 18]]) await cell(page, d, h);
     await tap(page, desk ? '#cta' : '#ctaM');
     await page.waitForSelector('.pg-tk');
-    t.clock.now = vn('2026-10-20', '07:00');
+    t.clock.now = vn('2026-10-20', '06:59');
+    await page.reload();
+    await page.waitForSelector(vis('[data-a="gochg"]'));
+    await sleep(600);
+    await tap(page, '[data-a="gochg"]'); await page.waitForSelector('.pg-chg');
+    await sleep(500);
+    const a = await page.evaluate(() => { const c = document.querySelector('#wkb .c[data-d="2026-10-20"][data-h="19"]'); return [c.getAttribute('aria-disabled'), c.textContent, window.__lt.S.chg.from]; });
+    ok('E12 ' + k + ': T3 06:59 · buổi T3 19:00 (còn 12 giờ 01) đổi được · hai buổi đổi được nên không chọn sẵn', a[0] === null && !/Dưới/.test(a[1]) && !a[2], a);
+    t.clock.now = vn('2026-10-20', '07:01');
     await page.reload();
     await page.waitForSelector(vis('[data-a="gochg"]'));
     await sleep(600);
     await tap(page, '[data-a="gochg"]'); await page.waitForSelector('.pg-chg');
     await sleep(500);
     const src = await page.evaluate(() => { const c = document.querySelector('#wkb .c[data-d="2026-10-20"][data-h="19"]'); return [c.getAttribute('aria-disabled'), c.textContent]; });
-    ok('E12 ' + k + ': buổi T3 19:00 (còn 12 giờ) khoá "Dưới 24 giờ"', src[0] === 'true' && /Dưới 24 giờ/.test(src[1]), src);
-    /* chỉ còn MỘT buổi đổi được (T3 19:00 dưới 24 giờ) → trang tự chọn sẵn T6 18:00; bấm lại là bỏ chọn (bẫy trong runbook) */
+    ok('E12 ' + k + ': T3 07:01 · buổi T3 19:00 (còn 11 giờ 59) khoá "Dưới 12 giờ"', src[0] === 'true' && /Dưới 12 giờ/.test(src[1]) && !/24/.test(src[1]), src);
+    /* chỉ còn MỘT buổi đổi được (T3 19:00 dưới 12 giờ) → trang tự chọn sẵn T6 18:00; bấm lại là bỏ chọn (bẫy trong runbook) */
     const from0 = await page.evaluate(() => window.__lt.S.chg.from);
     ok('E12 ' + k + ': chỉ T6 18:00 đổi được → trang chọn sẵn làm buổi cần đổi', from0 && from0.date === '2026-10-23' && from0.h === 18, from0);
     if (!from0) await cell(page, '2026-10-23', 18);
     const dst = await page.evaluate(() => ['2026-10-21|6', '2026-10-21|7'].map(x => { const [d, h] = x.split('|'); return document.querySelector('#wkb .c[data-d="' + d + '"][data-h="' + h + '"]').getAttribute('aria-disabled'); }));
-    ok('E12 ' + k + ': từ T6 18:00 → T4 06:00 (23 giờ) · 07:00 chọn được', dst[0] === null && dst[1] === null, dst);
+    ok('E12 ' + k + ': từ T6 18:00 → T4 06:00 (22 giờ 59) · 07:00 chọn được', dst[0] === null && dst[1] === null, dst);
     await cell(page, '2026-10-21', 6);
     await tap(page, desk ? '#cta' : '#ctaM');
     await page.waitForSelector('.pg-tk'); await sleep(400);
@@ -372,8 +381,8 @@ async function E12chg() {
   }
 }
 async function E13sameday() {
-  /* chủ studio 04/11: đổi giờ trong cùng ngày được (buổi đang có ≥ 24 giờ, khung mới ≥ 12 giờ), tính một lượt */
-  console.log('\n== E13 · đổi giờ trong cùng ngày (T3 07:00: T6 18:00 → T6 08:00) ==');
+  /* chủ studio 04/11: đổi giờ trong cùng ngày được (buổi đang có và khung mới ≥ 12 giờ — 05/12; trước đó buổi đang có ≥ 24 giờ), tính một lượt */
+  console.log('\n== E13 · đổi giờ trong cùng ngày (T3 07:01: T6 18:00 → T6 08:00) ==');
   for (const [k, o] of [['d', DESK], ['m', MOB]]) {
     const t = backend(vn('2026-10-18', '20:15'));
     const page = await open(t, o, 'E13' + k);
@@ -383,7 +392,7 @@ async function E13sameday() {
     for (const [d, h] of [['2026-10-20', 19], ['2026-10-23', 18]]) await cell(page, d, h);
     await tap(page, desk ? '#cta' : '#ctaM');
     await page.waitForSelector('.pg-tk');
-    t.clock.now = vn('2026-10-20', '07:00');
+    t.clock.now = vn('2026-10-20', '07:01');   /* T3 19:00 còn 11 giờ 59 → không đổi được */
     await page.reload();
     await page.waitForSelector(vis('[data-a="gochg"]'));
     await sleep(600);

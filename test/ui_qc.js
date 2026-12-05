@@ -1,7 +1,7 @@
 /* Chế độ QC (?qc): trang thật + máy chủ giả trong trình duyệt (qc.js chạy đúng BookingCore của Worker) với dữ liệu giả.
    Kiểm: không một lệnh nào ra máy chủ thật · bộ nhớ máy tách tiền tố qc: (mã nhớ máy thật không bị đụng) · nút QC không đè header ·
    đặt lịch ghi vào sổ giả · tải lại vẫn nhớ máy · gây lỗi (mất phản hồi, người khác giữ khung, mất mạng hoàn toàn) · chưa có SĐT ·
-   kịch bản giữa tuần (điểm danh, luật báo trước 12 / 24 giờ) · trước giờ mở tự mở lúc 06:00 · bảng QC dùng được bằng bàn phím, không bị ngăn kéo
+   kịch bản giữa tuần (điểm danh, luật báo trước 12 giờ) · trước giờ mở tự mở lúc 06:00 · bảng QC dùng được bằng bàn phím, không bị ngăn kéo
    của trang khoá · thoát QC xoá sạch khoá qc: / qcsrv: · desktop + mobile · 0 lỗi console.
    node test/ui_qc.js */
 'use strict';

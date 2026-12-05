@@ -221,6 +221,18 @@ async function deskFlow() {
   await waitGL(page);
   await checkTicket(page, 'd-added', { desk: true });
 
+  /* thêm buổi thứ 5 (tối đa mỗi tuần từ 05/12) → phiếu 5 buổi */
+  await tap(page, '[data-a="tkdone"]');
+  await page.waitForSelector(vis('[data-a="goadd"]'));
+  await tap(page, '[data-a="goadd"]');
+  await page.waitForSelector('.pg-book');
+  await sleep(900);
+  await cells(page, [['2026-10-20', 18]]);
+  await tap(page, '#cta');
+  await page.waitForFunction(() => document.querySelector('.pg-tk h1') && /thêm/i.test(document.querySelector('.pg-tk h1').textContent) && window.__lt.S.st.mine.sessions.length === 5);
+  await waitGL(page);
+  await checkTicket(page, 'd-added-5', { desk: true });
+
   /* đổi cỡ: desktop → mobile → desktop */
   await page.setViewportSize({ width: 393, height: 764 });
   await page.waitForFunction(() => { const d = TK3D._dbg(); return d.el === 'tkT' && d.shown && d.p >= 1; }, null, { timeout: 60000 });

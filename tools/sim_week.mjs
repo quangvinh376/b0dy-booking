@@ -2,7 +2,7 @@
    Mỗi buổi "Đã tập" của tuần nguồn được đặt lại cùng thứ ở tuần đích; giờ = giờ check-in app làm tròn (≤ :39 giữ giờ,
    ≥ :40 sang giờ sau; 12 → 11, 13 → 14, sau 20 → 20); buổi CN → T7. Thứ tự đặt = thứ tự trong SESSION LOG. Khung không hợp luật
    → giờ gần nhất trong ngày (hoà → sớm hơn), hết thì ngày gần nhất. Gói 1:2 → khung gần nhất (từ 01/11 mọi khung), có bạn cùng coach đang chờ
-   (khung đó, hoặc ±2 giờ khi khung đó bận) thì vào cặp. Số buổi theo limits (tối đa min(4, còn lại, ngày mở), tối thiểu 2 → thêm
+   (khung đó, hoặc ±2 giờ khi khung đó bận) thì vào cặp. Số buổi theo limits (tối đa min(LT.MAX = 5 từ 05/12, còn lại, ngày mở), tối thiểu 2 → thêm
    một buổi cùng giờ). Mỗi lượt qua checkBook; sổ cuối kiểm roomOf + stateOf. Lần chạy thật đầu tiên: 18/10/2026 (tuần 43).
 
    node tools/sim_week.mjs [.local/fixture_ba.json] [thư mục ra = .local/sim]
@@ -124,7 +124,7 @@ for (const key of order) {
   const ok = wants.filter(w => inWin(p, w.day));
   if (ok.length < wants.length) stats.outWin.push({ key: key, n: wants.length - ok.length });
   ok.sort((a, b) => a.day < b.day ? -1 : a.day > b.day ? 1 : 0);
-  /* tối đa: min(4, còn lại, số ngày mở) — giữ các buổi sớm trong tuần */
+  /* tối đa: min(LT.MAX, còn lại, số ngày mở) — giữ các buổi sớm trong tuần */
   let keep = ok;
   if (keep.length > lim.max) { stats.capMax.push({ key: key, had: keep.length, max: lim.max, left: p.left }); keep = keep.slice(0, lim.max); }
   /* xếp từng buổi */

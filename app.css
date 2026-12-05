@@ -534,7 +534,7 @@ svg{display:block;flex:none}
 
 /* ---------- nhịp gói (chủ studio chốt 04/12 · bản QC): một hàng biểu đồ trong thẻ thông báo ----------
    chấm Mực = nhịp 4 tuần qua · vạch Mực 2 px = nhịp cần · vòng Mực = số buổi tuần này (chạy theo từng lần chọn) · khoảng Acid giấy =
-   phần còn thiếu (dữ liệu sống) · bậc 2: thang tới "cần", vạch Đá "Tối đa" ở 4. Phần tĩnh vẽ một lần; vòng + khoảng Acid chỉ đổi
+   phần còn thiếu (dữ liệu sống) · bậc 2: thang tới "cần", vạch Đá "Tối đa" ở mức tối đa (5). Phần tĩnh vẽ một lần; vòng + khoảng Acid chỉ đổi
    transform (paceSync). Hộp cắt tràn (overflow) + lề 9 px hai bên đủ chỗ cho vòng ở hai đầu thang. */
 .pc{position:relative;display:block;height:40px;overflow:hidden}
 .pc .pc-t{position:absolute;left:9px;right:9px;top:0;bottom:0}

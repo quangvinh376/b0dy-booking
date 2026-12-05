@@ -299,7 +299,7 @@ async function gate(browser, server) {
     ss: Object.keys(sessionStorage).filter(k => /ke_/.test(k)) }));
   ok('trang thật: đã xác minh, ke-core có nạp, nhưng KHÔNG hỏi lt_story · không thẻ · không gợi ý · không lưu gì của hành trình',
      g.ke && !g.chip && !g.hint && g.ss.length === 0 && t.calls.indexOf('lt_story') < 0 && t.calls.indexOf('lt_verify') >= 0, Object.assign(g, { calls: t.calls }));
-  ok('trang thật: VER 1.11.0 · 0 lỗi console', g.ver === '1.11.0' && errs.length === 0, [g.ver, errs]);
+  ok('trang thật: VER 1.12.0 · 0 lỗi console', g.ver === '1.12.0' && errs.length === 0, [g.ver, errs]);
   await ctx.close();
 }
 
