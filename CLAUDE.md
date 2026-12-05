@@ -35,6 +35,31 @@ ID hai file Google Sheets: `BA_ID` (file BA: MEMBERS · SESSION LOG · TRIAL · 
 
 ## Đang ở đâu (05/12/2026)
 
+- **1.11.0 · NHỊP GÓI LÊN LIVE — TRANG ĐÃ LÊN, WORKER + APPS SCRIPT CHỜ DEPLOY** (chủ studio 05/12 09:49: "tiến hành cập nhật lên bản live và QC
+  toàn diện, đảm bảo tính năng hoạt động chính xác không có bất kỳ bug nào xảy ra"). `PACE_LIVE = true`: trang thật hiện nhịp gói khi máy chủ
+  gửi `pace` — Worker thật vẫn `1ce87d6` (không gửi) nên **khách chưa thấy gì tới khi Worker `14ce371` lên**. Deploy dở vì Claude in Chrome
+  không kết nối được (máy cloud không có token Cloudflare, proxy chặn booking.b0dy.studio): còn (1) Worker: `node tools/worker_deploy_snippet.mjs
+  14ce371` → Console tab dash → `OK etag=…`, 5 binding, cron → `lt_ping`; (2) Apps Script **V45** = `backend/LichTuan.gs` của `14ce371` (SHA
+  `c73b5f66…`), mô tả "Lich tap tuan (booking.b0dy.studio) - nhip goi live, 05/12" → `/exec` `lt_boot`; (3) kiểm trang thật (index · app.js ·
+  app.css · sw.js · ke.html khớp commit, `__lt.ver` 1.11.0, bộ đệm SW `lt-1.11.0`).
+  QC 05/12 tìm ra + sửa: (a) **"cần" = số buổi mỗi tuần ÍT NHẤT để dư dưới 2** (cùng ngưỡng thẻ; `paceOf` / `ltPaceOf_`, parity), không dưới
+  `LT.MIN` 2; bậc 2 khi cần > 4 (over4 = dư(4) ≥ 2). Trước: làm tròn lên (left × 7 ÷ ngày) → ca biên (10 buổi / 34 ngày: "cần 3" nhưng 2 buổi
+  dư 0) chọn dưới "cần" mà KHÔNG có lời nhắc, trái luật 23:23. Dữ liệu thật (BA 05/12, chỉ đếm): 51 hội viên còn hiệu lực, tuần 50 có 15 thấy
+  nhịp gói (13 bậc 1 · 2 bậc 2), cách cũ có 1 khách gặp đúng lỗi này; tên SESSION LOG ↔ MEMBERS khớp chính xác 51/51 (không lệch dấu / hoa).
+  (b) Rà soát độc lập (agent riêng): lời hỏi cũ khi số buổi đổi (bỏ buổi ở cột trái / bảng làm mới gỡ ô → "Vẫn đặt 3 buổi" gửi 2) → lời hỏi
+  mang `k`, tự bỏ khi `paceCount()` đổi (`paceqDrop`, trả lại thông báo nó che), `pcgo` hỏi lại nếu số đổi · nhịp hiện ra làm tròn XUỐNG
+  (`paceFl`: 2,95 → 2,9, không ra đúng "cần") · hạn đúng CN cuối tuần đang đặt mà còn > đặt được: không có thông báo nào (máy chủ nhường,
+  trang chỉ báo khi hạn < ngày cuối) → `expWeek` báo "Gói hết hạn" khi sẽ mất buổi · bậc 2 mini "w / 4 buổi" (cùng câu "đặt đủ 4 buổi") ·
+  nbsp số + "buổi" (nút, dòng phiếu, "4 tuần qua") · thang số dài (cần 9+) nhãn mỗi 2 / 5 nấc · tiêu đề cửa sổ mobile `text-wrap:balance`.
+  Không sửa (ghi lại): tiêu điểm sau "Chọn thêm" về nút Đặt (Enter hỏi lại — đúng luật) · khớp tên điểm danh vẫn theo chuỗi (dữ liệu thật 0 lệch).
+  Test: `gas_lt` 423 (`coach_cases` 25 n · o · p mới: cần 2 thay 3 · cần 4 bậc 1 thay bậc 2 · cần không dưới 2; j cần 10 thay 11) · parity 476
+  (1113 lượt giống hệt) · concurrency 37 · robust 86 · http 13 · live 25 · story 37 · realdata 17 (BA 05/12) · `ke_core` 3115 · ui_pace 136
+  (mới: trang thật không `?qc` + Apps Script giả — thẻ, dưới ngưỡng không hỏi, hỏi lại mỗi lần, "Vẫn đặt"; lời hỏi cũ; hạn CN; nhịp 2,95) ·
+  ui_states 119 (E07 / E09 cho khách có lịch sử đủ nhịp: có thẻ nhịp gói thì dòng gói mobile nhường chỗ) · ui_qc 84 · ui_duo 48 · ui_live 28 ·
+  ui_notice 110 · ui_smoke 24 · ui_sw 8 · ui_peak 71 · ui_ke 126 · ui_tk3d 81 · ui_png 93 · rv_* PASS (`rv_a11y2` như E09) · `b0b_check` 30/31
+  (cảnh báo GL ReadPixels của máy test, b0b.js không đổi). `ui_harness` xuất `mark()` (dòng SESSION LOG bịa).
+  Deploy trang: `main` `14ce371` (13 tệp SHA-256 khớp raw tại commit) · Pages success 11:01:06 05/12. Phiên bản 1.11.0.
+
 - **1.10.2 · nhịp gói: CÂU CHỮ MỚI + CẢNH BÁO HIỆN LẠI MỖI LẦN BẤM ĐẶT, CHỈ Ở QC** (chủ studio 04/12 23:23: "Wording đang rất tối nghĩa" ·
   đóng cửa sổ cảnh báo rồi bấm "Đặt lịch" mà đặt luôn 2 buổi là không hợp lý → cảnh báo hiện lại mỗi lần bấm Đặt khi chưa đủ buổi). Bỏ
   "hỏi một lần mỗi tuần" (LS `lt_pcq`, trang tự xoá khoá cũ): chỉ "Vẫn đặt k buổi" (`pcgo` → `submitBook(true)`) mới gửi. Câu chữ (bậc 1,
