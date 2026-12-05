@@ -35,6 +35,13 @@ ID hai file Google Sheets: `BA_ID` (file BA: MEMBERS · SESSION LOG · TRIAL · 
 
 ## Đang ở đâu (05/12/2026)
 
+- **Câu chữ đã duyệt hết (05/12 21:50)**: chủ studio soát doc claude.ai "B0DY Booking · Câu chữ chờ duyệt (05.12)" (artifact
+  `FF9MqMBuFhtGeSNMZ7T9Pm`, 80 câu chép đúng từ code 1.12.0): "tôi thấy ổn rồi, không có vấn đề gì" → mọi câu trong doc coi như đã duyệt:
+  nhịp gói bậc 2 + phần chung (nhãn biểu đồ, chú giải, đọc to, "Để đúng nhịp", "Thêm N buổi để đúng nhịp", "Vẫn thêm"), câu đổi 05/12 (5
+  buổi · 12 giờ, câu tạm chuyển giao), câu viết sau đợt soát UX writing 23/10 (gói Ban ngày, 1:2 mọi khung, đổi giờ trong ngày), câu hành
+  trình "Để B0DY kể về bạn" ngoài artifact. Mốc so: chữ của `app.js` tại `3ec8ef4` (1.6.2). Duyệt chữ hành trình KHÔNG phải bật live
+  (`KE_LIVE` vẫn chờ chủ studio chốt lúc kể). Các ghi chú "chờ soát" trong mục cũ dưới đây đã hết hiệu lực.
+
 - **1.12.0 · TỐI ĐA 5 BUỔI / TUẦN + ĐỔI LỊCH CHỈ CẦN TRƯỚC 12 GIỜ — LIVE 05/12 ~17:07** (chủ studio 05/12 15:53: "Nâng giới hạn số buổi có
   thể đặt từ 4 lên thành 5 buổi, áp dụng cho toàn bộ" · "Giảm thời gian có thể sửa lịch từ trước 24h xuống còn trước 12h, vậy là giờ các
   mốc thời gian của đặt lịch và sửa lịch đều chỉ cần trước 12h" · "Audit kỹ toàn site"). Máy chủ (`core.js` · `LichTuan.gs`, parity):
@@ -44,7 +51,7 @@ ID hai file Google Sheets: `BA_ID` (file BA: MEMBERS · SESSION LOG · TRIAL · 
   `changeable`, lời mời), luật "Mỗi tuần đặt 2–5 buổi" · "Đổi lịch tối đa 2 lần mỗi tuần: buổi muốn đổi và buổi mới đều phải cách hiện tại
   ít nhất 12 giờ." · phiếu (DOM + PNG dự phòng) **"Báo trước khi đổi 12H"** (rà soát bắt được: phiếu còn ghi cứng "24H") · ICS · dòng mobile
   "Không huỷ · đổi tối đa 2 lần, trước 12 giờ" · nhịp gói: thang biểu đồ 0 … 5, dải mini bậc 2 = 5 ô + ô vượt, câu bậc 2 "Bạn cần đặt đủ 5
-  buổi để bớt buổi dư" (câu bậc 2 vẫn chờ chủ studio soát) · vẫn hiểu `buoi_duoi_24h` của máy chủ cũ lúc chuyển giao ("Buổi này đã quá gần
+  buổi để bớt buổi dư" (chủ studio duyệt 05/12 21:50) · vẫn hiểu `buoi_duoi_24h` của máy chủ cũ lúc chuyển giao ("Buổi này đã quá gần
   giờ tập để đổi."). QC: Đàm Thục Nghi còn 23 buổi (vẫn bậc 2: cần 6, tập 5 buổi / tuần vẫn dư 3), `WORLD_V` 10.
   Dữ liệu thật (BA 05/12, chỉ đếm, tuần 50): 51 hội viên còn hiệu lực, 48 còn ≥ 5 buổi; nhịp gói 15 người = 14 bậc 1 + 1 bậc 2 (cần 3: 10 ·
   4: 3 · 5: 1 · 6: 1) — 1 khách từ bậc 2 sang bậc 1.
@@ -69,7 +76,7 @@ ID hai file Google Sheets: `BA_ID` (file BA: MEMBERS · SESSION LOG · TRIAL · 
 - **1.11.0 · NHỊP GÓI LIVE 05/12 ~15:48** (chủ studio 05/12 09:49: "tiến hành cập nhật lên bản live và QC toàn diện, đảm bảo tính năng
   hoạt động chính xác không có bất kỳ bug nào xảy ra"; 15:42 "tiến hành thực hiện nốt những thứ chưa làm xong"). `PACE_LIVE = true` + Worker
   `14ce371` gửi `pace` → khách thật thấy thẻ / lời hỏi nhịp gói. Thứ tự lần này: trang trước (11:01, an toàn — Worker cũ không gửi `pace`), rồi
-  Worker, rồi Apps Script. Câu chữ bậc 2 (em viết) vẫn chờ chủ studio soát.
+  Worker, rồi Apps Script. Câu chữ bậc 2 (em viết): chủ studio duyệt 05/12 21:50.
   QC 05/12 tìm ra + sửa: (a) **"cần" = số buổi mỗi tuần ÍT NHẤT để dư dưới 2** (cùng ngưỡng thẻ; `paceOf` / `ltPaceOf_`, parity), không dưới
   `LT.MIN` 2; bậc 2 khi cần > 4 (over4 = dư(4) ≥ 2). Trước: làm tròn lên (left × 7 ÷ ngày) → ca biên (10 buổi / 34 ngày: "cần 3" nhưng 2 buổi
   dư 0) chọn dưới "cần" mà KHÔNG có lời nhắc, trái luật 23:23. Dữ liệu thật (BA 05/12, chỉ đếm): 51 hội viên còn hiệu lực, tuần 50 có 15 thấy
