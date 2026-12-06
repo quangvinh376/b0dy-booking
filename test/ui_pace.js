@@ -1,18 +1,18 @@
 /* Nhịp gói (chủ studio chốt 04/12) — chạy trên chế độ QC (?qc · máy chủ giả = mã Worker thật · SESSION LOG giả có lịch sử tập 5 tuần).
-   Khúc Bảo Ngân 1515 (bậc 1: nhịp 2, cần 3, dư 7, hạn 24.12) · Đàm Thục Nghi 1616 (bậc 2: cần 6, tập 5 buổi mỗi tuần — mức tối đa, 05/12 4 → 5 — vẫn dư 3, hạn 15.11).
+   Khúc Bảo Ngân 1515 (bậc 1: nhịp 2, cần 3, dư 7, hạn 24.12) · Đàm Thục Nghi 1616 (bậc 2: cần 5, tập 4 buổi mỗi tuần vẫn dư 3, hạn 15.11).
    Kiểm: desktop — thẻ thông báo trên sàn + biểu đồ một hàng · chấm / vạch / vòng / khoảng Acid đúng vị trí · vòng chạy theo số buổi đang
    chọn mà thẻ không vẽ lại · thẻ buổi tuỳ chọn cột trái nói lý do ("Để đúng nhịp" · "Để bớt dư"). Mobile (13:31: không đặt biểu đồ đầy đủ
    bên ngoài) — thẻ bản mini: tiêu đề + dải ô tuần này + "2 / 3 buổi" (đổi theo từng lần chọn, thẻ không vẽ lại); chạm → cửa sổ chi tiết có
    biểu đồ đầy đủ (thang số 0 … M) + chú giải. Chọn đủ → "Tuần này 3 buổi, đúng nhịp" · bỏ chọn → về câu cũ · bậc 2 chỉ nêu con số (không
-   nút), chọn đủ 5 vẫn còn phần thiếu · phiếu (bậc 1, cả màn "Đã đặt lịch"): "Thêm 1 buổi để đúng nhịp" → luồng Thêm buổi · thêm đủ → dòng biến
+   nút), chọn 4 vẫn còn phần thiếu · phiếu (bậc 1, cả màn "Đã đặt lịch"): "Thêm 1 buổi để đúng nhịp" → luồng Thêm buổi · thêm đủ → dòng biến
    mất · bậc 2: phiếu không có dòng · số và "buổi" dính nhau (nbsp) · hội viên khác không có thẻ · đặt muộn (giữa tuần) thắng nhịp gói ·
    trang thật (không ?qc, nhịp gói bật cho khách thật 05/12) + Apps Script giả: thẻ, lời hỏi, "Vẫn đặt", dưới ngưỡng không hỏi · 0 lỗi console / CSP.
    Lời nhắc lần 2: bấm Đặt khi còn thiếu → cửa sổ hỏi; đóng rồi bấm Đặt lại → hỏi lại MỖI lần (chủ studio 04/12 23:23), chỉ "Vẫn đặt k
    buổi" mới gửi. Câu chữ 23:23: "Bạn cần đặt tối thiểu 3 buổi để tập đúng hạn." · "Nếu chỉ tập 2 buổi mỗi tuần, đến 24.12 gói của bạn sẽ
    hết hạn với 7 buổi dư." · "Còn 26 buổi đến 24.12, duy trì mỗi tuần tối thiểu 3 buổi để dùng hết gói."
    Rà soát 05/12: lời hỏi cũ khi số buổi đổi (không gửi theo câu cũ) · nhịp hiện ra làm tròn xuống · hạn đúng CN cuối tuần → "Gói hết hạn" ·
-   bậc 2 mini "w / 5 buổi" (tối đa) · nbsp số + "buổi" ở nút / dòng phiếu / "4 tuần qua".
-   05/12 chiều: tối đa 4 → 5 buổi / tuần, đổi lịch 24 → 12 giờ — hằng số trang (LEAD · WMIN · WMAX) phải bằng máy chủ (LT).
+   bậc 2 mini "w / 4 buổi" · nbsp số + "buổi" ở nút / dòng phiếu / "4 tuần qua".
+   05/12 chiều: đổi lịch 24 → 12 giờ (+ tối đa 5 buổi, 06/12 về lại 4) — hằng số trang (LEAD · WMIN · WMAX) phải bằng máy chủ (LT).
    node test/ui_pace.js */
 'use strict';
 const { chromium } = require('playwright');
@@ -125,33 +125,33 @@ async function tier1(browser, server, mobile) {
   if (!mobile) {
     c = await chart(t);
     ok('thân: "Nếu chỉ tập 2 buổi mỗi tuần, đến 24.12 gói của bạn sẽ hết hạn với 7 buổi dư." · không nút trong thẻ', n.b === 'Nếu chỉ tập 2 buổi mỗi tuần, đến 24.12 gói của bạn sẽ hết hạn với 7 buổi dư.' && !n.btn, n);
-    ok('biểu đồ (thang 0 … 5 = tối đa mỗi tuần): chấm 2 (40 %) · vạch cần 3 (60 %) · chưa có vòng · khoảng Acid 40 → 60 %', c && near(c.dot, 40) && near(c.need, 60) && !c.ringOn && near(c.gap0, 40) && near(c.gapW, 20), c);
-    ok('nhãn: Cần 3 · 4 tuần qua · 0 · 5', c && c.labels.join('|') === 'Cần 3|4 tuần qua|0|5', c && c.labels);
+    ok('biểu đồ: chấm 2 (50 %) · vạch cần 3 (75 %) · chưa có vòng · khoảng Acid 50 → 75 %', c && near(c.dot, 50) && near(c.need, 75) && !c.ringOn && near(c.gap0, 50) && near(c.gapW, 25), c);
+    ok('nhãn: Cần 3 · 4 tuần qua · 0 · 4', c && c.labels.join('|') === 'Cần 3|4 tuần qua|0|4', c && c.labels);
   } else {
     m = await mini(t);
-    ok('mobile: thẻ bản mini (không biểu đồ đầy đủ bên ngoài) · 3 ô Acid còn thiếu, ô thứ 4 · 5 ẩn · "0 / 3 buổi"', m && m.segs === ',,,x-,x-' && m.l === '0 / 3 buổi', m);
+    ok('mobile: thẻ bản mini (không biểu đồ đầy đủ bên ngoài) · 3 ô Acid còn thiếu, ô thứ 4 ẩn · "0 / 3 buổi"', m && m.segs === ',,,x-' && m.l === '0 / 3 buổi', m);
     ok('mobile: thẻ mini gọn (tiêu đề tối đa 2 dòng, ≤ 88 px) · đọc to "… đang chọn 0 buổi, cần 3 buổi."', m && m.h <= 88 && /đang chọn 0 buổi, cần 3 buổi\.$/.test(m.sr), m);
   }
   const sel0 = t.desk ? '#floor .pc' : '#mNote .pm', el0 = await page.evaluateHandle(s => document.querySelector(s), sel0);
   await pick(t, '2026-10-20', 19); await sleep(500);
   if (!mobile) {
     c = await chart(t);
-    ok('chọn 1: vòng ở 1 (20 %), khoảng Acid từ vòng tới vạch (20 → 60 %)', near(c.ring, 20) && c.ringOn && near(c.gap0, 20) && near(c.gapW, 40), c);
+    ok('chọn 1: vòng ở 1 (25 %), khoảng Acid từ vòng tới vạch (25 → 75 %)', near(c.ring, 25) && c.ringOn && near(c.gap0, 25) && near(c.gapW, 50), c);
   } else {
     m = await mini(t);
-    ok('chọn 1: ô 1 Mực, 2 ô Acid · "1 / 3 buổi"', m && m.segs === 'on,,,x-,x-' && m.l === '1 / 3 buổi', m);
+    ok('chọn 1: ô 1 Mực, 2 ô Acid · "1 / 3 buổi"', m && m.segs === 'on,,,x-' && m.l === '1 / 3 buổi', m);
   }
   await pick(t, '2026-10-23', 19); await sleep(500);
   n = await note(t);
   if (!mobile) {
     c = await chart(t);
-    ok('chọn 2: vòng trùng chấm (40 %), còn khoảng Acid 40 → 60 %, câu giữ nguyên', near(c.ring, 40) && near(c.gap0, 40) && near(c.gapW, 20) && /^Bạn cần đặt tối thiểu 3 buổi để tập đúng hạn/.test(n.t), [c, n]);
+    ok('chọn 2: vòng trùng chấm (50 %), còn khoảng Acid 50 → 75 %, câu giữ nguyên', near(c.ring, 50) && near(c.gap0, 50) && near(c.gapW, 25) && /^Bạn cần đặt tối thiểu 3 buổi để tập đúng hạn/.test(n.t), [c, n]);
     ok('đọc to: "… tuần này đang chọn 2 buổi."', /cần 3 buổi, tuần này đang chọn 2 buổi\.$/.test(c.aria), c.aria);
     const pk = await pkText(page);
     ok('cột trái: buổi thứ 3 ghi "Để đúng nhịp" (không "Tuỳ chọn")', /Để đúng nhịp/.test(pk) && !/Tuỳ chọn/.test(pk), pk);
   } else {
     m = await mini(t);
-    ok('chọn 2: 2 ô Mực, 1 ô Acid · "2 / 3 buổi" · câu giữ nguyên', m && m.segs === 'on,on,,x-,x-' && m.l === '2 / 3 buổi' && /^Bạn cần đặt tối thiểu 3 buổi để tập đúng hạn/.test(n.t), [m, n]);
+    ok('chọn 2: 2 ô Mực, 1 ô Acid · "2 / 3 buổi" · câu giữ nguyên', m && m.segs === 'on,on,,x-' && m.l === '2 / 3 buổi' && /^Bạn cần đặt tối thiểu 3 buổi để tập đúng hạn/.test(n.t), [m, n]);
   }
   ok('chọn thêm buổi không vẽ lại thẻ (cùng phần tử ' + (mobile ? 'dải ô' : 'biểu đồ') + ')', await page.evaluate(o => o.a === document.querySelector(o.s), { a: el0, s: sel0 }));
   if (mobile) {
@@ -160,8 +160,8 @@ async function tier1(browser, server, mobile) {
     const sh = await page.evaluate(() => ({ t: document.querySelector('#sheetT').textContent.replace(/ /g, ' '), b: ((document.querySelector('#sheet .sh-b') || {}).textContent || '').replace(/ /g, ' ') }));
     ok('chạm thẻ → cửa sổ chi tiết: "Bạn cần đặt tối thiểu 3 buổi để tập đúng hạn." + "Nếu chỉ tập 2 buổi mỗi tuần, đến 24.12 gói của bạn sẽ hết hạn với 7 buổi dư."', sh.t === 'Bạn cần đặt tối thiểu 3 buổi để tập đúng hạn.' && sh.b === 'Nếu chỉ tập 2 buổi mỗi tuần, đến 24.12 gói của bạn sẽ hết hạn với 7 buổi dư.', sh);
     c = await chart(t);
-    ok('cửa sổ chi tiết: biểu đồ đầy đủ · chấm 2 (40 %) · vòng 2 (40 %) · vạch cần 3 (60 %) · khoảng Acid 40 → 60 %', c && near(c.dot, 40) && near(c.ring, 40) && c.ringOn && near(c.need, 60) && near(c.gapW, 20), c);
-    ok('cửa sổ chi tiết: thang số (Cần 3 · 0 1 2 3 4 5) + chú giải "4 tuần qua · Tuần này · Cần · Còn thiếu"', c && c.labels.join('|') === 'Cần 3|0|1|2|3|4|5' && c.lg === '4 tuần qua|Tuần này|Cần|Còn thiếu', c);
+    ok('cửa sổ chi tiết: biểu đồ đầy đủ · chấm 2 (50 %) · vòng 2 (50 %) · vạch cần 3 (75 %) · khoảng Acid 50 → 75 %', c && near(c.dot, 50) && near(c.ring, 50) && c.ringOn && near(c.need, 75) && near(c.gapW, 25), c);
+    ok('cửa sổ chi tiết: thang số (Cần 3 · 0 1 2 3 4) + chú giải "4 tuần qua · Tuần này · Cần · Còn thiếu"', c && c.labels.join('|') === 'Cần 3|0|1|2|3|4' && c.lg === '4 tuần qua|Tuần này|Cần|Còn thiếu', c);
     await page.locator('#sheet [data-a="closesheet"] >> visible=true').first().click(); await sleep(400);
   }
   await pick(t, '2026-10-21', 19); await sleep(900);
@@ -169,18 +169,18 @@ async function tier1(browser, server, mobile) {
   ok('chọn đủ 3: "Tuần này 3 buổi, đúng nhịp" · icon dấu tích', n && n.t === (mobile ? 'Tuần này 3 buổi, đúng nhịp' : 'Tuần này 3 buổi, đúng nhịp.') && n.ic === CHECK, n);
   if (!mobile) {
     c = await chart(t);
-    ok('chọn đủ 3: vòng chạm vạch (60 %), hết khoảng Acid', near(c.ring, 60) && c.gapW < 0.5, c);
+    ok('chọn đủ 3: vòng chạm vạch (75 %), hết khoảng Acid', near(c.ring, 75) && c.gapW < 0.5, c);
     ok('thân khi đủ: "Còn 26 buổi đến 24.12, duy trì mỗi tuần tối thiểu 3 buổi để dùng hết gói."', n.b === 'Còn 26 buổi đến 24.12, duy trì mỗi tuần tối thiểu 3 buổi để dùng hết gói.', n);
     const pk = await pkText(page);
     ok('cột trái: buổi thứ 4 lại là "Tuỳ chọn" (đã đủ nhịp)', /Tuỳ chọn/.test(pk) && !/Để đúng nhịp/.test(pk), pk);
   } else {
     m = await mini(t);
-    ok('chọn đủ 3: 3 ô Mực, hết ô Acid · "3 / 3 buổi"', m && m.segs === 'on,on,on,x-,x-' && m.l === '3 / 3 buổi', m);
+    ok('chọn đủ 3: 3 ô Mực, hết ô Acid · "3 / 3 buổi"', m && m.segs === 'on,on,on,x-' && m.l === '3 / 3 buổi', m);
   }
   await pick(t, '2026-10-21', 19); await sleep(900);
   n = await note(t);
-  if (!mobile) { c = await chart(t); ok('bỏ chọn về 2: câu cũ + khoảng Acid trở lại', /^Bạn cần đặt tối thiểu 3 buổi để tập đúng hạn/.test(n.t) && near(c.gapW, 20) && near(c.ring, 40), [n, c]); }
-  else { m = await mini(t); ok('bỏ chọn về 2: câu cũ + ô Acid trở lại', /^Bạn cần đặt tối thiểu 3 buổi để tập đúng hạn/.test(n.t) && m && m.segs === 'on,on,,x-,x-', [n, m]); }
+  if (!mobile) { c = await chart(t); ok('bỏ chọn về 2: câu cũ + khoảng Acid trở lại', /^Bạn cần đặt tối thiểu 3 buổi để tập đúng hạn/.test(n.t) && near(c.gapW, 25) && near(c.ring, 50), [n, c]); }
+  else { m = await mini(t); ok('bỏ chọn về 2: câu cũ + ô Acid trở lại', /^Bạn cần đặt tối thiểu 3 buổi để tập đúng hạn/.test(n.t) && m && m.segs === 'on,on,,x-', [n, m]); }
   /* lời nhắc lần 2 (chủ studio 04/12 14:39): bấm Đặt khi mới 2 / 3 buổi → hỏi trước khi gửi · 23:23: hỏi lại MỖI lần bấm Đặt khi còn
      thiếu (đóng cửa sổ rồi bấm Đặt không được gửi luôn) — chỉ "Vẫn đặt 2 buổi" mới gửi */
   const cta = () => page.locator(t.desk ? '#cta' : '#ctaM').click();
@@ -223,7 +223,7 @@ async function tier1(browser, server, mobile) {
   ok('bấm dòng → màn Thêm buổi', await page.evaluate(() => window.__lt.S.addMode === true));
   n = await note(t);
   ok('Thêm buổi: thẻ nhịp gói thay thông báo Thêm buổi', n && /^Bạn cần đặt tối thiểu 3 buổi để tập đúng hạn/.test(n.t), n);
-  if (mobile) { m = await mini(t); ok('Thêm buổi: dải ô tính cả buổi đã đặt · "2 / 3 buổi"', m && m.segs === 'on,on,,x-,x-' && m.l === '2 / 3 buổi' && /đang chọn 2 buổi/.test(m.sr), m); }
+  if (mobile) { m = await mini(t); ok('Thêm buổi: dải ô tính cả buổi đã đặt · "2 / 3 buổi"', m && m.segs === 'on,on,,x-' && m.l === '2 / 3 buổi' && /đang chọn 2 buổi/.test(m.sr), m); }
   else { const pk = await pkText(page); ok('Thêm buổi: cột trái "Chọn buổi 3" (buổi bắt buộc của luồng thêm)', /Chọn buổi 3/.test(pk), pk); }
   await pick(t, '2026-10-21', 19); await sleep(900);
   n = await note(t);
@@ -245,47 +245,47 @@ async function tier2(browser, server, mobile) {
   await login(t, 'thuc nghi', '1616');
   await waitView(page, 'book'); await sleep(900);
   let n = await note(t), c, m;
-  ok('thẻ bậc 2: "Bạn cần đặt đủ 5 buổi để bớt buổi dư" · cảnh báo', n && n.t === (mobile ? 'Bạn cần đặt đủ 5 buổi để bớt buổi dư' : 'Bạn cần đặt đủ 5 buổi để bớt buổi dư.') && n.warn, n);
+  ok('thẻ bậc 2: "Bạn cần đặt đủ 4 buổi để bớt buổi dư" · cảnh báo', n && n.t === (mobile ? 'Bạn cần đặt đủ 4 buổi để bớt buổi dư' : 'Bạn cần đặt đủ 4 buổi để bớt buổi dư.') && n.warn, n);
   if (!mobile) {
     c = await chart(t);
-    ok('thân: "Mỗi tuần đặt tối đa 5 buổi. Kể cả tập đủ 5 buổi mỗi tuần, đến 15.11 gói của bạn vẫn sẽ hết hạn với 3 buổi dư." · không nút', n.b === 'Mỗi tuần đặt tối đa 5 buổi. Kể cả tập đủ 5 buổi mỗi tuần, đến 15.11 gói của bạn vẫn sẽ hết hạn với 3 buổi dư.' && !n.btn, n);
-    ok('thang tới 6: chấm 2,5 (41,7 %) · vạch "Tối đa" 5 (83,3 %) · cần 6 (100 %)', c && near(c.dot, 41.67) && near(c.mx, 83.33) && near(c.need, 100), c);
-    ok('nhãn: Cần 6 · 4 tuần qua · 0 · Tối đa', c && c.labels.join('|') === 'Cần 6|4 tuần qua|0|Tối đa', c && c.labels);
+    ok('thân: "Mỗi tuần đặt tối đa 4 buổi. Kể cả tập đủ 4 buổi mỗi tuần, đến 15.11 gói của bạn vẫn sẽ hết hạn với 3 buổi dư." · không nút', n.b === 'Mỗi tuần đặt tối đa 4 buổi. Kể cả tập đủ 4 buổi mỗi tuần, đến 15.11 gói của bạn vẫn sẽ hết hạn với 3 buổi dư.' && !n.btn, n);
+    ok('thang tới 5: chấm 2,5 (50 %) · vạch "Tối đa" 4 (80 %) · cần 5 (100 %)', c && near(c.dot, 50) && near(c.mx, 80) && near(c.need, 100), c);
+    ok('nhãn: Cần 5 · 4 tuần qua · 0 · Tối đa', c && c.labels.join('|') === 'Cần 5|4 tuần qua|0|Tối đa', c && c.labels);
   } else {
     m = await mini(t);
-    ok('mobile mini: 5 ô Acid + ô tách riêng phần vượt tối đa · "0 / 5 buổi" (cùng câu "đặt đủ 5 buổi") · đọc to "tối đa 5 buổi"', m && m.segs === ',,,,,cap' && m.l === '0 / 5 buổi' && m.nb && /đang chọn 0 buổi, tối đa 5 buổi\.$/.test(m.sr), m);
+    ok('mobile mini: 4 ô Acid + ô tách riêng phần vượt tối đa · "0 / 4 buổi" (cùng câu "đặt đủ 4 buổi") · đọc to "tối đa 4 buổi"', m && m.segs === ',,,,cap' && m.l === '0 / 4 buổi' && m.nb && /đang chọn 0 buổi, tối đa 4 buổi\.$/.test(m.sr), m);
   }
   for (const d of ['2026-10-19', '2026-10-21']) await pick(t, d, 19);
   await sleep(500);
   if (!mobile) { const pk = await pkText(page); ok('cột trái: buổi thứ 3 ghi "Để bớt dư"', /Để bớt dư/.test(pk) && !/Tuỳ chọn/.test(pk), pk); }
-  for (const d of ['2026-10-20', '2026-10-23', '2026-10-24']) await pick(t, d, 19);
+  for (const d of ['2026-10-23', '2026-10-24']) await pick(t, d, 19);
   await sleep(900);
   n = await note(t);
   if (!mobile) {
     c = await chart(t);
-    ok('chọn 5: "Tuần này 5 buổi, mức tối đa." (không có "đúng nhịp") · vẫn cảnh báo · vòng ở Tối đa (83,3 %) · còn khoảng Acid 83,3 → 100 %', n.t === 'Tuần này 5 buổi, mức tối đa.' && n.warn && n.b === 'Mỗi tuần đặt tối đa 5 buổi. Kể cả tập đủ 5 buổi mỗi tuần, đến 15.11 gói của bạn vẫn sẽ hết hạn với 3 buổi dư.' && near(c.ring, 83.33) && near(c.gapW, 16.67), [n, c]);
+    ok('chọn 4: "Tuần này 4 buổi, mức tối đa." (không có "đúng nhịp") · vẫn cảnh báo · vòng ở Tối đa (80 %) · còn khoảng Acid 80 → 100 %', n.t === 'Tuần này 4 buổi, mức tối đa.' && n.warn && n.b === 'Mỗi tuần đặt tối đa 4 buổi. Kể cả tập đủ 4 buổi mỗi tuần, đến 15.11 gói của bạn vẫn sẽ hết hạn với 3 buổi dư.' && near(c.ring, 80) && near(c.gapW, 20), [n, c]);
   } else {
     m = await mini(t);
-    ok('chọn 5: "Tuần này 5 buổi, mức tối đa" · 5 ô Mực + ô vượt tối đa vẫn Acid · "5 / 5 buổi"', n.t === 'Tuần này 5 buổi, mức tối đa' && n.warn && m && m.segs === 'on,on,on,on,on,cap' && m.l === '5 / 5 buổi', [n, m]);
+    ok('chọn 4: "Tuần này 4 buổi, mức tối đa" · 4 ô Mực + ô vượt tối đa vẫn Acid · "4 / 4 buổi"', n.t === 'Tuần này 4 buổi, mức tối đa' && n.warn && m && m.segs === 'on,on,on,on,cap' && m.l === '4 / 4 buổi', [n, m]);
     await page.locator('#mNote .mnt').click();
     await page.waitForSelector('#sheet.on'); await sleep(400);
     c = await chart(t);
-    ok('cửa sổ chi tiết bậc 2: thang 0 … 6 · vạch Tối đa 83,3 % · vòng 83,3 % · chú giải có "Tối đa"', c && c.labels.join('|') === 'Cần 6|0|1|2|3|4|5|6' && near(c.mx, 83.33) && near(c.ring, 83.33) && near(c.gapW, 16.67) && c.lg === '4 tuần qua|Tuần này|Cần|Tối đa|Còn thiếu', c);
+    ok('cửa sổ chi tiết bậc 2: thang 0 … 5 · vạch Tối đa 80 % · vòng 80 % · chú giải có "Tối đa"', c && c.labels.join('|') === 'Cần 5|0|1|2|3|4|5' && near(c.mx, 80) && near(c.ring, 80) && near(c.gapW, 20) && c.lg === '4 tuần qua|Tuần này|Cần|Tối đa|Còn thiếu', c);
     await page.locator('#sheet [data-a="closesheet"] >> visible=true').first().click(); await sleep(400);
   }
-  /* lời nhắc lần 2 bậc 2: còn 4 buổi (dưới tối đa 5) → hỏi · "Chọn thêm 1 buổi" → về bảng */
+  /* lời nhắc lần 2 bậc 2: còn 3 buổi (dưới tối đa 4) → hỏi · "Chọn thêm 1 buổi" → về bảng */
   await pick(t, '2026-10-24', 19); await sleep(500);
   await page.locator(t.desk ? '#cta' : '#ctaM').click(); await sleep(800);
   let q = await ask(t);
-  ok('bậc 2 · bấm Đặt với 4 buổi: hỏi "Bạn cần đặt đủ 5 buổi để bớt buổi dư." · "Nếu chỉ tập 4 buổi mỗi tuần, đến 15.11 gói của bạn sẽ hết hạn với 7 buổi dư. Tập đủ 5 buổi mỗi tuần thì còn dư 3 buổi."',
-     q.open && q.n === 0 && q.t === 'Bạn cần đặt đủ 5 buổi để bớt buổi dư.' && q.b === 'Nếu chỉ tập 4 buổi mỗi tuần, đến 15.11 gói của bạn sẽ hết hạn với 7 buổi dư. Tập đủ 5 buổi mỗi tuần thì còn dư 3 buổi.' && q.btns === 'Chọn thêm 1 buổi|Vẫn đặt 4 buổi', q);
+  ok('bậc 2 · bấm Đặt với 3 buổi: hỏi "Bạn cần đặt đủ 4 buổi để bớt buổi dư." · "Nếu chỉ tập 3 buổi mỗi tuần, đến 15.11 gói của bạn sẽ hết hạn với 7 buổi dư. Tập đủ 4 buổi mỗi tuần thì còn dư 3 buổi."',
+     q.open && q.n === 0 && q.t === 'Bạn cần đặt đủ 4 buổi để bớt buổi dư.' && q.b === 'Nếu chỉ tập 3 buổi mỗi tuần, đến 15.11 gói của bạn sẽ hết hạn với 7 buổi dư. Tập đủ 4 buổi mỗi tuần thì còn dư 3 buổi.' && q.btns === 'Chọn thêm 1 buổi|Vẫn đặt 3 buổi', q);
   await page.locator((t.desk ? '#drawer' : '#sheet') + ' [data-a="pcmore"]').click(); await sleep(700);
   n = await note(t); q = await ask(t);
-  ok('"Chọn thêm 1 buổi": đóng lời hỏi, về thẻ nhịp bậc 2, vẫn 4 buổi đang chọn, chưa gửi', !q.open && q.view === 'book' && q.picks === 4 && q.n === 0 && /^Bạn cần đặt đủ 5 buổi để bớt buổi dư/.test(n.t) && (mobile || !n.btn), [n, q]);
+  ok('"Chọn thêm 1 buổi": đóng lời hỏi, về thẻ nhịp bậc 2, vẫn 3 buổi đang chọn, chưa gửi', !q.open && q.view === 'book' && q.picks === 3 && q.n === 0 && /^Bạn cần đặt đủ 4 buổi để bớt buổi dư/.test(n.t) && (mobile || !n.btn), [n, q]);
   await pick(t, '2026-10-24', 19); await sleep(500);
   await page.locator(t.desk ? '#cta' : '#ctaM').click();
   await waitView(page, 'ticket'); await sleep(800);
-  ok('chọn đủ 5 rồi bấm Đặt: gửi luôn (đã đủ tối đa, không hỏi) · máy chủ nhận đủ 5 buổi', await page.evaluate(() => window.__lt.S.st.mine.sessions.length === 5));
+  ok('chọn đủ 4 rồi bấm Đặt: gửi luôn (đã đủ tối đa, không hỏi)', await page.evaluate(() => window.__lt.S.st.mine.sessions.length === 4));
   ok('màn "Đã đặt lịch" bậc 2: không có dòng nhịp', await page.evaluate(() => document.querySelector('#prLine').textContent === ''));
   await page.locator('[data-a="tkdone"] >> visible=true').first().click(); await sleep(1200);
   ok('phiếu bậc 2: không có dòng nhịp', await page.evaluate(() => document.querySelector('#prLine').textContent === ''));
@@ -403,7 +403,7 @@ async function live(browser, server, mobile) {
   }
 }
 
-/* lời hỏi cũ khi số buổi đổi (rà soát 05/12): bậc 2 (đích 5) · chọn 3 → hỏi (3) · (1) bảng làm mới gỡ một ô khi cửa sổ đang mở → "Vẫn đặt 3
+/* lời hỏi cũ khi số buổi đổi (rà soát 05/12): bậc 2 (đích 4) · chọn 3 → hỏi (3) · (1) bảng làm mới gỡ một ô khi cửa sổ đang mở → "Vẫn đặt 3
    buổi" KHÔNG gửi 2 buổi theo câu cũ mà hỏi lại theo 2 · (2) đóng rồi bỏ một buổi ở cột trái → lời hỏi cũ trên sàn biến mất, bấm Đặt hỏi theo số mới */
 async function stale(browser, server) {
   console.log('\n== lời hỏi cũ khi số buổi đổi · bậc 2 · desktop ==');
@@ -424,7 +424,7 @@ async function stale(browser, server) {
   await page.locator('#cta').click(); await sleep(800);
   await closeAsk(t); await sleep(600);
   let n = await note(t);
-  ok('đóng lời hỏi (3 buổi): lời hỏi nằm lại trên sàn kèm hai nút', n && n.btn && /^Bạn cần đặt đủ 5 buổi/.test(n.t), n);
+  ok('đóng lời hỏi (3 buổi): lời hỏi nằm lại trên sàn kèm hai nút', n && n.btn && /^Bạn cần đặt đủ 4 buổi/.test(n.t), n);
   await page.locator('#app [data-a="unpick"][data-d="2026-10-24"]').first().click(); await sleep(800);
   n = await note(t);
   ok('(2) bỏ một buổi ở cột trái → lời hỏi cũ (3 buổi) biến mất khỏi sàn, về thẻ nhịp gói không nút', n && !n.btn && !/Vẫn đặt 3/.test(JSON.stringify(n)), n);
@@ -452,23 +452,23 @@ async function expSun(browser, server) {
   await page.waitForSelector('.pg-book'); await sleep(1200);
   const n = await note({ page, desk: true }), sub = await page.evaluate(() => (document.querySelector('#hSub') || {}).textContent || '');
   ok('máy chủ không gửi nhịp gói (hạn trong tuần đang đặt)', got.length > 0 && got[got.length - 1].pace === undefined && got[got.length - 1].me.exp === '2027-02-28', got.length && got[got.length - 1].me);
-  ok('thông báo "Gói hết hạn … 28.02." · "… không mất 25 buổi còn lại."', n && /^Gói hết hạn .*28\.02\.$/.test(n.t) && /không mất 25 buổi còn lại\.$/.test(n.b), n);
-  ok('dòng phụ: "Gói hết hạn … · đặt tối đa 5 buổi"', /^Gói hết hạn .*· đặt tối đa 5 buổi$/.test(sub.replace(/ /g, ' ')), sub);
+  ok('thông báo "Gói hết hạn … 28.02." · "… không mất 26 buổi còn lại."', n && /^Gói hết hạn .*28\.02\.$/.test(n.t) && /không mất 26 buổi còn lại\.$/.test(n.b), n);
+  ok('dòng phụ: "Gói hết hạn … · đặt tối đa 4 buổi"', /^Gói hết hạn .*· đặt tối đa 4 buổi$/.test(sub.replace(/ /g, ' ')), sub);
   ok('0 lỗi console', errs.length === 0, errs);
   await ctx.close();
 }
 
-/* hằng số trang = máy chủ (05/12: tối đa 5 buổi, mọi mốc 12 giờ): trang tự tính "Dưới 12 giờ" / giới hạn dự phòng / nhịp gói bậc 2 */
+/* hằng số trang = máy chủ (mọi mốc 12 giờ từ 05/12 · tối đa 4 buổi — 05/12 nâng lên 5, 06/12 về lại 4): trang tự tính "Dưới 12 giờ" / giới hạn dự phòng / nhịp gói bậc 2 */
 async function consts() {
   console.log('\n== hằng số trang = máy chủ ==');
   const { LT } = await import(require('url').pathToFileURL(require('path').join(__dirname, '..', 'worker', 'src', 'core.js')).href);
   const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'app.js'), 'utf8');
   const m = /\nvar LEAD = (\d+) \* HR, WMIN = (\d+), WMAX = (\d+);/.exec(src);
-  ok('app.js LEAD = LT.LEAD (12 giờ) · WMIN = LT.MIN (2) · WMAX = LT.MAX (5)', !!m && +m[1] * 3600e3 === LT.LEAD && LT.LEAD === 12 * 3600e3 && +m[2] === LT.MIN && +m[3] === LT.MAX && LT.MAX === 5, [m && m.slice(1), LT.LEAD, LT.MIN, LT.MAX]);
+  ok('app.js LEAD = LT.LEAD (12 giờ) · WMIN = LT.MIN (2) · WMAX = LT.MAX (4)', !!m && +m[1] * 3600e3 === LT.LEAD && LT.LEAD === 12 * 3600e3 && +m[2] === LT.MIN && +m[3] === LT.MAX && LT.MAX === 4, [m && m.slice(1), LT.LEAD, LT.MIN, LT.MAX]);
   ok('máy chủ không còn mốc đổi lịch riêng (CHG_LEAD)', LT.CHG_LEAD === undefined);
   ok('trang vẫn hiểu mã buoi_duoi_24h của máy chủ cũ (lúc chuyển giao) bằng câu không nêu số giờ', /buoi_duoi_24h: \['Buổi này đã quá gần giờ tập để đổi\.', 'Chọn một buổi khác cần đổi\.'\]/.test(src));
   const gas = require('fs').readFileSync(require('path').join(__dirname, '..', 'backend', 'LichTuan.gs'), 'utf8');
-  ok('Apps Script: LEAD 12 giờ · MIN 2 · MAX 5 · không CHG_LEAD', /LEAD: 12 \* 3600e3,/.test(gas) && /MIN: 2, MAX: 5,/.test(gas) && !/CHG_LEAD/.test(gas));
+  ok('Apps Script: LEAD 12 giờ · MIN 2 · MAX 4 · không CHG_LEAD', /LEAD: 12 \* 3600e3,/.test(gas) && /MIN: 2, MAX: 4,/.test(gas) && !/CHG_LEAD/.test(gas));
 }
 
 (async () => {

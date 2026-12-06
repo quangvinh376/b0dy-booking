@@ -69,7 +69,7 @@ const QH = 'Quyết Hán', HM = 'Hiền Mai', KP = 'Khải Phan', LN = 'Lâm Ngu
 /* Hội viên thử (chủ studio đăng nhập bằng tên + 4 số cuối điện thoại). Tên bịa, đã so với file BA thật:
    không trùng họ tên, không trùng tên đệm + tên của hội viên nào. SĐT bịa. */
 const PERSONAS = [
-  { code: 'B801DY', name: 'Trịnh Minh Khôi', pkg: 48, kind: '1:1', coach: QH, phone: '0900001111', left: 30, start: '2026-08-03', exp: '2027-03-01', test: 'Đặt mới 2–5 buổi, đổi lịch, thêm buổi · "Coach bận" ở khung Quyết đang dạy (T6 07:00) và khung Quyết nhận khách tập thử (T3 07:00) · Quyết nghỉ T5 06–07, nhận CN 08–11 (Lịch coach) · Có câu chuyện «Để B0DY kể về bạn» (bộ số của bản artifact) · thẻ ở góc phải header' },
+  { code: 'B801DY', name: 'Trịnh Minh Khôi', pkg: 48, kind: '1:1', coach: QH, phone: '0900001111', left: 30, start: '2026-08-03', exp: '2027-03-01', test: 'Đặt mới 2–4 buổi, đổi lịch, thêm buổi · "Coach bận" ở khung Quyết đang dạy (T6 07:00) và khung Quyết nhận khách tập thử (T3 07:00) · Quyết nghỉ T5 06–07, nhận CN 08–11 (Lịch coach) · Có câu chuyện «Để B0DY kể về bạn» (bộ số của bản artifact) · thẻ ở góc phải header' },
   { code: 'B802DY', name: 'Vũ Thanh Hằng', pkg: 24, kind: '1:1', coach: HM, phone: '0900002222', left: 1, start: '2026-06-01', exp: '2026-12-31', test: 'Còn 1 buổi · chỉ đặt được 1 buổi' },
   { code: 'B803DY', name: 'Đặng Quốc Bảo', pkg: 24, kind: '1:1', coach: KP, phone: '0900003333', left: 6, start: '2026-07-01', exp: '2026-10-21', test: 'Gói hết hạn T4 21.10 · từ T5 bị khoá' },
   { code: 'B804DY', name: 'Lương Thùy Dung', pkg: 36, kind: '1:1', coach: BN, phone: '0900004444', left: 36, start: '2026-10-21', exp: '2027-04-30', test: 'Gói bắt đầu T4 21.10 · T2, T3 bị khoá' },
@@ -86,8 +86,8 @@ const PERSONAS = [
   /* nhịp gói (04/12): lịch sử tập 5 tuần trước tuần 43 trên SESSION LOG giả (hist: ngày trong tuần theo tuần thứ wi, 0 = T2) */
   { code: 'B814DY', name: 'Khúc Bảo Ngân', pkg: 48, kind: '1:1', coach: BN, phone: '0900001515', left: 26, start: '2026-07-06', exp: '2026-12-24', hist: () => [1, 4],
     test: 'Nhịp gói bậc 1 · 4 tuần qua tập 2 buổi mỗi tuần, cần 3 để dùng hết 26 buổi trước 24.12 · thẻ "Bạn cần đặt tối thiểu 3 buổi để tập đúng hạn" + biểu đồ trên bảng đặt: vòng chạy theo số buổi đang chọn, chọn đủ 3 → "Tuần này 3 buổi, đúng nhịp" · đặt 2 buổi rồi về phiếu: dòng "Thêm 1 buổi để đúng nhịp"' },
-  { code: 'B815DY', name: 'Đàm Thục Nghi', pkg: 36, kind: '1:1', coach: KP, phone: '0900001616', left: 23, start: '2026-08-17', exp: '2026-11-15', hist: wi => wi % 2 ? [0, 2, 4] : [1, 4],
-    test: 'Nhịp gói bậc 2 · còn 23 buổi đến 15.11, tập 5 buổi mỗi tuần vẫn dư 3 · thẻ chỉ nêu con số, không nút · thang biểu đồ tới 6, vạch "Tối đa" ở 5' }
+  { code: 'B815DY', name: 'Đàm Thục Nghi', pkg: 36, kind: '1:1', coach: KP, phone: '0900001616', left: 19, start: '2026-08-17', exp: '2026-11-15', hist: wi => wi % 2 ? [0, 2, 4] : [1, 4],
+    test: 'Nhịp gói bậc 2 · còn 19 buổi đến 15.11, tập 4 buổi mỗi tuần vẫn dư 3 · thẻ chỉ nêu con số, không nút · thang biểu đồ tới 5, vạch "Tối đa" ở 4' }
 ];
 /* Người tập nền: lấp bảng giờ cho giống ngày mở đặt thật (đã so với file BA thật như trên). Coach xoay vòng Quyết · Mai · Khải ·
    Lâm · Ngọc; hai người của Lâm (Quách Tuấn Kiệt, Bế Thảo Vy) mua gói 1:2 — để thử luật ghép 1:2 cùng coach. */
@@ -112,7 +112,7 @@ const BUSY = [
   [0, 15, ['LN22']]];
 const TAG = { QH: QH, HM: HM, KP: KP, LN: LN, BN: BN };
 /* Đổi dữ liệu thế giới giả (người tập nền, khung bận) → tăng số này: máy đã mở ?qc trước đó dựng lại thế giới mới khi tải trang. */
-const WORLD_V = 10;                                  /* 6 (31/10): cột "Khung giờ" + 2 hội viên thử gói thấp điểm · Lịch coach có 12:00 · 7 (01/11): "Ban ngày" 06–17 · 8 (09/11): tab "Kể về bạn" · 9 (04/12): lịch sử tập 5 tuần + 2 hội viên nhịp gói · 10 (05/12): tối đa 5 buổi / tuần (Thục Nghi còn 23 buổi để vẫn ở bậc 2) */
+const WORLD_V = 11;                                  /* 6 (31/10): cột "Khung giờ" + 2 hội viên thử gói thấp điểm · Lịch coach có 12:00 · 7 (01/11): "Ban ngày" 06–17 · 8 (09/11): tab "Kể về bạn" · 9 (04/12): lịch sử tập 5 tuần + 2 hội viên nhịp gói · 10 (05/12): tối đa 5 buổi / tuần (Thục Nghi còn 23 buổi để vẫn ở bậc 2) · 11 (06/12): về lại tối đa 4 (Thục Nghi còn 19) */
 /* Lịch coach giả (tab "Lịch coach" của file Lịch tập tuần, từ 19/10): Quyết nghỉ T5 06–07 (ô "Coach nghỉ" một phần ngày) và nhận
    CN 08–11; Mai nhận CN 14–17; coach khác không có lưới → T2–T7 đủ giờ, CN nghỉ (khối "COACH NGHỈ" trọn ngày). */
 function schedRows() {

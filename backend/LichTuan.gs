@@ -27,7 +27,7 @@ var LT = {
   /* báo trước ≥ 12 giờ cho mọi thao tác: đặt muộn / thêm buổi / đổi lịch (buổi đang có lẫn khung mới) / mời. 22/10: buổi đang có muốn
      đổi phải còn ≥ 24 giờ → chủ studio 05/12 hạ xuống 12 giờ ("các mốc thời gian của đặt lịch và sửa lịch đều chỉ cần trước 12h"). */
   LEAD: 12 * 3600e3,
-  MIN: 2, MAX: 5, CHANGES: 2,                        // mỗi tuần 2–5 buổi (chủ studio 05/12: tối đa 4 → 5, mọi gói), đổi lịch tối đa 2 lần
+  MIN: 2, MAX: 4, CHANGES: 2,                        // mỗi tuần 2–4 buổi, mọi gói (05/12 nâng lên 5 → 06/12 chủ studio đưa về 4), đổi lịch tối đa 2 lần
   PACE_DAYS: 28, PACE_MIN: 14, PACE_OVER: 2,              // nhịp gói (04/12 · live 05/12): 28 ngày gần nhất · cần ≥ 14 ngày dữ liệu · nhắc khi dư dự kiến ≥ 2 buổi
   CAP: 4,                                            // dự phòng khi ⚙️ 2 không có "Sức chứa tối đa / khung"
   REMEMBER: 60 * 864e5, SESSION: 12 * 3600e3,        // nhớ máy 60 ngày · không nhớ thì 12 giờ

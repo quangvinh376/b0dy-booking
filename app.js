@@ -9,7 +9,7 @@
 'use strict';
 
 /* ============================== CẤU HÌNH ============================== */
-var VER = '1.12.0';
+var VER = '1.13.0';
 var API_URL = 'https://b0dy-booking-api.little-bonus-1d87.workers.dev/';
 var API_SLOW = false;                 /* true khi chạy Apps Script (chậm hơn nhiều) → nới thời gian chờ */
 /* kênh live: Worker chỉ nhận từ trang thật (ALLOW_ORIGINS) → trang chạy chỗ khác (test trên máy) không nối, khỏi gõ cửa máy chủ thật.
@@ -26,8 +26,8 @@ var DOW = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
 var DOWF = ['Chủ Nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
 var OFF = 7 * 3600e3, HR = 3600e3, DAY = 864e5;
 /* như máy chủ (LT.LEAD · LT.MIN · LT.MAX — test/ui_pace.js so hai bên): báo trước ≥ 12 giờ cho đặt muộn · thêm buổi · đổi lịch (buổi đang có
-   lẫn buổi mới) · mời — chủ studio 05/12 hạ mốc đổi lịch 24 → 12 giờ; mỗi tuần 2–5 buổi (05/12: tối đa 4 → 5, mọi gói) */
-var LEAD = 12 * HR, WMIN = 2, WMAX = 5;
+   lẫn buổi mới) · mời — chủ studio 05/12 hạ mốc đổi lịch 24 → 12 giờ; mỗi tuần 2–4 buổi, mọi gói (05/12 nâng lên 5 → 06/12 về lại 4) */
+var LEAD = 12 * HR, WMIN = 2, WMAX = 4;
 var RULES = ['Mỗi tuần đặt ' + WMIN + '–' + WMAX + ' buổi, mỗi ngày tối đa 1 buổi.', 'Mỗi khung giờ, coach dạy một suất: 1 khách 1:1, hoặc 2 khách gói 1:2 của coach đó.', 'Lịch đã đặt không thể huỷ.',
   'Đổi lịch tối đa 2 lần mỗi tuần: buổi muốn đổi và buổi mới đều phải cách hiện tại ít nhất 12 giờ.', 'Đổi sang ngày khác, hoặc giờ khác trong cùng ngày, trong cùng tuần.',
   'Không đến vẫn tính 1 buổi.', 'Lịch tuần sau mở lúc 06:00 Chủ Nhật.', 'Đặt hoặc thêm buổi trong tuần: trước buổi tập ít nhất 12 giờ.'];
@@ -2187,7 +2187,7 @@ function paceNotice() {
   var p = paceSt(); if (!p) return null;
   var me = S.st.me, k = paceCount(), d = ddmm(me.exp), r = paceFl(p.rate);
   if (p.overMax !== undefined) {
-    var t2 = k >= WMAX ? 'Tuần này ' + WMAX + ' buổi, mức tối đa' : 'Bạn cần đặt đủ ' + WMAX + ' buổi để bớt buổi dư';
+    var t2 = k >= WMAX ? 'Tuần này ' + k + ' buổi, mức tối đa' : 'Bạn cần đặt đủ ' + WMAX + ' buổi để bớt buổi dư';
     return { type: 'pace', pace: p, tone: 'warn', title: t2 + '.', mtitle: t2,
       body: 'Mỗi tuần đặt tối đa ' + WMAX + ' buổi. Kể cả tập đủ ' + WMAX + ' buổi mỗi tuần, đến ' + d + ' gói của bạn vẫn sẽ hết hạn với ' + p.overMax + ' buổi dư.' };
   }
@@ -2249,7 +2249,7 @@ function paceSync() {
     };
     if (!e._pm) { e._pm = 1; set(from); void e.offsetWidth; e.classList.add('live'); }
     set(w);
-    /* bậc 2: mẫu số là WMAX (tối đa mỗi tuần, cùng câu "đặt đủ 5 buổi"); ô tách riêng vẫn cho thấy phần vượt tối đa */
+    /* bậc 2: mẫu số là WMAX (tối đa mỗi tuần, cùng câu "đặt đủ 4 buổi"); ô tách riêng vẫn cho thấy phần vượt tối đa */
     e.querySelector('.pm-l').textContent = w + ' / ' + cap + '\u00a0buổi';
     e.querySelector('.pm-sr').textContent = '. Tuần này ' + (S.view === 'book' ? 'đang chọn ' : 'đã đặt ') + w + ' buổi, ' + (n > WMAX ? 'tối đa ' : 'cần ') + cap + ' buổi.';
   });
@@ -2394,7 +2394,7 @@ function legendHTML(kind) {
 }
 /* thanh đáy mobile · TUẦN CỦA BẠN: 7 ô thẳng hàng 7 cột ngày của bảng giờ ngay phía trên (cột giờ 22 px · khe 3 px như .wk), cùng ngôn ngữ ô
    với bảng: ngày chưa có buổi in thứ (T2…), buổi đang chọn = ô Mực có giờ, buổi đã đặt = viền Mực, buổi đang đổi = viền đứt, đã tập = Giấy 2.
-   Mỗi ngày tối đa 1 buổi (luật) → một ô một ngày, 5 buổi hay 7 ngày vẫn vừa một dòng ở mọi cỡ máy. Cột giờ: đếm đã chọn / tối đa */
+   Mỗi ngày tối đa 1 buổi (luật) → một ô một ngày, 4 buổi (bố cục chứa được 5) hay 7 ngày vẫn vừa một dòng ở mọi cỡ máy. Cột giờ: đếm đã chọn / tối đa */
 function mbWeekHTML() {
   var w = S.st.week, h = '<div class="mb-wk" id="mbW" aria-hidden="true"><span class="g"></span>';
   w.days.forEach(function (d) { h += '<span class="dc" data-d="' + esc(d) + '">' + DOW[dowOf(d)] + '</span>'; });
