@@ -24,7 +24,7 @@ ID hai file Google Sheets: `BA_ID` (file BA: MEMBERS · SESSION LOG · TRIAL · 
    biến `CLOUDFLARE_API_TOKEN` (quyền Workers Scripts: Edit) + `CLOUDFLARE_ACCOUNT_ID` thì `cd worker && npx wrangler deploy` trực tiếp.
    Không áp dụng cho: sửa hàng loạt Google Sheets (luật 5), đưa Apps Script dự phòng lên (luật 4). Cách deploy: mục "Máy chủ" dưới.
 4. Apps Script dự phòng (`backend/LichTuan.gs`): đưa lên bằng Deploy ▸ Manage deployments ▸ New version; KHÔNG bấm Run.
-   Đang chạy **V46 = `backend/LichTuan.gs` của `4a19562`** (05/12 17:07; 31/10 chủ studio "mọi quyền deploy đều được cho phép"). Số version là của
+   Đang chạy **V47 = `backend/LichTuan.gs` của `2040212`** (06/12 21:02; 31/10 chủ studio "mọi quyền deploy đều được cho phép"). Số version là của
    cả project: V39 (28/10) là của deployment tập thử, không phải trang đặt lịch. Đổi luật ở repo thì đưa
    bản mới lên cùng lúc với Worker (chạy parity trước). Ô "Description" của New version để trống → deployment mất tên ("Untitled"):
    luôn gõ mô tả.
@@ -33,7 +33,28 @@ ID hai file Google Sheets: `BA_ID` (file BA: MEMBERS · SESSION LOG · TRIAL · 
 6. Sau mỗi lần đẩy: xác minh commit bằng hash và SHA-256 từng tệp trên `raw.githubusercontent.com/quangvinh376/b0dy-booking/<commit>/…`.
 7. Chỉ MỘT tiến trình Playwright / Chromium một lúc (máy test nhỏ từng hết RAM).
 
-## Đang ở đâu (05/12/2026)
+## Đang ở đâu (06/12/2026)
+
+- **1.13.0 · TỐI ĐA VỀ LẠI 4 BUỔI / TUẦN — LIVE 06/12 ~21:02** (chủ studio 06/12 20:27: "giảm số lượng buổi có thể đặt xuống thành 4
+  buổi như ban đầu, áp dụng cho toàn bộ"). Chỉ đổi số tối đa; mốc 12 giờ của 1.12.0 (đặt, đổi, "Ghép", lời mời) GIỮ NGUYÊN. Máy chủ
+  (`core.js` · `LichTuan.gs`, parity): `LT.MAX` 5 → **4** (mọi gói, cả 1:2, ban ngày; vẫn tự hạ theo số buổi còn / số ngày mở). Phiếu đã có
+  5 buổi (nếu có) vẫn giữ: `limits.add` = 0, thêm → `qua_so_buoi`, đổi lịch vẫn được (test `coach_cases` 26d). Trang: `WMAX` 4, luật
+  "Mỗi tuần đặt 2–4 buổi", nút "Chọn 2–4 buổi", nhịp gói theo `LT.MAX` (thang biểu đồ 0 … 4, dải mini bậc 2 = 4 ô + ô vượt, câu bậc 2 "Bạn
+  cần đặt đủ 4 buổi để bớt buổi dư" — câu đã duyệt, chỉ số đổi). QC: Đàm Thục Nghi còn 19 buổi (bậc 2: cần 5, tập 4 buổi / tuần vẫn dư 3),
+  `WORLD_V` 11. Dữ liệu thật (sổ tuần 50 đang mở, chỉ đếm, đếm lại sau deploy): 91 buổi · 31 hội viên, phân bố {1: 1 · 2: 6 · 3: 18 · 4: 6}
+  → chưa ai đặt 5 buổi.
+  Test: `gas_lt` 449 · parity 502 (1184 lượt giống hệt) · concurrency 37 · robust 86 · http 13 · live 25 · story 37 · realdata 17 · `ke_core`
+  3115 · ui_pace 140 (hằng số trang = máy chủ, MAX 4) · ui_states 121 · ui_qc 84 · ui_duo 48 · ui_live 28 · ui_notice 110 · ui_smoke 24 ·
+  ui_sw 8 · ui_peak 71 · ui_ke 126 · ui_tk3d 81 · ui_png 95 (phiếu 4 buổi = tối đa, "12H") · rv_* PASS (b0b.js không đổi → không chạy
+  `b0b_check`).
+  Deploy (Worker trước, trang sau): commit `2040212` đẩy nhánh `claude/v1-13-0` (16 tệp SHA-256 khớp raw) → Worker qua Claude in Chrome
+  (tab dash, `tools/worker_deploy_snippet.mjs 2040212`, 7 module SHA khớp) `OK etag=eefc36f5d4`, 5 binding, cron `* * * * *` → `lt_ping`
+  pending 0, `lastError` rỗng · `lt_boot` tuần 50 7 ngày · `lt_find` 'zqxj' → `[]` (kèm `dev`) → `main` fast-forward 20:58 · Pages success
+  20:59:03 · trang thật index · app.js · app.css · sw.js · ke.html · qc.js khớp commit, 5 thẻ `?v=1.13.0` (index) + 4 (ke.html), `__lt.ver`
+  1.13.0, bộ đệm SW chỉ `lt-1.13.0`, máy đang đăng nhập sẵn hiện "Chọn 2–4 buổi" (Worker mới), không lỗi console của trang · Apps Script
+  **V47** 21:02 "Lich tap tuan (booking.b0dy.studio) - toi da ve lai 4 buoi + giu moc 12h, 06/12" (ID giữ; LichTuan.gs SHA `31489be7…` cả
+  sau khi tải lại, Code.gs / Discord.gs không đổi; ô mô tả: ctrl+a không chọn được chuỗi cũ → dùng End, shift+Home, Backspace rồi đọc lại
+  giá trị) → `/exec` `lt_boot` tuần 50 · `lt_find` 'zqxj' → `[]`.
 
 - **Câu chữ đã duyệt hết (05/12 21:50)**: chủ studio soát doc claude.ai "B0DY Booking · Câu chữ chờ duyệt (05.12)" (artifact
   `FF9MqMBuFhtGeSNMZ7T9Pm`, 80 câu chép đúng từ code 1.12.0): "tôi thấy ổn rồi, không có vấn đề gì" → mọi câu trong doc coi như đã duyệt:
@@ -42,7 +63,8 @@ ID hai file Google Sheets: `BA_ID` (file BA: MEMBERS · SESSION LOG · TRIAL · 
   trình "Để B0DY kể về bạn" ngoài artifact. Mốc so: chữ của `app.js` tại `3ec8ef4` (1.6.2). Duyệt chữ hành trình KHÔNG phải bật live
   (`KE_LIVE` vẫn chờ chủ studio chốt lúc kể). Các ghi chú "chờ soát" trong mục cũ dưới đây đã hết hiệu lực.
 
-- **1.12.0 · TỐI ĐA 5 BUỔI / TUẦN + ĐỔI LỊCH CHỈ CẦN TRƯỚC 12 GIỜ — LIVE 05/12 ~17:07** (chủ studio 05/12 15:53: "Nâng giới hạn số buổi có
+- **1.12.0 · TỐI ĐA 5 BUỔI / TUẦN + ĐỔI LỊCH CHỈ CẦN TRƯỚC 12 GIỜ — LIVE 05/12 ~17:07** (tối đa 5 đã về lại 4 ở 1.13.0; mốc
+  12 giờ còn hiệu lực) (chủ studio 05/12 15:53: "Nâng giới hạn số buổi có
   thể đặt từ 4 lên thành 5 buổi, áp dụng cho toàn bộ" · "Giảm thời gian có thể sửa lịch từ trước 24h xuống còn trước 12h, vậy là giờ các
   mốc thời gian của đặt lịch và sửa lịch đều chỉ cần trước 12h" · "Audit kỹ toàn site"). Máy chủ (`core.js` · `LichTuan.gs`, parity):
   `LT.MAX` 4 → **5** (mọi gói, cả 1:2, ban ngày; vẫn tự hạ theo số buổi còn / số ngày mở) · bỏ `LT.CHG_LEAD` — buổi đang có lẫn khung mới
@@ -476,7 +498,7 @@ Mỗi lần đổi tệp tĩnh: tăng `VER` trong `app.js` **và** `sw.js`, cùn
 
 ```bash
 npm i playwright && npx playwright install chromium   # máy mới; hoặc PW_CHROMIUM=<đường dẫn chrome>
-node test/gas_lt.js                      # luật + Apps Script (444)
+node test/gas_lt.js                      # luật + Apps Script (449)
 cd worker && node test/run_all.mjs       # parity · concurrency · robust · http · live · story · realdata
 node test/ke_core.js                     # "Để B0DY kể về bạn": câu chữ đúng artifact + dữ liệu ngẫu nhiên
 node test/ui_states.js && node test/ui_qc.js && node test/ui_duo.js && node test/ui_live.js && node test/ui_notice.js && node test/ui_smoke.js && node test/ui_sw.js && node test/ui_peak.js && node test/ui_ke.js && node test/ui_pace.js
