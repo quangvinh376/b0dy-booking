@@ -56,6 +56,13 @@ ID hai file Google Sheets: `BA_ID` (file BA: MEMBERS · SESSION LOG · TRIAL · 
   sau khi tải lại, Code.gs / Discord.gs không đổi; ô mô tả: ctrl+a không chọn được chuỗi cũ → dùng End, shift+Home, Backspace rồi đọc lại
   giá trị) → `/exec` `lt_boot` tuần 50 · `lt_find` 'zqxj' → `[]`.
 
+- **`Lịch coach` · khung 12:00 (06/12 ~22:35, chủ studio 22:26: "mở khung 12:00 … để mặc định các coach còn lại đều nghỉ vào khung 12:00,
+  chỉ riêng Quyết tick nhận khách khung đó")**: chỉ sửa sheet, không đổi mã. 12:00 đã là khung thường từ 1.7.0 (31/10), nhận khách theo ô
+  tick; trước khi sửa mọi coach bỏ tick 12:00 (trừ Khải T7 · CN) nên trên trang trông như giờ nghỉ. Nay: Quyết 12:00 tick T2–CN (C16:I16,
+  giống hàng 11:00 của Quyết), Khải bỏ tick T7 · CN (C48:I48), Mai · Lâm · Ngọc giữ bỏ tick. Đọc ngược `userEnteredValue`: 7 ô boolValue true
+  + 28 ô false, ô tick (BOOLEAN) còn nguyên. Sổ tuần 49 · 50 (chỉ đếm): 0 buổi lúc 12:00 → không buổi nào bị ảnh hưởng. Nghỉ trưa cố định
+  trong mã vẫn là **13:00–14:00** (`LT.SLOTS` không có 13, `LUNCH` 13).
+
 - **Câu chữ đã duyệt hết (05/12 21:50)**: chủ studio soát doc claude.ai "B0DY Booking · Câu chữ chờ duyệt (05.12)" (artifact
   `FF9MqMBuFhtGeSNMZ7T9Pm`, 80 câu chép đúng từ code 1.12.0): "tôi thấy ổn rồi, không có vấn đề gì" → mọi câu trong doc coi như đã duyệt:
   nhịp gói bậc 2 + phần chung (nhãn biểu đồ, chú giải, đọc to, "Để đúng nhịp", "Thêm N buổi để đúng nhịp", "Vẫn thêm"), câu đổi 05/12 (5
