@@ -121,7 +121,7 @@ console.log('\n== Ảnh chụp BA dạng cũ (trước cột "Khung giờ" · ca
   const mr = w.f.BA.getSheetByName('MEMBERS').rows, kc = mr[0].indexOf('Khung giờ');
   mr[6][kc] = 'Ban ngày';                                            /* Khách Số Sáu (Quyết) mua gói ban ngày */
   const s6 = await login(w.wk, 5, 'devROBUSTROBUSTROB6');
-  ok('Khách Số Sáu (gói ban ngày) → state có offpeak.hours', s6.offpeak && JSON.stringify(s6.offpeak.hours) === '[6,7,8,9,10,11,12,14,15,16]', s6.offpeak);
+  ok('Khách Số Sáu (gói ban ngày) → state có offpeak.hours', s6.offpeak && JSON.stringify(s6.offpeak.hours) === '[6,7,8,9,10,11,12,13,14,15,16]', s6.offpeak);
   await w.wk.idle();
   const sb = await w.storage.get('snap:ba');
   ok('Ảnh chụp BA lưu storage có dạng 4 (dòng MEMBERS có off nhận "Ban ngày" + kh)', sb && sb.fmt === 4 && sb.members.some(x => x.off === true) && sb.members.some(x => x.off === false) && sb.members.every(x => 'kh' in x), sb && [sb.fmt, sb.members.map(x => x.off)]);
@@ -141,7 +141,7 @@ console.log('\n== Ảnh chụp BA dạng cũ (trước cột "Khung giờ" · ca
 console.log('\n== Tab "Lịch coach" (19/10): DO đang giữ meta dạng cũ · chủ studio tạo tab sau khi deploy ==');
 {
   /* lưới giả: Quyết chỉ nhận T2 06:00 và CN 08:00 */
-  const DAYS7 = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'], HRS = [6, 7, 8, 9, 10, 11, 12, 14, 15, 16, 17, 18, 19, 20];
+  const DAYS7 = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'], HRS = [6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20];
   const grid = [['', 'Quyết Hán'].concat(DAYS7)].concat(HRS.map(h => ['', (h < 10 ? '0' : '') + h + ':00'].concat(DAYS7.map((x, i) => (i === 0 && h === 6) || (i === 6 && h === 8)))));
   const addTab = w => { const sh = new Spreadsheet('tmp', 'Asia/Saigon', { 'Lịch coach': grid }).sheets[0]; sh.ss = w.f.OUT; w.f.OUT.sheets.push(sh); w.fg.ids.set(sh, 999); };
   const boot = (wk, s) => wk.api({ action: 'lt_boot', dev: DEV, tok: s.tok });

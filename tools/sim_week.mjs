@@ -64,7 +64,7 @@ if (!S42.length) die('tuần nguồn ' + SRC_MON + ' không có buổi nào');
 function hour0(hm) {
   const a = hm.split(':').map(Number);
   let h = Math.floor((a[0] * 60 + a[1] + 20) / 60);          /* ≤ :39 giữ giờ · ≥ :40 sang giờ sau */
-  const map = { 5: 6, 12: 11, 13: 14, 21: 20, 22: 20 };     /* 12–14 coach nghỉ trưa · khung cuối 20:00 */
+  const map = { 5: 6, 21: 20, 22: 20 };                     /* khung đầu 06:00 · khung cuối 20:00 (12:00 · 13:00 là khung thường từ 07/12) */
   if (map[h] !== undefined) h = map[h];
   if (LT.SLOTS.indexOf(h) < 0) die('gio ' + hm);
   return h;

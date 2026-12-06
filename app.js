@@ -9,7 +9,7 @@
 'use strict';
 
 /* ============================== CẤU HÌNH ============================== */
-var VER = '1.13.0';
+var VER = '1.14.0';
 var API_URL = 'https://b0dy-booking-api.little-bonus-1d87.workers.dev/';
 var API_SLOW = false;                 /* true khi chạy Apps Script (chậm hơn nhiều) → nới thời gian chờ */
 /* kênh live: Worker chỉ nhận từ trang thật (ALLOW_ORIGINS) → trang chạy chỗ khác (test trên máy) không nối, khỏi gõ cửa máy chủ thật.
@@ -20,8 +20,8 @@ var LIVE_ORIGIN = 'https://booking.b0dy.studio';
 var QC = /[?&]qc(=|&|$)/.test(location.search);
 var T_READ = API_SLOW ? 30000 : 9000, T_WRITE = API_SLOW ? 50000 : 25000;
 
-var SLOTS = [6, 7, 8, 9, 10, 11, 12, 14, 15, 16, 17, 18, 19, 20];      /* như máy chủ LT.SLOTS: 13:00–14:00 coach nghỉ trưa (từ 31/10) */
-var LUNCH = 13;                                                         /* giờ nghỉ trưa của coach: 13:00–14:00 (dải giữa bảng) */
+/* như máy chủ LT.SLOTS: 15 khung 06:00 … 20:00 liền nhau — chủ studio 07/12 bỏ giờ nghỉ trưa 13:00–14:00 (coach nhận giờ nào: tab "Lịch coach") */
+var SLOTS = [6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20];
 var DOW = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
 var DOWF = ['Chủ Nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
 var OFF = 7 * 3600e3, HR = 3600e3, DAY = 864e5;
@@ -710,7 +710,6 @@ function pageEl(cls, html) {
   var p = document.createElement('section'); p.className = 'page ' + (cls || ''); p.innerHTML = html;
   /* CSP style-src 'self' chặn thuộc tính style trong markup → bố cục tính lúc chạy (bảng giờ gói 1:2) đặt qua CSSOM */
   $$('[data-gtr]', p).forEach(function (e) { e.style.gridTemplateRows = e.getAttribute('data-gtr'); });
-  $$('[data-gr]', p).forEach(function (e) { e.style.gridRow = e.getAttribute('data-gr'); });
   $$('[data-gc]', p).forEach(function (e) { e.style.gridColumn = e.getAttribute('data-gc'); });
   $$('.wk[data-n]', p).forEach(function (e) { e.style.setProperty('--n', e.getAttribute('data-n')); });
   return p;
@@ -1800,7 +1799,7 @@ function bookHours() {
   return SLOTS.filter(function (h) { return (!d || d.duoHours.indexOf(h) >= 0) && (!o || o.hours.indexOf(h) >= 0); });
 }
 /* giờ hiện trên bảng: các khung gói đặt được (+ giờ của buổi đã đặt trước luật / trước khi đổi gói, để vẫn thấy buổi đó).
-   Đủ mọi khung → trả đúng SLOTS (bảng đủ 14 hàng) */
+   Đủ mọi khung → trả đúng SLOTS (bảng đủ 15 hàng) */
 function gridRows() {
   if (!duoSt() && !offSt()) return SLOTS;
   var on = {}; bookHours().forEach(function (h) { on[h] = 1; }); S.st.mine.sessions.forEach(function (s) { on[s.h] = 1; });
@@ -1841,19 +1840,16 @@ function closedLabel(reason) { var f = fold(reason); return /\ble\b|tet/.test(f)
 function gridHTML() {
   /* tuần 7 ngày (T2 → CN, từ 19/10): ngày coach nghỉ trọn ngày = khối "COACH NGHỈ" cả cột, không có ô. Máy chủ cũ gửi 6 ngày → cột CN cố định */
   var w = S.st.week, days = w.days, sun = days.length < 7 ? addD(days[0], 6) : '', off = offDays(), rows = gridRows(), sub = rows !== SLOTS;
-  var am = rows.filter(function (x) { return x < LUNCH; }).length, pm = rows.length - am;
   var h = '<div class="wk' + (sub ? ' sub' : '') + (!sub || rows.length >= 8 ? ' cmp' : '') + (sun ? ' d6' : '') + '" id="wk" data-rows="' + rows.join(',') + '" data-off="' + off.join(',') + '"' + (sub ? ' data-n="' + rows.length + '"' : '') + '><div class="wk-head" aria-hidden="true"><div></div>';
   days.forEach(function (d, i) { h += '<div class="dh" data-i="' + i + '"><span class="dh-d">' + DOW[dowOf(d)] + '</span><span class="dh-n"><span class="d">' + esc(ddmm(d)) + '</span><span class="m">' + esc(d.slice(8)) + '</span></span><i class="dh-bar"></i></div>'; });
   if (sun) h += '<div class="dh off"><span class="dh-d">CN</span><span class="dh-n"><span class="d">' + esc(ddmm(sun)) + '</span><span class="m">' + esc(sun.slice(8)) + '</span></span></div>';
   h += '</div>';
-  /* bảng con (gói ban ngày chỉ khung trong gói; máy chủ trước 01/11: gói 1:2 chỉ khung ghép): số hàng sáng / chiều theo giờ thật, dải nghỉ trưa nằm giữa */
-  var tpl = sub ? ' data-gtr="' + (am ? 'repeat(' + am + ',var(--rh)) ' : '') + 'var(--lh)' + (pm ? ' repeat(' + pm + ',var(--rh))' : '') + '"' : '';
-  h += '<div class="wk-body" id="wkb" role="group" aria-label="Bảng khung giờ tuần ' + esc(w.no) + '"' + tpl + '>' + (sun ? '<div class="cn" aria-hidden="true"><span>Coach<br>nghỉ</span></div>' : '') +
-       '<div class="lunch" aria-hidden="true"' + (sub ? ' data-gr="' + (am + 1) + '"' : '') + '>Nghỉ trưa · ' + hm(LUNCH) + '–' + hm(LUNCH + 1) + '</div>';
-  /* khối "COACH NGHỈ" đặt tường minh vào cột của ngày đó (sau dải nghỉ trưa → nằm trên dải): ô của các ngày khác tự xếp quanh */
+  /* bảng con (gói ban ngày chỉ khung trong gói; máy chủ trước 01/11: gói 1:2 chỉ khung ghép): đúng số hàng của bảng con */
+  var tpl = sub ? ' data-gtr="repeat(' + rows.length + ',var(--rh))"' : '';
+  h += '<div class="wk-body" id="wkb" role="group" aria-label="Bảng khung giờ tuần ' + esc(w.no) + '"' + tpl + '>' + (sun ? '<div class="cn" aria-hidden="true"><span>Coach<br>nghỉ</span></div>' : '');
+  /* khối "COACH NGHỈ" đặt tường minh vào cột của ngày đó: ô của các ngày khác tự xếp quanh */
   off.forEach(function (d) { h += '<div class="cn" aria-hidden="true" data-gc="' + (days.indexOf(d) + 2) + '"><span>Coach<br>nghỉ</span></div>'; });
-  rows.forEach(function (hr, i) {
-    if (hr > LUNCH && (i === 0 || rows[i - 1] < LUNCH)) h += '<div class="tl" aria-hidden="true"></div>';
+  rows.forEach(function (hr) {
     h += '<div class="tl" aria-hidden="true"><span class="d">' + hm(hr) + '</span><span class="m">' + pad2(hr) + '</span></div>';
     days.forEach(function (d) { if (off.indexOf(d) < 0) h += '<button class="c" type="button" data-d="' + esc(d) + '" data-h="' + hr + '" tabindex="-1"></button>'; });
   });
@@ -1870,7 +1866,7 @@ function cellModel(mode) {
   var st = S.st, w = st.week, out = {}, today = isoOf(now()), lead = mode === 'chg' ? LEAD : leadBook();
   var pickBy = {}; S.picks.forEach(function (p) { pickBy[p.date] = p.h; });
   var goneBy = {}; S.gone.forEach(function (g) { goneBy[g.date + '|' + g.h] = 1; });
-  var runLbl = {}, dayRun = {}, runDay = {};
+  var runLbl = {}, dayRun = {};
   var LBL = { duoi_12h: 'Dưới 12 giờ', het_han: 'Hết hạn', chua_bat_dau: 'Chưa bắt đầu', coach_nghi: 'Coach nghỉ' };
   /* đổi lịch: 'full' còn lượt · 'pair' hết lượt nhưng gói 1:2 còn dời được buổi đang lẻ vào cặp (không tính lượt) · 'none' */
   var cm = mode === 'chg' ? chgMode() : 'full', noChg = cm === 'none', pairOnly = cm === 'pair';
@@ -1934,9 +1930,7 @@ function cellModel(mode) {
           /* phòng nghỉ / coach nghỉ: nhãn ở đầu mỗi đoạn trong ngày · hết hạn / chưa bắt đầu: một nhãn cho cả khối nhiều ngày */
           var multi = wy !== 'duoi_12h', perDay = wy === 'nghi' || wy === 'coach_nghi';
           var first = prevWhy !== wy && (!multi || perDay || !dayRun[wy] || dayRun[wy] !== di - 1);
-          if (first && !(multi && runLbl[wy] && !perDay)) { m.html = '<span class="d">' + esc(txt) + '</span>'; if (multi) { runLbl[wy] = true; runDay[wy] = di; } }
-          /* khối khoá nhiều ngày (hết hạn / chưa bắt đầu): nghỉ trưa cắt khối làm hai → ghi nhãn lại ở hàng chiều đầu tiên của cột đầu (như Figma E06) */
-          else if (multi && !perDay && h > LUNCH && runDay[wy] === di && prevWhy === wy && gridRows().filter(function (x) { return x > LUNCH; })[0] === h) m.html = '<span class="d">' + esc(txt) + '</span>';
+          if (first && !(multi && runLbl[wy] && !perDay)) { m.html = '<span class="d">' + esc(txt) + '</span>'; if (multi) runLbl[wy] = true; }
           if (multi) dayRun[wy] = di;
         }
       }
@@ -2035,12 +2029,10 @@ function nowLine() {
   var p = parts(now()), today = isoP(p), w = S.st.week, rows = gridRows();
   if (w.days.indexOf(today) < 0) { el.hidden = true; return; }
   var col = $$('.c[data-d="' + today + '"]', wkb); if (!col.length) { el.hidden = true; return; }
-  /* các đoạn theo thứ tự trên bảng: mỗi hàng giờ [h, h + 1) + dải nghỉ trưa [13, 14). Giờ nằm trong một đoạn → theo phút ·
+  /* các đoạn theo thứ tự trên bảng: mỗi hàng giờ [h, h + 1). Giờ nằm trong một đoạn → theo phút ·
      nằm ở khe giữa hai đoạn (bảng con bỏ bớt hàng: gói 1:2 / ban ngày) → giữa khe · trước đoạn đầu / sau đoạn cuối → mép đoạn đó */
-  var r0 = col[0], lu = $('.lunch', wkb), seg = [], t = p.hh + p.mi / 60, y = null;
+  var r0 = col[0], seg = [], t = p.hh + p.mi / 60, y = null;
   rows.forEach(function (hr, k) { if (col[k]) seg.push({ a: hr, b: hr + 1, el: col[k] }); });
-  if (lu) seg.push({ a: LUNCH, b: LUNCH + 1, el: lu });
-  seg.sort(function (x1, x2) { return x1.a - x2.a; });
   for (var k = 0; k < seg.length && y === null; k++) {
     var g = seg[k], top = g.el.offsetTop;
     if (t < g.a) y = k ? (seg[k - 1].el.offsetTop + seg[k - 1].el.offsetHeight + top) / 2 : top;
@@ -2607,7 +2599,7 @@ function whyText(w, d, h) {
     het_han: ['Gói không dùng được ngày ' + (d ? ddmm(d) : 'đó') + '.', 'Gói của bạn hết hạn trước ngày này.'],
     chua_bat_dau: ['Gói chưa bắt đầu vào ngày ' + (d ? ddmm(d) : 'đó') + '.', 'Chọn ngày từ khi gói bắt đầu.'],
     gio_ghep: ['Gói 1:2 đặt ở khung ghép.', 'Chọn ' + (hoursTxt() || '09:00, 11:00, 15:00, 17:00 hoặc 19:00') + '.'],
-    thap_diem: ['Gói ban ngày đặt trong ' + (offRange() || '06:00–17:00') + '.', 'Chọn ' + (hoursTxt() || '06:00, 07:00, 08:00, 09:00, 10:00, 11:00, 12:00, 14:00, 15:00 hoặc 16:00') + '.'],
+    thap_diem: ['Gói ban ngày đặt trong ' + (offRange() || '06:00–17:00') + '.', 'Chọn ' + (hoursTxt() || '06:00, 07:00, 08:00, 09:00, 10:00, 11:00, 12:00, 13:00, 14:00, 15:00 hoặc 16:00') + '.'],
     coach_nghi: [at + ' coach nghỉ.', 'Chọn một ô trống khác trên bảng.']
   };
   var x = M[w] || ['Lịch chọn chưa hợp lệ.', 'Bảng vừa được cập nhật. Chọn lại rồi gửi.'];
@@ -2887,7 +2879,6 @@ function ticketWide() {
   w.days.forEach(function (d) { g += '<span class="hd7' + (od.indexOf(d) >= 0 ? ' off' : '') + '">' + DOW[dowOf(d)] + '</span>'; });
   if (d6) g += '<span class="hd7 off">CN</span>';
   SLOTS.forEach(function (h) {
-    if (h === 14) g += '<span class="gap"></span>';
     g += '<span class="hr">' + pad2(h) + '</span>';
     w.days.forEach(function (d) {
       var s = by[d + '|' + h];

@@ -16,12 +16,14 @@
 
 var LT = {
   OFF: 7 * 3600e3,                                   // giờ Việt Nam, không có giờ mùa hè
-  SLOTS: [6, 7, 8, 9, 10, 11, 12, 14, 15, 16, 17, 18, 19, 20], // 13:00–14:00 coach nghỉ trưa (chủ studio mở ca 12:00 ngày 31/10)
+  /* 15 khung 06:00 … 20:00, không còn giờ nghỉ trưa cố định (31/10 mở ca 12:00, nghỉ trưa còn 13:00–14:00 → chủ studio 07/12 mở nốt 13:00:
+     "tất cả các khung giờ đều có thể đặt được nếu coach tick chọn"). Coach nhận khách giờ nào: tab "Lịch coach" (lưới thiếu hàng = nghỉ). */
+  SLOTS: [6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20],
   /* Gói "Ban ngày" (MEMBERS cột "Khung giờ"; 31/10 tên "Thấp điểm" 09:00–15:00 → chủ studio đổi 01/11): đặt từ khung 06:00 tới HẾT
-     khung 16:00 (buổi cuối 16:00–17:00, chủ studio nói rõ 01/11 11:42) → các khung 06 · 07 · 08 · 09 · 10 · 11 · 12 · 14 · 15 · 16
-     (13:00 nghỉ trưa). Ô "Toàn thời gian" hoặc để trống = mọi khung. Trang nhận danh sách này trong state (offpeak.hours — tên khoá
+     khung 16:00 (buổi cuối 16:00–17:00, chủ studio nói rõ 01/11 11:42) → các khung 06 … 16 (07/12 thêm 13:00 khi bỏ giờ nghỉ trưa).
+     Ô "Toàn thời gian" hoặc để trống = mọi khung. Trang nhận danh sách này trong state (offpeak.hours — tên khoá
      nội bộ giữ nguyên để trang cũ còn trong bộ nhớ đệm vẫn hiểu), không tự giữ bản riêng. */
-  OFF_HOURS: [6, 7, 8, 9, 10, 11, 12, 14, 15, 16],
+  OFF_HOURS: [6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16],
   NDAYS: 7,                                          // T2..CN · ngày / giờ nhận khách của từng coach: tab "Lịch coach" (SCHED)
   OPEN_H: 6,                                         // lịch tuần sau mở lúc 06:00 Chủ Nhật
   /* báo trước ≥ 12 giờ cho mọi thao tác: đặt muộn / thêm buổi / đổi lịch (buổi đang có lẫn khung mới) / mời. 22/10: buổi đang có muốn
@@ -39,8 +41,8 @@ var LT = {
   /* Ghép lớp 1:2 (chủ studio chốt 18/10 14:13): người đặt trước mời được một bạn 1:2 cùng coach (dòng sổ "Mời"), bạn kia nhận
      (đặt / thêm / dời vào) hoặc từ chối (dòng "Từ chối"); dời một buổi ĐANG LẺ vào cặp đang chờ = "Ghép" — không tính lượt đổi, được
      dời trong cùng ngày. Khung ghép: 18/10 chỉ 09 · 11 · 15 · 17 · 19 → chủ studio bỏ luật này 01/11: gói 1:2 đặt MỌI khung như gói
-     1:1, ghép / mời ở khung nào cũng được → DUO_HOURS = đúng SLOTS (trang dựng bảng đủ 14 hàng khi duoHours đủ SLOTS). */
-  DUO_HOURS: [6, 7, 8, 9, 10, 11, 12, 14, 15, 16, 17, 18, 19, 20],
+     1:1, ghép / mời ở khung nào cũng được → DUO_HOURS = đúng SLOTS (trang dựng bảng đủ hàng khi duoHours đủ SLOTS). */
+  DUO_HOURS: [6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20],
   INVITE: 'Mời', DECLINE: 'Từ chối', PAIR: 'Ghép',
   INVITE_MAX: 20,                                    // dòng mời + từ chối / hội viên / tuần (chặn bấm liên tục)
   LOG_HEAD: ['Mã phiếu', 'Bản', 'Tuần', 'Ngày', 'Thứ', 'Giờ', 'Hội viên', 'Tên ngắn', 'Coach', 'Loại',

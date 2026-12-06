@@ -11,7 +11,9 @@ const { dateIn } = require('./gas_env');
 
 /* Tab "Lịch coach" giả (mục 18): lưới giờ × T2 … CN của từng coach. on(i, h): i = 0 (T2) … 6 (CN). timeCells: ô giờ là giá trị giờ
    (như khi gõ tay "14:00" vào ô định dạng tự động) thay vì chữ. */
-const HRS = [6, 7, 8, 9, 10, 11, 12, 14, 15, 16, 17, 18, 19, 20], DAYS7 = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
+const HRS = [6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20], DAYS7 = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
+/* lưới Lịch coach 31/10 → 07/12 (có 12:00, chưa có hàng 13:00 — giờ nghỉ trưa cũ): khối thiếu hàng 13:00 = coach nghỉ 13:00 */
+const HRS_14 = [6, 7, 8, 9, 10, 11, 12, 14, 15, 16, 17, 18, 19, 20];
 /* lưới Lịch coach trước 31/10 (chưa có hàng 12:00) — tab thật trước khi thêm hàng */
 const HRS_OLD = [6, 7, 8, 9, 10, 11, 14, 15, 16, 17, 18, 19, 20];
 const hh = h => (h < 10 ? '0' : '') + h + ':00';
@@ -62,7 +64,7 @@ async function coachCases(h) {
     /* B · 1:2 cùng coach ghép cặp (khung ghép 11:00) */
     const nn = await login(t, 'ngoc nam', '0002');
     ok('Ngọc Nam (Quyết · 1:2) thấy T2 06:00 "busy" (Quyết đang dạy 1:1, nhóm 1:2 không vào)', at(nn, '2026-10-19|6') === 'busy', nn.coachAt);
-    ok('… state gói 1:2: duoHours = mọi khung (bỏ khung ghép 01/11)', JSON.stringify(duo(nn).duoHours) === '[6,7,8,9,10,11,12,14,15,16,17,18,19,20]', duo(nn).duoHours);
+    ok('… state gói 1:2: duoHours = mọi khung (bỏ khung ghép 01/11)', JSON.stringify(duo(nn).duoHours) === '[6,7,8,9,10,11,12,13,14,15,16,17,18,19,20]', duo(nn).duoHours);
     r = await book(t, nn, [['2026-10-20', 11], ['2026-10-23', 11]]);
     ok('Ngọc Nam đặt T3 11:00 + T6 11:00 một mình → ok, mỗi khung 1 suất', r.ok && r.taken['2026-10-20|11'] === 1 && r.taken['2026-10-23|11'] === 1, r.error || r.why);
     const c1 = await login(t, 'cap mot', '0025');
@@ -177,8 +179,8 @@ async function coachCases(h) {
     ok('Mời id không tồn tại → khong_hop_le nguoi_moi', r.ok === false && r.why === 'nguoi_moi', r);
     r = await invite(t, nn, ['2026-10-21', 15], c1id);
     ok('Mời ở khung mình không có buổi → khong_co_buoi', r.ok === false && r.why === 'khong_co_buoi', r.why);
-    r = await invite(t, nn, ['2026-10-20', 13], c1id);
-    ok('Mời ở 13:00 (nghỉ trưa, không phải khung) → khung', r.ok === false && r.why === 'khung', r.why);
+    r = await invite(t, nn, ['2026-10-20', 21], c1id);
+    ok('Mời ở 21:00 (không phải khung) → khung', r.ok === false && r.why === 'khung', r.why);
     r = await invite(t, nn, ['2026-10-20', 16], c1id);
     ok('Mời ở khung mình không có buổi (T3 16:00) → khong_co_buoi', r.ok === false && r.why === 'khong_co_buoi', r.why);
     r = await invite(t, mot, ['2026-10-20', 15], c1id);
@@ -453,30 +455,33 @@ async function coachCases(h) {
     ok('… H. Đức Nam vẫn thấy phiếu (buổi CN 17:00), không thêm được', nam.mode === 'ticket' && nam.limits.add === 0, [nam.mode, nam.limits]);
   }
 
-  console.log('\n== 20. Ca 12:00 (nghỉ trưa còn 13:00–14:00) · gói ban ngày chỉ đặt 06:00 → hết khung 16:00 (31/10 "Thấp điểm" 09–15 → 01/11 "Ban ngày" 06–17) ==');
+  console.log('\n== 20. Ca 12:00 · ca 13:00 (07/12 bỏ nghỉ trưa) · gói ban ngày chỉ đặt 06:00 → hết khung 16:00 (31/10 "Thấp điểm" 09–15 → 01/11 "Ban ngày" 06–17) ==');
   /* hội viên bịa thêm: [số, họ tên, coach, SĐT, Mã KH, loại, khung giờ] — cột "Khung giờ" của MEMBERS */
   const OFFM = [['931', 'Khách Thấp Điểm', 'Bích Ngọc', '0900000031', 'B931DY', '1:1', 'Ban ngày'],
                 ['932', 'Khách Chữ Thường', 'Khải Phan', '0900000032', 'B932DY', '1:1', '  bAN   NGÀY '],
                 ['933', 'Khách Toàn Thời', 'Lâm Nguyễn', '0900000033', 'B933DY', '1:1', 'Toàn thời gian'],
                 ['934', 'Khách Đôi Thấp', 'Quyết Hán', '0900000034', 'B934DY', '1:2', 'Thấp điểm']   /* tên cũ trước 01/11 vẫn nhận */,
                 ['935', 'Khách Gõ Sai', 'Hiền Mai', '0900000035', 'B935DY', '1:1', 'Ban ngày 6-16']];
-  const OFF_H = '[6,7,8,9,10,11,12,14,15,16]';
+  const OFF_H = '[6,7,8,9,10,11,12,13,14,15,16]';
   {
     const t = await setup(vn('2026-10-18', '07:00'), { members: OFFM });
     /* A · ca 12:00 */
     const nam = await login(t, 'duc nam', '0001');
-    ok('Khung giờ trả cho trang có 12:00, không có 13:00 (14 khung)', JSON.stringify(nam.slots) === '[6,7,8,9,10,11,12,14,15,16,17,18,19,20]', nam.slots);
+    ok('Khung giờ trả cho trang: 15 khung 06:00 … 20:00, có 12:00 và 13:00 (07/12 bỏ nghỉ trưa)', JSON.stringify(nam.slots) === '[6,7,8,9,10,11,12,13,14,15,16,17,18,19,20]', nam.slots);
     ok('Ô "Khung giờ" trống → toàn thời gian: không có offpeak', !('offpeak' in nam), Object.keys(nam));
     let r = await book(t, nam, [['2026-10-19', 12], ['2026-10-21', 12]]);
     ok('H. Đức Nam đặt T2 12:00 + T4 12:00 → ok, sổ ghi giờ "12:00"', r.ok && rowsAt(t, '2026-10-19', 12).length === 1 && rowsAt(t, '2026-10-21', 12).length === 1, r.error || r.why);
     const mot = await login(t, 'thu mot', '0021');
     ok('K. Thứ Một (cùng coach Quyết) thấy T2 12:00 "busy" — ca 12:00 tính suất coach như mọi khung', at(mot, '2026-10-19|12') === 'busy' && mot.taken['2026-10-19|12'] === 1, [at(mot, '2026-10-19|12'), mot.taken['2026-10-19|12']]);
+    r = await book(t, mot, [['2026-10-20', 21], ['2026-10-22', 18]]);
+    ok('Khung 21:00 (ngoài giờ mở cửa) → khung', r.ok === false && r.why === 'khung', r.why);
     r = await book(t, mot, [['2026-10-20', 13], ['2026-10-22', 18]]);
-    ok('Khung 13:00 (nghỉ trưa) vẫn không đặt được → khung', r.ok === false && r.why === 'khung', r.why);
+    ok('K. Thứ Một đặt T3 13:00 (07/12 bỏ nghỉ trưa; Quyết chưa có lưới Lịch coach → T2–T7 nhận mọi khung) + T5 18:00 → ok, sổ ghi giờ "13:00"', r.ok && rowsAt(t, '2026-10-20', 13).length === 1, r.error || r.why);
+    ok('… H. Đức Nam (cùng coach Quyết) thấy T3 13:00 "busy"', at(await boot(t, nam), '2026-10-20|13') === 'busy');
 
     /* B · gói ban ngày 1:1 */
     const td = await login(t, 'thap diem', '0031');
-    ok('K. Thấp Điểm ("Ban ngày") → state có offpeak.hours = 06 · 07 · 08 · 09 · 10 · 11 · 12 · 14 · 15 · 16', td.offpeak && JSON.stringify(td.offpeak.hours) === OFF_H, td.offpeak);
+    ok('K. Thấp Điểm ("Ban ngày") → state có offpeak.hours = 06 · 07 · 08 · 09 · 10 · 11 · 12 · 13 · 14 · 15 · 16', td.offpeak && JSON.stringify(td.offpeak.hours) === OFF_H, td.offpeak);
     ok('… giờ ngoài gói không nằm trong coachAt (trang tự ẩn hàng theo offpeak.hours) — chỉ có CN "off" (Ngọc mặc định nghỉ CN)', Object.keys(td.coachAt || {}).every(k => k.indexOf('2026-10-25|') === 0 && td.coachAt[k] === 'off'), td.coachAt);
     ok('… mode book, tối thiểu 2 / tối đa 4 (6 ngày T2–T7 đều có khung trong gói — chặn ở mức tối đa 4 buổi / tuần)', td.mode === 'book' && td.limits.min === 2 && td.limits.max === 4, [td.mode, td.limits]);
     r = await book(t, td, [['2026-10-19', 17], ['2026-10-20', 9]]);
@@ -501,7 +506,7 @@ async function coachCases(h) {
 
     /* C · gói 1:2 ban ngày (ô ghi tên cũ "Thấp điểm"): mọi khung trong 06:00–17:00 (khung ghép bỏ 01/11) */
     const dt = await login(t, 'doi thap', '0034');
-    ok('K. Đôi Thấp (Quyết · 1:2 · "Thấp điểm" = tên cũ của ban ngày) → duo.duoHours mọi khung + offpeak.hours', JSON.stringify(duo(dt).duoHours) === '[6,7,8,9,10,11,12,14,15,16,17,18,19,20]' && dt.offpeak && JSON.stringify(dt.offpeak.hours) === OFF_H, [duo(dt).duoHours, dt.offpeak]);
+    ok('K. Đôi Thấp (Quyết · 1:2 · "Thấp điểm" = tên cũ của ban ngày) → duo.duoHours mọi khung + offpeak.hours', JSON.stringify(duo(dt).duoHours) === '[6,7,8,9,10,11,12,13,14,15,16,17,18,19,20]' && dt.offpeak && JSON.stringify(dt.offpeak.hours) === OFF_H, [duo(dt).duoHours, dt.offpeak]);
     r = await book(t, dt, [['2026-10-19', 17], ['2026-10-20', 9]]);
     ok('… T2 17:00 (ngoài gói ban ngày) → thap_diem', r.ok === false && r.why === 'thap_diem' && r.h === 17, r);
     const nn = await login(t, 'ngoc nam', '0002');
@@ -566,25 +571,26 @@ async function coachCases(h) {
                             ['938', 'Khách Thấp Hai', 'Bích Ngọc', '0900000038', 'B938DY', '1:1', 'Ban ngày'],
                             ['939', 'Khách Hạn Ngắn', 'Bích Ngọc', '0900000039', 'B939DY', '1:1', 'Ban ngày', '2026-10-21']]);
   const D2T = { '2026-10-19': 'T2', '2026-10-20': 'T3', '2026-10-21': 'T4', '2026-10-22': 'T5', '2026-10-23': 'T6', '2026-10-24': 'T7', '2026-10-25': 'CN' };
-  const OFFH = [6, 7, 8, 9, 10, 11, 12, 14, 15, 16];
+  const OFFH = [6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16];
   let rn = 0;
   /* dòng sổ ghi sẵn (17 cột B..R) của một khách: kh · tên · tên ngắn · coach · loại · ngày · giờ */
   const srow = (kh, name, short, coach, kind, date, h) => [kh + '-W43', 1, W, date, D2T[date], (h < 10 ? '0' : '') + h + ':00', name, short, coach, kind,
     'Đã đặt', 'Đặt', '', '2026-10-18 06:30:00', 'ridgiaothoa' + String(++rn).padStart(4, '0'), kh, short + ' · X'];
   /* khách bịa chỉ có trên sổ (không có trong MEMBERS) — như khách cũ của coach: mỗi khung một người khác */
   const other = (n, coach, kind, date, h) => srow('B7' + n + 'DY', 'Khách Sổ ' + n, 'K. Sổ ' + n, coach, kind, date, h);
-  /* Ngọc bận cả 10 khung trong gói (06 … 12 · 14 · 15 · 16) của các ngày `days` */
+  /* Ngọc bận cả 11 khung trong gói (06 … 16) của các ngày `days` */
   const ngocBusy = days => { const out = []; days.forEach((d, i) => OFFH.forEach((h, j) => out.push(other(100 + i * 10 + j, 'Bích Ngọc', '1:1', d, h)))); return out; };
   const busyAll = (s, d) => OFFH.every(h => at(s, d + '|' + h) === 'busy');
   {
-    /* A · coach bận cả 10 khung trong gói của T2: 9 khung do khách khác của Ngọc đã đặt, 12:00 do khách tập thử Ngọc nhận */
+    /* A · coach bận cả 11 khung trong gói của T2: 10 khung do khách khác của Ngọc đã đặt, 12:00 do khách tập thử Ngọc nhận */
     const t = await setup(vn('2026-10-18', '07:00'), { members: OFF2,
       log: [other(51, 'Bích Ngọc', '1:1', '2026-10-19', 9), other(52, 'Bích Ngọc', '1:1', '2026-10-19', 10), other(53, 'Bích Ngọc', '1:1', '2026-10-19', 11),
             other(54, 'Bích Ngọc', '1:1', '2026-10-19', 14), other(55, 'Bích Ngọc', '1:1', '2026-10-19', 6), other(56, 'Bích Ngọc', '1:1', '2026-10-19', 7),
-            other(57, 'Bích Ngọc', '1:1', '2026-10-19', 8), other(58, 'Bích Ngọc', '1:1', '2026-10-19', 15), other(59, 'Bích Ngọc', '1:1', '2026-10-19', 16)],
+            other(57, 'Bích Ngọc', '1:1', '2026-10-19', 8), other(58, 'Bích Ngọc', '1:1', '2026-10-19', 15), other(59, 'Bích Ngọc', '1:1', '2026-10-19', 16),
+            other(60, 'Bích Ngọc', '1:1', '2026-10-19', 13)],
       trials: [['', '21', '2026-10-19', '12:00', 'Khách Thử 21', '0911111121', '', 'Chờ xác nhận', 'Bích Ngọc']] });
     const td = await login(t, 'thap diem', '0031');
-    ok('A · K. Thấp Điểm (Ngọc · ban ngày): T2 06 … 12 · 14 · 15 · 16 đều "busy" (khách khác + tập thử 12:00)', busyAll(td, '2026-10-19'), td.coachAt);
+    ok('A · K. Thấp Điểm (Ngọc · ban ngày): T2 06 … 16 đều "busy" (khách khác + tập thử 12:00)', busyAll(td, '2026-10-19'), td.coachAt);
     ok('… T2 không còn khung trong gói → không tính là ngày đặt được: tối đa 4 (T3–T6; T7 phòng nghỉ, CN Ngọc nghỉ), tối thiểu 2', td.mode === 'book' && td.limits.min === 2 && td.limits.max === 4, td.limits);
     let r = await book(t, td, [['2026-10-19', 12], ['2026-10-20', 9]]);
     ok('… chọn T2 12:00 (tập thử chiếm) + T3 09:00 → het_cho chỉ ra T2 12:00, không ghi dòng nào', fullOnly(r, '2026-10-19', 12) && rowsOf(t, 'B931DY').length === 0, r);
@@ -607,7 +613,7 @@ async function coachCases(h) {
     ok('… T4 10:00 + T5 12:00 → ok', r.ok, r.error || r.why);
   }
   {
-    /* B · Ngọc kín cả 10 khung trong gói T2–T5 → khách ban ngày chỉ còn T6: tối thiểu / tối đa còn 1 */
+    /* B · Ngọc kín cả 11 khung trong gói T2–T5 → khách ban ngày chỉ còn T6: tối thiểu / tối đa còn 1 */
     const t = await setup(vn('2026-10-18', '07:00'), { members: OFF2, log: ngocBusy(['2026-10-19', '2026-10-20', '2026-10-21', '2026-10-22']) });
     const td = await login(t, 'thap diem', '0031');
     ok('B · K. Thấp Điểm: T2–T5 kín trong gói, chỉ còn T6 → tối thiểu 1, tối đa 1, mode book', td.mode === 'book' && td.limits.min === 1 && td.limits.max === 1, [td.mode, td.limits]);
@@ -623,14 +629,14 @@ async function coachCases(h) {
     ok('… đặt một buổi T6 09:00 → ok (đủ tối thiểu 1)', r.ok && rowsOf(t, 'B931DY', 'Đã đặt').length === 1, r.error || r.why);
     ok('… phiếu: không thêm được buổi nào (hết ngày còn khung trong gói)', r.ok && r.mode === 'ticket' && r.limits.add === 0, r.limits);
     const th = await login(t, 'thap hai', '0038');
-    ok('K. Thấp Hai: T6 09:00 "busy", còn T6 06 · 07 · 08 · 10 · 11 · 12 · 14 · 15 · 16 → tối thiểu 1 / tối đa 1', at(th, '2026-10-23|9') === 'busy' && th.limits.min === 1 && th.limits.max === 1, [at(th, '2026-10-23|9'), th.limits]);
+    ok('K. Thấp Hai: T6 09:00 "busy", còn T6 06 · 07 · 08 · 10 · 11 · 12 · 13 · 14 · 15 · 16 → tối thiểu 1 / tối đa 1', at(th, '2026-10-23|9') === 'busy' && th.limits.min === 1 && th.limits.max === 1, [at(th, '2026-10-23|9'), th.limits]);
     r = await book(t, th, [['2026-10-23', 9]]);
     ok('… chọn T6 09:00 → het_cho', fullOnly(r, '2026-10-23', 9), r);
     r = await book(t, th, [['2026-10-23', 14]]);
     ok('… T6 14:00 → ok', r.ok, r.error || r.why);
   }
   {
-    /* C · Ngọc kín cả 10 khung trong gói T2–T6 → khách ban ngày của Ngọc không còn gì: mode closed; khách toàn thời gian vẫn đặt */
+    /* C · Ngọc kín cả 11 khung trong gói T2–T6 → khách ban ngày của Ngọc không còn gì: mode closed; khách toàn thời gian vẫn đặt */
     const t = await setup(vn('2026-10-18', '07:00'), { members: OFF2, log: ngocBusy(['2026-10-19', '2026-10-20', '2026-10-21', '2026-10-22', '2026-10-23']) });
     const td = await login(t, 'thap diem', '0031');
     ok('C · K. Thấp Điểm: mọi khung trong gói đều kín → mode closed, tối đa 0; vẫn có offpeak để trang nói đúng lý do', td.mode === 'closed' && td.limits.max === 0 && td.offpeak && OFFH.every(h => busyAll(td, '2026-10-19')), [td.mode, td.limits]);
@@ -646,7 +652,7 @@ async function coachCases(h) {
     const SC = [['', '— LỊCH COACH'], []].concat(grid('Bích Ngọc', (i, h) => i < 6 ? h >= 17 : h <= 17));
     const t = await setup(vn('2026-10-18', '07:00'), { members: OFF2, sched: SC });
     const td = await login(t, 'thap diem', '0031');
-    ok('D · K. Thấp Điểm: T2–T6 06 … 12 · 14 · 15 · 16 đều "off" (coach không nhận), CN trong gói nhận', ['19', '20', '21', '22', '23'].every(dd => OFFH.every(h => at(td, '2026-10-' + dd + '|' + h) === 'off')) && OFFH.every(h => !at(td, '2026-10-25|' + h)), td.coachAt);
+    ok('D · K. Thấp Điểm: T2–T6 06 … 16 đều "off" (coach không nhận), CN trong gói nhận', ['19', '20', '21', '22', '23'].every(dd => OFFH.every(h => at(td, '2026-10-' + dd + '|' + h) === 'off')) && OFFH.every(h => !at(td, '2026-10-25|' + h)), td.coachAt);
     ok('… chỉ còn CN → tối thiểu 1 / tối đa 1', td.mode === 'book' && td.limits.min === 1 && td.limits.max === 1, [td.mode, td.limits]);
     let r = await book(t, td, [['2026-10-19', 9]]);
     ok('… T2 09:00 → coach_nghi (lịch coach xét trước gói)', r.ok === false && r.why === 'coach_nghi', r.why);
@@ -1099,6 +1105,48 @@ async function coachCases(h) {
     t.clock.now = vn('2026-10-22', '03:00');
     r = await change(t, c1, ['2026-10-23', 17], ['2026-10-22', 15]);
     ok('T5 03:00: cùng lượt dời (khung mới còn đúng 12 giờ) → ok, "Ghép"', r.ok && duo(r).pairs['2026-10-22|15'] === 'Ngọc Nam' && r.mine.changesLeft === 2, r.error || r.why || r.mine);
+  }
+
+  console.log('\n== 28. Khung 13:00 theo Lịch coach (07/12 bỏ nghỉ trưa: "tất cả các khung giờ đều có thể đặt được nếu coach tick chọn") ==');
+  /* như tab thật sau 07/12: Quyết tick 13:00 cả tuần (CN chỉ 08–11 + 13) · Ngọc khối cũ chưa có hàng 13:00 (= nghỉ) · Khải có hàng 13:00
+     bỏ tick · Mai, Lâm không có khối (mặc định T2–T7 mọi khung, CN nghỉ) */
+  const S13 = [['', '— LỊCH COACH'], ['', 'Tick = coach nhận khách giờ đó'], []]
+    .concat(grid('Quyết Hán', (i, h) => i === 6 ? (h >= 8 && h <= 11) || h === 13 : true), [[]],
+            grid('Bích Ngọc', i => i < 6, false, HRS_14), [[]],
+            grid('Khải Phan', (i, h) => i < 6 && h !== 13));
+  {
+    const t = await setup(vn('2026-10-18', '07:00'), { members: OFFM, sched: S13 });
+    const nam = await login(t, 'duc nam', '0001');
+    ok('a · H. Đức Nam (1:1 · Quyết tick 13:00): T2 13:00 · CN 13:00 rảnh, CN 12:00 "off"', at(nam, '2026-10-19|13') === undefined && at(nam, '2026-10-25|13') === undefined && at(nam, '2026-10-25|12') === 'off',
+       [at(nam, '2026-10-19|13'), at(nam, '2026-10-25|13'), at(nam, '2026-10-25|12')]);
+    let r = await book(t, nam, [['2026-10-19', 13], ['2026-10-25', 13]]);
+    ok('… đặt T2 13:00 + CN 13:00 → ok, sổ ghi giờ "13:00"', r.ok && rowsAt(t, '2026-10-19', 13).length === 1 && rowsAt(t, '2026-10-25', 13).length === 1, r.error || r.why);
+    const mot = await login(t, 'thu mot', '0021');
+    ok('… K. Thứ Một (cùng coach Quyết) thấy T2 13:00 "busy", phòng đếm 1', at(mot, '2026-10-19|13') === 'busy' && mot.taken['2026-10-19|13'] === 1, [at(mot, '2026-10-19|13'), mot.taken['2026-10-19|13']]);
+    r = await book(t, mot, [['2026-10-19', 13], ['2026-10-21', 18]]);
+    ok('… K. Thứ Một chọn T2 13:00 → het_cho (coach bận), không ghi', fullOnly(r, '2026-10-19', 13) && rowsAt(t, '2026-10-19', 13).length === 1, [r.error, r.why, r.full]);
+    const td = await login(t, 'thap diem', '0031');
+    ok('b · K. Thấp Điểm (ban ngày · Ngọc, khối chưa có hàng 13:00): 13:00 "off" cả T2–T7, 12:00 · 14:00 rảnh',
+       ['2026-10-19', '2026-10-20', '2026-10-21', '2026-10-22', '2026-10-23', '2026-10-24'].every(d => at(td, d + '|13') === 'off') && at(td, '2026-10-19|12') === undefined && at(td, '2026-10-19|14') === undefined,
+       [at(td, '2026-10-19|13'), at(td, '2026-10-19|12'), at(td, '2026-10-19|14')]);
+    r = await book(t, td, [['2026-10-19', 13], ['2026-10-20', 14]]);
+    ok('… gửi thẳng T2 13:00 → coach_nghi, không ghi', r.ok === false && r.why === 'coach_nghi' && rowsOf(t, 'B931DY').length === 0, [r.error, r.why]);
+    r = await book(t, td, [['2026-10-19', 12], ['2026-10-20', 14]]);
+    ok('… T2 12:00 + T3 14:00 → ok', r.ok && rowsOf(t, 'B931DY', 'Đã đặt').length === 2, r.error || r.why);
+    const ct = await login(t, 'chu thuong', '0032');
+    ok('c · K. Chữ Thường (ban ngày · Khải, hàng 13:00 bỏ tick): 13:00 "off", 12:00 rảnh', at(ct, '2026-10-21|13') === 'off' && at(ct, '2026-10-21|12') === undefined, [at(ct, '2026-10-21|13'), at(ct, '2026-10-21|12')]);
+    r = await book(t, ct, [['2026-10-21', 13], ['2026-10-22', 9]]);
+    ok('… gửi thẳng T4 13:00 → coach_nghi, không ghi', r.ok === false && r.why === 'coach_nghi' && rowsOf(t, 'B932DY').length === 0, [r.error, r.why]);
+    const tt = await login(t, 'toan thoi', '0033');
+    ok('d · K. Toàn Thời (Lâm, không có khối → mặc định): T2–T7 13:00 rảnh, CN 13:00 "off"', at(tt, '2026-10-24|13') === undefined && at(tt, '2026-10-25|13') === 'off', [at(tt, '2026-10-24|13'), at(tt, '2026-10-25|13')]);
+    const dt = await login(t, 'doi thap', '0034');
+    ok('e · K. Đôi Thấp (1:2 · ban ngày · Quyết): 13:00 trong gói ban ngày, offpeak.hours có 13', dt.offpeak && JSON.stringify(dt.offpeak.hours) === OFF_H && at(dt, '2026-10-20|13') === undefined, [dt.offpeak, at(dt, '2026-10-20|13')]);
+    r = await book(t, dt, [['2026-10-20', 13], ['2026-10-22', 10]]);
+    ok('… đặt T3 13:00 + T5 10:00 → ok (chờ ghép)', r.ok && rowsAt(t, '2026-10-20', 13).length === 1, r.error || r.why);
+    const nn = await login(t, 'ngoc nam', '0002');
+    ok('… Ninh Ngọc Nam (1:2 · Quyết) thấy T3 13:00 "join"', at(nn, '2026-10-20|13') === 'join', at(nn, '2026-10-20|13'));
+    r = await book(t, nn, [['2026-10-20', 13], ['2026-10-23', 18]]);
+    ok('… vào nhóm T3 13:00 → ok, cặp "Đôi Thấp", phòng vẫn đếm 1 suất', r.ok && duo(r).pairs['2026-10-20|13'] === 'Đôi Thấp' && r.taken['2026-10-20|13'] === 1 && rowsAt(t, '2026-10-20', 13).length === 2, r.error || r.why || duo(r).pairs);
   }
 }
 

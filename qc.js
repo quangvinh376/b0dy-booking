@@ -112,14 +112,15 @@ const BUSY = [
   [0, 15, ['LN22']]];
 const TAG = { QH: QH, HM: HM, KP: KP, LN: LN, BN: BN };
 /* Đổi dữ liệu thế giới giả (người tập nền, khung bận) → tăng số này: máy đã mở ?qc trước đó dựng lại thế giới mới khi tải trang. */
-const WORLD_V = 11;                                  /* 6 (31/10): cột "Khung giờ" + 2 hội viên thử gói thấp điểm · Lịch coach có 12:00 · 7 (01/11): "Ban ngày" 06–17 · 8 (09/11): tab "Kể về bạn" · 9 (04/12): lịch sử tập 5 tuần + 2 hội viên nhịp gói · 10 (05/12): tối đa 5 buổi / tuần (Thục Nghi còn 23 buổi để vẫn ở bậc 2) · 11 (06/12): về lại tối đa 4 (Thục Nghi còn 19) */
+const WORLD_V = 12;                                  /* 6 (31/10): cột "Khung giờ" + 2 hội viên thử gói thấp điểm · Lịch coach có 12:00 · 7 (01/11): "Ban ngày" 06–17 · 8 (09/11): tab "Kể về bạn" · 9 (04/12): lịch sử tập 5 tuần + 2 hội viên nhịp gói · 10 (05/12): tối đa 5 buổi / tuần (Thục Nghi còn 23 buổi để vẫn ở bậc 2) · 11 (06/12): về lại tối đa 4 (Thục Nghi còn 19) · 12 (07/12): khung 13:00, bỏ nghỉ trưa */
 /* Lịch coach giả (tab "Lịch coach" của file Lịch tập tuần, từ 19/10): Quyết nghỉ T5 06–07 (ô "Coach nghỉ" một phần ngày) và nhận
-   CN 08–11; Mai nhận CN 14–17; coach khác không có lưới → T2–T7 đủ giờ, CN nghỉ (khối "COACH NGHỈ" trọn ngày). */
+   CN 08–11; Mai nhận CN 14–17, không nhận 13:00 (như tab thật 07/12: chỉ Quyết tick 13:00); coach khác không có lưới → T2–T7 đủ giờ,
+   CN nghỉ (khối "COACH NGHỈ" trọn ngày). */
 function schedRows() {
   const D7 = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
   const g = (name, on) => [['', name].concat(D7)].concat(LT.SLOTS.map(h => ['', C.hm(h)].concat(D7.map((x, i) => on(i, h)))), [[]]);
   return [['', '— LỊCH COACH · QC'], ['', 'Tick = coach nhận khách giờ đó · bỏ tick = Coach nghỉ'], []]
-    .concat(g(QH, (i, h) => i === 6 ? h >= 8 && h <= 11 : !(i === 3 && h <= 7)), g(HM, (i, h) => i === 6 ? h >= 14 && h <= 17 : true));
+    .concat(g(QH, (i, h) => i === 6 ? h >= 8 && h <= 11 : !(i === 3 && h <= 7)), g(HM, (i, h) => i === 6 ? h >= 14 && h <= 17 : h !== 13));
 }
 /* Phòng nghỉ T7 24.10 (bật / tắt trong bảng QC) — dòng của khối "LÝ DO ĐÓNG CỬA" trên tab B0B */
 const NGHI = ['', 'Bảo trì phòng tập', '24/10/26'];

@@ -458,11 +458,11 @@ svg{display:block;flex:none}
 .sw.k-day{background:var(--suong);box-shadow:none;overflow:hidden}
 
 /* bảng tuần */
-.wk{--tc:48px;--g:4px;--rh:clamp(30px,calc((100dvh - 354px)/14),42px);--lh:24px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.wk{--tc:48px;--g:4px;--rh:clamp(30px,calc((100dvh - 330px)/15),42px);display:flex;flex-direction:column;gap:8px;min-width:0}
 .wk-head,.wk-body{display:grid;grid-template-columns:var(--tc) repeat(7,minmax(0,1fr));column-gap:var(--g)}
 .wk-head{height:44px}
-/* 14 khung: 06–12 (7 hàng) · dải nghỉ trưa 13:00–14:00 · 14–20 (7 hàng) */
-.wk-body{position:relative;grid-template-rows:repeat(7,var(--rh)) var(--lh) repeat(7,var(--rh));row-gap:var(--g)}
+/* 15 khung 06–20 liền nhau (07/12 bỏ dải nghỉ trưa 13:00–14:00) */
+.wk-body{position:relative;grid-template-rows:repeat(15,var(--rh));row-gap:var(--g)}
 .dh{position:relative;display:flex;flex-direction:column;align-items:center;gap:3px;padding-top:2px;color:var(--muc);transition:color .3s var(--eio)}
 .dh-d{font-family:var(--mono);font-size:11px;line-height:13px;letter-spacing:.08em;color:var(--than)}
 .dh-n{font-family:var(--mono);font-size:16px;line-height:19px;color:var(--muc)}
@@ -473,11 +473,7 @@ svg{display:block;flex:none}
 .tl{display:flex;align-items:center;justify-content:flex-start;font-family:var(--mono);font-size:11px;line-height:13px;letter-spacing:.08em;color:var(--than)}
 .cn{grid-column:8;grid-row:1/-1;display:flex;align-items:center;justify-content:center;border-radius:var(--r);background:var(--giay2);text-align:center}
 .cn span{font-family:var(--mono);font-size:10px;line-height:16px;letter-spacing:.08em;text-transform:uppercase;color:var(--tro)}
-/* máy chủ cũ (tuần 6 ngày + cột CN cố định): dải nghỉ trưa chỉ qua 6 cột ngày · tuần 7 ngày: qua cả 7, khối "COACH NGHỈ" nằm trên */
-.wk.d6 .lunch{grid-column:2/8}
 .wk-body>.cn[data-gc]{position:relative;z-index:1}
-.lunch{grid-column:2/-1;grid-row:8;display:flex;align-items:center;justify-content:center;border-radius:var(--r);background:var(--giay2);
-       font-family:var(--mono);font-size:10px;line-height:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--tro)}
 .c{position:relative;display:flex;align-items:center;justify-content:center;gap:6px;min-width:0;padding:0 8px;border-radius:var(--r);background:var(--giay);
    box-shadow:inset 0 0 0 1px var(--ke);font-family:var(--mono);font-size:10px;line-height:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--than);
    transition:background-color var(--hov),box-shadow var(--hov),color var(--hov)}
@@ -509,7 +505,7 @@ svg{display:block;flex:none}
 }
 .c .m{display:none}
 /* bảng con — gói ban ngày chỉ các khung trong gói (ít hàng → hàng cao hơn, đủ chỗ cho tên bạn tập); gói 1:2 đặt mọi khung từ 01/11 */
-.wk.sub{--rh:clamp(48px,calc((100dvh - 354px)/(var(--n,5) + 1)),80px)}
+.wk.sub{--rh:clamp(48px,calc((100dvh - 330px)/var(--n,5)),80px)}
 /* ô có bạn cùng coach đang chờ: nhãn "GHÉP" (mono) + tên gọi (sans, chữ thường) · buổi của mình / ô đang chọn đã có bạn: giờ + tên */
 .c .d.jn{display:flex;flex-direction:column;align-items:center;gap:3px;max-width:100%}
 .c .jk{display:flex;align-items:center;gap:5px;white-space:nowrap}
@@ -518,7 +514,7 @@ svg{display:block;flex:none}
 .c.sel .jt{color:var(--giay)}
 .c.sel .d.jn .jk,.c.mine .d.jn .jk{font-size:14px;line-height:17px;letter-spacing:0}
 .c.join{color:var(--muc)}
-/* bảng đủ 14 hàng (từ 01/11 gói 1:2 toàn thời gian dùng bảng này, hàng thấp): icon ghép + tên trên một dòng như mobile (chữ "Ghép"
+/* bảng đủ 15 hàng (từ 01/11 gói 1:2 toàn thời gian dùng bảng này, hàng thấp): icon ghép + tên trên một dòng như mobile (chữ "Ghép"
    ẩn, trình đọc màn hình vẫn đọc "đang chờ ghép" từ aria), tên cắt "…" khi ô hẹp */
 .wk:not(.sub) .c .d.jn{flex-direction:row;gap:6px}
 .wk:not(.sub) .c .d.jn .jk{font-size:0;gap:0}
@@ -643,7 +639,6 @@ svg{display:block;flex:none}
 .mg .mc.on{background:var(--acidg);box-shadow:none}
 .mg .mc.was{background:var(--giay2);box-shadow:none;color:var(--da)}
 .mg .mc.off{background:var(--suong);box-shadow:none}
-.mg .gap{grid-column:1/-1;height:2px}
 .tk.in .mg .mc.on,.tk.in .mg .mc.was{animation:pop .3s var(--eo) both}
 .tk-list{display:flex;flex-wrap:wrap;gap:6px 20px}
 .tk-list span{font-family:var(--mono);font-size:10px;line-height:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muc);padding:5px 0}
@@ -829,7 +824,7 @@ svg{display:block;flex:none}
   .hello .info .ib-24{width:14px;height:14px;margin:-5px;padding:5px;box-sizing:content-box}
   .hello .info .ib-24 .ic{width:14px;height:14px;stroke:var(--than)}
   .btn-chu.cs{height:20px}
-  .wk{--tc:22px;--g:3px;--rh:26px;--lh:14px;gap:3px}
+  .wk{--tc:22px;--g:3px;--rh:26px;gap:3px}
   .wk-head{height:36px}
   .dh{gap:2px;padding-top:1px}
   .dh-d{font-size:9px;line-height:11px;letter-spacing:.06em}
@@ -864,14 +859,13 @@ svg{display:block;flex:none}
   .c{padding:0 2px;gap:3px;font-size:9px;line-height:11px;letter-spacing:.06em}
   .c.sel,.c.moving,.c.mine.tm{font-size:10px;line-height:12px;letter-spacing:.08em}
   .c .ic{width:11px;height:11px}
-  /* bảng nhiều hàng (.cmp: bảng đủ 14 hàng, hoặc bảng con ≥ 8 hàng như gói 1:2 ban ngày): ô Ghép gọn = icon + tên một dòng (≈ 22 px, vừa
+  /* bảng nhiều hàng (.cmp: bảng đủ 15 hàng, hoặc bảng con ≥ 8 hàng như gói 1:2 ban ngày): ô Ghép gọn = icon + tên một dòng (≈ 22 px, vừa
      hàng 26 px) · bảng con nhiều hàng hạ chiều cao tối thiểu để không dài hơn bảng đủ */
   .wk.cmp .c .m.jn{gap:1px}
   .wk.cmp .c .m.jn .ic{width:10px;height:10px}
   .wk.cmp .c .m.jn .jm{display:block;-webkit-line-clamp:unset;white-space:nowrap;text-overflow:ellipsis;font-size:9px;line-height:11px}
   .wk.sub.cmp{--rh:clamp(30px,calc((100svh - 560px)/var(--n,5)),44px)}
   .cn span{font-size:9px;line-height:14px;letter-spacing:.06em}
-  .lunch{font-size:9px;line-height:11px;letter-spacing:.06em}
   .now span{display:none}
   .lg-m{display:flex;justify-content:space-between;gap:8px;padding-top:5px;flex-wrap:wrap}
   .lg-m .lgi{gap:5px}

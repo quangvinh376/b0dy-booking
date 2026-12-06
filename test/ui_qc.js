@@ -216,7 +216,7 @@ async function strayKeys(page) {
   await login(t, 'uyen nhi', 'T. Uyển Nhi', '5555');
   await waitView(page, 'book');
   const hrs = await page.evaluate(() => Array.from(new Set(Array.from(document.querySelectorAll('#wkb .c')).map(c => +c.dataset.h))));
-  ok('Gói 1:2 → bảng đủ 14 khung (bỏ khung ghép 01/11)', hrs.join() === '6,7,8,9,10,11,12,14,15,16,17,18,19,20', hrs);
+  ok('Gói 1:2 → bảng đủ 15 khung (bỏ khung ghép 01/11 · 07/12 có 13:00)', hrs.join() === '6,7,8,9,10,11,12,13,14,15,16,17,18,19,20', hrs);
   ok('Lời mời của Tuấn Kiệt hiện ở sàn: "Tuấn Kiệt mời bạn tập cùng." + Tập cùng / Không, cảm ơn',
      /Tuấn Kiệt mời bạn tập cùng/.test(await page.textContent('.floor')) && (await page.locator('.floor [data-a="invok"]').count()) === 1 && (await page.locator('.floor [data-a="invno"]').count()) === 1);
   const cls = k => page.evaluate(k => { const [d, h] = k.split('|'); const c = document.querySelector('#wkb .c[data-d="' + d + '"][data-h="' + h + '"]'); return c ? c.className + ' · ' + c.textContent : 'none'; }, k);

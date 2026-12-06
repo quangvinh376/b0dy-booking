@@ -444,7 +444,7 @@ function nextMoment(M, nx) {
   /* none: không đặt được tuần sau (gói hết hạn / hết buổi / coach không nhận) — không hứa ô lịch nào */
   if (!nx || !okIso(nx.mon) || nx.state === 'none') { o.stmt = 'Hẹn gặp bạn ở buổi tập tới.'; o.btn = 'Về trang đặt lịch'; return o; }
   o.lb = 'Tuần sau · ' + ddmm(nx.mon) + ' → ' + ddmm(add(nx.mon, 6));
-  /* gợi ý: giờ quen vào thứ hay tập nhất — giờ đó không đặt được (gói Ban ngày, giờ nghỉ trưa) → khung đặt được gần nhất */
+  /* gợi ý: giờ quen vào thứ hay tập nhất — giờ đó không đặt được (gói Ban ngày) → khung đặt được gần nhất */
   var hs = Array.isArray(nx.hours) && nx.hours.length ? nx.hours : null, h0 = M.topH;
   if (hs && hs.indexOf(h0) < 0) h0 = hs.slice().sort(function (a, b) { return Math.abs(a - M.topH) - Math.abs(b - M.topH) || b - a; })[0];
   var slot = nx.state === 'booked' && nx.slot && okIso(nx.slot.d) ? nx.slot : { d: add(nx.mon, M.topDow), h: h0 };
