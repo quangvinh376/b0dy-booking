@@ -1,8 +1,9 @@
 # -*- coding: utf-8 -*-
 """
 Tab "Bảng lịch tập" dựng lại theo bảng giờ của UI booking (Figma V2.4 · 03 Đặt lịch · bảng tuần):
-cột giờ 48 · khe 4 · ô ngày 250 viền Kẻ 10 % · dải nghỉ trưa Giấy 2 · đầu cột Thứ (Mono, Than) + ngày (Mono 16 px, Mực).
-Khung giờ (1.7.0, chủ studio 31/10): 06:00–12:00 · nghỉ trưa 13:00–14:00 · 14:00–20:00 (= LT.SLOTS).
+cột giờ 48 · khe 4 · ô ngày 250 viền Kẻ 10 % · đầu cột Thứ (Mono, Than) + ngày (Mono 16 px, Mực).
+Khung giờ (1.14.0, chủ studio 07/12): 15 khung liền nhau 06:00 … 20:00, không còn dải nghỉ trưa (= LT.SLOTS; 1.7.0 → 1.13.0 có dải
+"NGHỈ TRƯA · 13:00–14:00" chia lưới làm hai khối sáng / chiều).
 7 cột T2–CN (1.1.0: CN đặt được khi coach tick CN ở tab "Lịch coach"). Tuần đang xem: tuần này (CN vẫn là tuần này) hoặc tuần của
 ngày chọn ở ô H2 "Xem tuần" (bấm đúp → lịch chọn ngày; xoá ô = về tuần này).
 Mỗi suất coach một ô con (luật 18/10: mỗi coach một suất mỗi khung): khách 1:1 "L. Lẻ Một · Quyết", cặp 1:2 cùng coach
@@ -30,8 +31,9 @@ dạng đọc ô cờ cùng hàng (=AD8=1 …), thứ tự trên → dưới: Th
 qua · đầy + lẻ (nền Sương, chữ đỏ) · lẻ · đầy (Sheets chỉ áp quy tắc ĐẦU TIÊN khớp). Công thức lọc sổ theo tuần trước (FILTER theo cột
 Tuần) rồi mới tính từng ô. Trong LAMBDA, so mảng phải dùng SUMPRODUCT / ROWS(FILTER) (SUM(--(a=x)) chỉ lấy phần tử đầu).
 Khớp tab thật 31/10 (chỉnh tay sau lần dựng 19/10, script theo): cột ngày 250 px · nhãn H3 "TUẦN ĐANG CHỌN" / "CHỌN TUẦN".
-Tab thật dựng lại bằng script này 01/11 (bố cục mỗi suất một ô): 168 hàng × 42 cột · 8 quy tắc · 30 ô gộp. Quy tắc "Theo coach" ngày
-đã qua có số hàng trong công thức (ROW()−99) → chèn / xoá hàng phía trên thì sửa tay quy tắc đó (hoặc dựng lại).
+Tab thật dựng lại bằng script này 01/11 (bố cục mỗi suất một ô): 168 hàng × 42 cột · 8 quy tắc · 30 ô gộp → 07/12 (bỏ nghỉ trưa, một
+khối lưới 15 khung; Theo coach 10 ô con / ngày như tab thật trước đó): 186 hàng × 42 cột · 8 quy tắc · 30 ô gộp. Quy tắc "Theo coach" ngày đã qua có số hàng trong công thức (ROW()−103)
+→ chèn / xoá hàng phía trên thì sửa tay quy tắc đó (hoặc dựng lại).
 """
 import json, sys
 
@@ -59,17 +61,17 @@ WIDTHS = {0: 40, 1: 48, 2: 4, 16: 40, 17: 40}
 for c in DAY_COLS: WIDTHS[c] = 250
 for c in [4, 6, 8, 10, 12, 14]: WIDTHS[c] = 4
 # hàng (0-based): 0 lề · 1 tiêu đề · 2 dòng phụ · 3 khoảng · 4 Thứ · 5 ngày · 6 vạch hôm nay 14 · từ 7: mỗi khung SUB hàng con + 1 khe,
-# sáng 06–12 · khe · nghỉ trưa · khe · chiều 14–20
+# 15 khung 06–20 liền nhau (07/12 bỏ dải nghỉ trưa)
 SUB, SUB_H = 5, 18                        # suất / khung (= sức chứa 5 coach) · cao mỗi ô con (01/11: 13 px cắt chân chữ g · y · ọ)
-KC, KC_H = 8, 18                          # Theo coach: buổi / coach / ngày (dữ liệu 01/11 nhiều nhất 6) · cao mỗi ô con (Inter 8 vừa 18 px)
-AM_H, PM_H = 7, 7                         # số khung sáng (06–12) · chiều (14–20)
-AM_TOP, AM_ROWS = 7, (SUB + 1) * AM_H - 1         # 06:00 ở hàng 8–12, 12:00 ở hàng 44–48 (khe giữa các khung)
-LUNCH_ROW = AM_TOP + AM_ROWS + 1                  # sau khe dưới 12:00
-PM_TOP, PM_ROWS = LUNCH_ROW + 2, (SUB + 1) * PM_H - 1
-GRID_TOP, GRID_END = AM_TOP, PM_TOP + PM_ROWS     # hàng đệm 56 px dưới lưới
-HOUR_ROWS = [AM_TOP + (SUB + 1) * k for k in range(AM_H)] + [PM_TOP + (SUB + 1) * k for k in range(PM_H)]   # hàng con đầu của mỗi khung
-HOURS = ['06:00', '07:00', '08:00', '09:00', '10:00', '11:00', '12:00', '14:00', '15:00', '16:00', '17:00', '18:00', '19:00', '20:00']   # = LT.SLOTS
-assert len(HOURS) == len(HOUR_ROWS) and HOURS[AM_H - 1] == '12:00' and HOURS[AM_H] == '14:00'
+KC, KC_H = 10, 18                         # Theo coach: buổi / coach / ngày (01/11: 8, dữ liệu nhiều nhất 6 → tab thật đã lên 10, đọc lại
+                                          # 07/12) · cao mỗi ô con (Inter 8 vừa 18 px)
+HOURS = ['06:00', '07:00', '08:00', '09:00', '10:00', '11:00', '12:00', '13:00', '14:00', '15:00', '16:00', '17:00', '18:00', '19:00',
+         '20:00']                                 # = LT.SLOTS (07/12: có 13:00, liền nhau)
+NH, H0 = len(HOURS), 6                            # số khung · giờ khung đầu
+assert HOURS == ['%02d:00' % (H0 + k) for k in range(NH)]   # liền nhau: giờ của khung = H0 + thứ tự (công thức lưới dựa vào đó)
+GRID_TOP, GRID_ROWS = 7, (SUB + 1) * NH - 1       # 06:00 ở hàng 8–12, … 20:00 ở hàng 92–96 (khe giữa các khung)
+GRID_END = GRID_TOP + GRID_ROWS                   # hàng đệm 56 px dưới lưới
+HOUR_ROWS = [GRID_TOP + (SUB + 1) * k for k in range(NH)]                # hàng con đầu của mỗi khung
 R_COACH_T = GRID_END + 1                                                # "Theo coach": tiêu đề · đầu cột · T2..CN mỗi ngày KC hàng con
 R_COACH_SUB, R_COACH_HEAD, R_COACH_D0 = R_COACH_T + 1, R_COACH_T + 3, R_COACH_T + 5
 R_COACH_END = R_COACH_D0 + NDAY * KC                                      # hàng đệm 56 px sau Theo coach
@@ -79,7 +81,7 @@ NMISS = 8
 NROW = R_MISS_0 + NMISS + 2
 HEIGHTS = {0: 24, 1: 40, 2: 18, 3: 32, 4: 17, 5: 25, 6: 14, GRID_END: 56, R_COACH_T: 32, R_COACH_SUB: 18, R_COACH_SUB + 1: 16, R_COACH_HEAD: 22,
            R_COACH_HEAD + 1: 6, R_COACH_END: 56, R_MISS_T: 32, R_MISS_SUB: 18, R_MISS_0 - 1: 16, NROW - 2: 24, NROW - 1: 40}
-# lưới: khe 4 px, ô con SUB_H, nghỉ trưa 24 px · Theo coach ô con KC_H · hàng "Chưa đặt lịch" để Sheets tự giãn theo số dòng chữ
+# lưới: khe 4 px, ô con SUB_H · Theo coach ô con KC_H · hàng "Chưa đặt lịch" để Sheets tự giãn theo số dòng chữ
 XEM = (1, 7)                              # H2: ô "Xem tuần" (người dùng chọn ngày) · H3 nhãn
 
 def grid(r1, c1, r2=None, c2=None):
@@ -121,7 +123,6 @@ for r, h in sorted(HEIGHTS.items()): s1.append(dim('ROWS', r, r + 1, pixelSize=h
 s1.append(dim('ROWS', GRID_TOP, GRID_END, pixelSize=4))
 for r in HOUR_ROWS: s1.append(dim('ROWS', r, r + SUB, pixelSize=SUB_H))
 s1.append(dim('ROWS', R_COACH_D0, R_COACH_END, pixelSize=KC_H))
-s1.append(dim('ROWS', LUNCH_ROW, LUNCH_ROW + 1, pixelSize=24))
 
 # ---------------- s2: định dạng ----------------
 B = {'style': 'SOLID', 'width': 1, 'color': KE}
@@ -149,13 +150,10 @@ s2 += [
 ] + [{'mergeCells': {'range': grid(r, 1, r + SUB, 2), 'mergeType': 'MERGE_ALL'}} for r in HOUR_ROWS] + [
     # một khung mẫu (D8:D12: SUB ô con, viền Kẻ bao ngoài — không kẻ giữa các ô con, chữ Inter giữa ô) → nhân ra cả lưới theo khuôn
     # (SUB + 1) × 2 (khung · khe cột / khe hàng · khe)
-    style(grid(AM_TOP, 3, AM_TOP + SUB, 4), INTER, 8, MUC, h='CENTER', wrap='CLIP'),
-    {'updateBorders': {'range': grid(AM_TOP, 3, AM_TOP + SUB, 4), 'top': B, 'bottom': B, 'left': B, 'right': B}},
-    {'copyPaste': {'source': grid(AM_TOP, 3, AM_TOP + SUB + 1, 5), 'destination': grid(AM_TOP, 3, AM_TOP + AM_ROWS + 1, GRID_C2 + 1), 'pasteType': 'PASTE_FORMAT'}},
-    {'copyPaste': {'source': grid(AM_TOP, 3, AM_TOP + SUB + 1, 5), 'destination': grid(PM_TOP, 3, PM_TOP + PM_ROWS + 1, GRID_C2 + 1), 'pasteType': 'PASTE_FORMAT'}},
-    # nghỉ trưa: Giấy 2, chữ Mono Tro (sau khi nhân khuôn: hàng đệm GRID_END nhận định dạng khe — trả lại nền trơn ở dưới)
-    {'mergeCells': {'range': grid(LUNCH_ROW, 3, LUNCH_ROW + 1, GRID_C2), 'mergeType': 'MERGE_ALL'}},
-    style(grid(LUNCH_ROW, 3, LUNCH_ROW + 1, GRID_C2), MONO, 8, TRO, h='CENTER', bg=GIAY2),
+    style(grid(GRID_TOP, 3, GRID_TOP + SUB, 4), INTER, 8, MUC, h='CENTER', wrap='CLIP'),
+    {'updateBorders': {'range': grid(GRID_TOP, 3, GRID_TOP + SUB, 4), 'top': B, 'bottom': B, 'left': B, 'right': B}},
+    {'copyPaste': {'source': grid(GRID_TOP, 3, GRID_TOP + SUB + 1, 5), 'destination': grid(GRID_TOP, 3, GRID_TOP + GRID_ROWS + 1, GRID_C2 + 1), 'pasteType': 'PASTE_FORMAT'}},
+    # sau khi nhân khuôn: hàng đệm GRID_END nhận định dạng khe — trả lại nền trơn
     style(grid(GRID_END, 0, GRID_END + 1, NCOL), INTER, 8, MUC, h='LEFT', wrap='OVERFLOW_CELL'),
     # Theo coach
     style(grid(R_COACH_T, 1), INTER, 16, MUC, v='BOTTOM'),
@@ -206,10 +204,9 @@ cells[(2, 1)] = F(f'=TEXT($S$2,"dd.mm")&" — "&TEXT($S$2+{NDAY - 1},"dd.mm.yyyy
 cells[(2, XEM[1])] = F(f'=IF(ISNUMBER({XA}),"TUẦN ĐANG CHỌN","CHỌN TUẦN")')
 cells[(1, 9)], cells[(2, 9)] = F(f'=COUNTIFS({WEEK_ON})'), S('BUỔI ĐÃ ĐẶT')
 cells[(1, 11)], cells[(2, 11)] = F(f'=COUNTUNIQUEIFS({Q},{WEEK_ON})'), S('HỘI VIÊN ĐÃ ĐẶT')
-BODY = f'$D${GRID_TOP + 1}:$P${GRID_END}'          # $D$8:$P$36
 # khung đủ suất: bảng cờ có +2 ở cả SUB ô con của khung → đếm ô ≥ 2 rồi chia SUB
 HC = lambda c: chr(65 + (c + HELP) // 26 - 1) + chr(65 + (c + HELP) % 26) if c + HELP >= 26 else chr(65 + c + HELP)
-FLAGS = f'${HC(3)}${GRID_TOP + 1}:${HC(15)}${GRID_END}'          # $AD$8:$AP$92
+FLAGS = f'${HC(3)}${GRID_TOP + 1}:${HC(15)}${GRID_END}'          # $AD$8:$AP$96
 cells[(1, 13)], cells[(2, 13)] = F(f'=COUNTIF({FLAGS},">=2")/{SUB}'), S('KHUNG ĐẦY')
 # _dữ liệu chưa có ảnh chụp danh sách (Worker ghi khi hội viên đầu tiên mở trang) → "—", không hiện 0 sai
 cells[(1, 15)], cells[(2, 15)] = F(f'=IF(COUNTA({DAT}!$F$5:$F)=0,"—",IFERROR(ROWS(FILTER({DAT}!$F$5:$F,{DAT}!$F$5:$F<>"",COUNTIFS({Q},{DAT}!$F$5:$F,{WEEK_ON})=0)),0))'), S('CHƯA ĐẶT LỊCH')
@@ -223,7 +220,7 @@ for k, cc in enumerate(DAY_COLS):
 # sổ của tuần đang xem, chỉ dòng "Đã đặt" (lọc một lần cho cả khối): cột 1 ngày · 2 giờ · 3 coach · 4 tên ngắn · 5 loại (1:1 / 1:2)
 WK = f'IFERROR(FILTER({{{E},{G},{J},{I},{K}}},{D}=$S$3,{L}={ON}),"")'
 COLS = 'e,INDEX(m,0,1),g,INDEX(m,0,2),c,INDEX(m,0,3),s,INDEX(m,0,4),y,INDEX(m,0,5)'
-# lưới: MỘT công thức mỗi khối (sáng / chiều, (SUB + 1) × 7 − 1 hàng × 13 cột). Hàng khe / cột khe = "". Ô con k của khung = suất thứ k
+# lưới: MỘT công thức cho cả khối 15 khung ((SUB + 1) × 15 − 1 hàng × 13 cột). Hàng khe / cột khe = "". Ô con k của khung = suất thứ k
 # (coach xếp theo tên): "tên + tên · coach"; hơn SUB suất → ô cuối gom phần dư (xuống dòng). Bảng cờ (cột + 26) cùng hình:
 # 1 = suất đó là khách 1:2 một mình · +2 = khung đủ suất ($S$4).
 def block(nrows, h0, flag):
@@ -237,10 +234,8 @@ def block(nrows, h0, flag):
         body = (f'lone,LAMBDA(x,IF(AND(ROWS(FILTER(s,c=x,e=d,g=t))=1,INDEX(FILTER(y,c=x,e=d,g=t),1)="1:2"),1,0)),'
                 f'IF(k>n,0,IF(AND(k={SUB},n>{SUB}),MAX(MAP(CHOOSEROWS(cs,SEQUENCE(n-{SUB}+1,1,{SUB})),lone)),lone(INDEX(cs,k))))+IF(n>=$S$4,2,0))))))')
     return F(head + body)
-cells[(AM_TOP, 3)], cells[(AM_TOP, 3 + HELP)] = block(AM_ROWS, 6, False), block(AM_ROWS, 6, True)
-cells[(PM_TOP, 3)], cells[(PM_TOP, 3 + HELP)] = block(PM_ROWS, 14, False), block(PM_ROWS, 14, True)
+cells[(GRID_TOP, 3)], cells[(GRID_TOP, 3 + HELP)] = block(GRID_ROWS, H0, False), block(GRID_ROWS, H0, True)
 for i, r in enumerate(HOUR_ROWS): cells[(r, 1)] = S(HOURS[i])
-cells[(LUNCH_ROW, 3)] = S('NGHỈ TRƯA · 13:00–14:00')
 # Theo coach: đầu cột = coach (cột khe ""); mỗi ngày KC ô con, ô con k của cột coach = buổi thứ k trong ngày (theo giờ)
 # "06:00   L. Lẻ Một" / cặp 1:2 "07:00   K. Cặp Một + K. Cặp Hai"; hơn KC buổi → ô cuối gom phần dư. Bảng cờ (cột + 26): 1 = buổi đó
 # là khách 1:2 một mình. Một công thức trải NDAY × KC hàng × 13 cột từ D(R_COACH_D0 + 1).

@@ -24,7 +24,7 @@ ID hai file Google Sheets: `BA_ID` (file BA: MEMBERS · SESSION LOG · TRIAL · 
    biến `CLOUDFLARE_API_TOKEN` (quyền Workers Scripts: Edit) + `CLOUDFLARE_ACCOUNT_ID` thì `cd worker && npx wrangler deploy` trực tiếp.
    Không áp dụng cho: sửa hàng loạt Google Sheets (luật 5), đưa Apps Script dự phòng lên (luật 4). Cách deploy: mục "Máy chủ" dưới.
 4. Apps Script dự phòng (`backend/LichTuan.gs`): đưa lên bằng Deploy ▸ Manage deployments ▸ New version; KHÔNG bấm Run.
-   Đang chạy **V47 = `backend/LichTuan.gs` của `2040212`** (06/12 21:02; 31/10 chủ studio "mọi quyền deploy đều được cho phép"). Số version là của
+   Đang chạy **V48 = `backend/LichTuan.gs` của `c849bd9`** (07/12 00:58; 31/10 chủ studio "mọi quyền deploy đều được cho phép"). Số version là của
    cả project: V39 (28/10) là của deployment tập thử, không phải trang đặt lịch. Đổi luật ở repo thì đưa
    bản mới lên cùng lúc với Worker (chạy parity trước). Ô "Description" của New version để trống → deployment mất tên ("Untitled"):
    luôn gõ mô tả.
@@ -33,7 +33,34 @@ ID hai file Google Sheets: `BA_ID` (file BA: MEMBERS · SESSION LOG · TRIAL · 
 6. Sau mỗi lần đẩy: xác minh commit bằng hash và SHA-256 từng tệp trên `raw.githubusercontent.com/quangvinh376/b0dy-booking/<commit>/…`.
 7. Chỉ MỘT tiến trình Playwright / Chromium một lúc (máy test nhỏ từng hết RAM).
 
-## Đang ở đâu (06/12/2026)
+## Đang ở đâu (07/12/2026)
+
+- **1.14.0 · MỞ KHUNG 13:00, BỎ GIỜ NGHỈ TRƯA — LIVE 07/12 ~00:58** (chủ studio 07/12 00:04: "ý tôi là khung 13:00 - 14:00 / nói chung
+  là tất cả các khung giờ đều có thể đặt được nếu coach tick chọn, không còn giờ nghỉ trưa nữa" + lời 06/12 22:26 "để mặc định các coach
+  còn lại đều nghỉ … chỉ riêng Quyết tick nhận khách"). Máy chủ (`core.js` · `LichTuan.gs`, parity): `LT.SLOTS` 06 … 20 liền nhau = **15
+  khung** (thêm 13) · `OFF_HOURS` (gói Ban ngày) 06 … 16 có 13 · `DUO_HOURS` = `SLOTS`. Khung nào nhận khách hoàn toàn theo ô tick
+  `Lịch coach` (khối thiếu hàng 13:00 = coach nghỉ 13:00; coach không có khối = T2–T7 mọi khung, CN nghỉ). Trang: `SLOTS` có 13, bỏ
+  `LUNCH` / `.lunch` / khe chiều (lưới 15 hàng đều, `--rh` chia 15), vạch "bây giờ" không còn đoạn nghỉ trưa, phiếu không còn khe 14:00,
+  chữ dự phòng Ban ngày có 13:00. QC: Mai không tick 13:00 (như tab thật), `WORLD_V` 12. `tools/lich_coach.py` · `bang_lich_tap.py` ·
+  `sim_week.mjs` theo 15 khung.
+  Sheets (chủ studio đồng ý "Đồng ý cả hai"): **`Lịch coach`** — lần sửa 12:00 lúc 22:35 (hiểu nhầm) trả về như trước (Quyết bỏ tick 12:00,
+  Khải tick lại T7 · CN 12:00, đọc ngược khớp) · chèn hàng 13:00 vào cả 5 khối: Quyết tick T2–CN (7 ô true), Mai · Khải · Lâm · Ngọc bỏ
+  tick (28 ô false), bỏ vạch nghỉ trưa; tab 97 hàng. Chủ studio muốn Quyết nghỉ CN 13:00 thì tự bỏ tick ô đó. **`Bảng lịch tập`** dựng lại
+  bằng script: một khối lưới 15 khung (không còn dải "NGHỈ TRƯA"), **186 hàng × 42 cột · 8 quy tắc · 30 ô gộp**, Theo coach 10 ô con /
+  ngày (tab thật đã là 10, script trước ghi 8 — nay script theo tab), quy tắc "Theo coach" ngày đã qua `ROW()-103`, bảng cờ `$AD$8:$AP$96`,
+  H2 giữ 07.12. Đối chiếu tuần 50 với sổ (xuất xlsx, script chỉ đếm): 104 buổi · 105 khung × 7 ngày đúng chữ + cờ (10 ô lẻ đỏ), 35 coach ×
+  ngày Theo coach đúng chữ + cờ, 0 ô lỗi; khác duy nhất là thứ tự hai tên trong ô cặp 1:2 (cách Sheets xếp chữ có dấu, 5 + 5 ô) · J2:P2
+  104 · 36 · 0 · 16, nhãn giờ 06:00 … 20:00 có 13:00. **BA `⚙️ 2`!C29** "Số khung tối đa / ngày" 14 → **15** (C30 = 75).
+  Test: `gas_lt` 467 (`coach_cases` 28 mới: 13:00 theo Lịch coach — Quyết tick → đặt T2 / CN 13:00, cùng coach cùng khung → `het_cho`,
+  khối thiếu hàng 13 / bỏ tick → `coach_nghi`, coach không khối → T2–T7 mở, 1:2 ban ngày 13:00 vào nhóm) · parity 520 (1228 lượt giống hệt)
+  · concurrency 37 · robust 86 · http 13 · live 25 · story 37 · realdata 17 · `ke_core` 3115 · ui_peak 75 (15 hàng đều, Mai thấy T2 13:00
+  "Coach nghỉ") · ui_states 121 · ui_qc 84 · ui_duo 48 · ui_live 28 · ui_notice 110 · ui_smoke 24 · ui_sw 8 · ui_ke 126 · ui_pace 140 ·
+  ui_tk3d 81 · ui_png 95 · rv_* PASS (b0b.js không đổi → không chạy `b0b_check`).
+  Deploy (Worker → trang → Apps Script → Lịch coach; tới khi Lịch coach có hàng 13:00 thì 13:00 là "nghỉ" với mọi coach — an toàn): commit
+  `c849bd9` (22 tệp SHA-256 khớp raw) → Worker qua Claude in Chrome (`tools/worker_deploy_snippet.mjs c849bd9`) `OK etag=4807d43b9f` →
+  `main` · Pages success 00:55:32 · Apps Script **V48** 00:58 (ID giữ; LichTuan.gs SHA `92d32232…`; mô tả đã gõ + đọc lại trước Deploy —
+  chuỗi chính xác không chép vào đây). Kiểm sau cùng (trang thật, máy đăng nhập sẵn — khách của Mai): `slots` 15 khung có 13, lưới có hàng
+  13:00, không `.lunch`, `coachAt` 13:00 = 'off' cả 7 ngày (Mai không tick) — đúng; sổ tuần 50 có lượt ghi 00:55 sau Worker mới.
 
 - **1.13.0 · TỐI ĐA VỀ LẠI 4 BUỔI / TUẦN — LIVE 06/12 ~21:02** (chủ studio 06/12 20:27: "giảm số lượng buổi có thể đặt xuống thành 4
   buổi như ban đầu, áp dụng cho toàn bộ"). Chỉ đổi số tối đa; mốc 12 giờ của 1.12.0 (đặt, đổi, "Ghép", lời mời) GIỮ NGUYÊN. Máy chủ
@@ -56,12 +83,12 @@ ID hai file Google Sheets: `BA_ID` (file BA: MEMBERS · SESSION LOG · TRIAL · 
   sau khi tải lại, Code.gs / Discord.gs không đổi; ô mô tả: ctrl+a không chọn được chuỗi cũ → dùng End, shift+Home, Backspace rồi đọc lại
   giá trị) → `/exec` `lt_boot` tuần 50 · `lt_find` 'zqxj' → `[]`.
 
-- **`Lịch coach` · khung 12:00 (06/12 ~22:35, chủ studio 22:26: "mở khung 12:00 … để mặc định các coach còn lại đều nghỉ vào khung 12:00,
+- ~~**`Lịch coach` · khung 12:00**~~ (ĐÃ TRẢ VỀ 07/12 — chủ studio nhầm, ý là 13:00; xem 1.14.0) **(06/12 ~22:35, chủ studio 22:26: "mở khung 12:00 … để mặc định các coach còn lại đều nghỉ vào khung 12:00,
   chỉ riêng Quyết tick nhận khách khung đó")**: chỉ sửa sheet, không đổi mã. 12:00 đã là khung thường từ 1.7.0 (31/10), nhận khách theo ô
   tick; trước khi sửa mọi coach bỏ tick 12:00 (trừ Khải T7 · CN) nên trên trang trông như giờ nghỉ. Nay: Quyết 12:00 tick T2–CN (C16:I16,
   giống hàng 11:00 của Quyết), Khải bỏ tick T7 · CN (C48:I48), Mai · Lâm · Ngọc giữ bỏ tick. Đọc ngược `userEnteredValue`: 7 ô boolValue true
-  + 28 ô false, ô tick (BOOLEAN) còn nguyên. Sổ tuần 49 · 50 (chỉ đếm): 0 buổi lúc 12:00 → không buổi nào bị ảnh hưởng. Nghỉ trưa cố định
-  trong mã vẫn là **13:00–14:00** (`LT.SLOTS` không có 13, `LUNCH` 13).
+  + 28 ô false, ô tick (BOOLEAN) còn nguyên. Sổ tuần 49 · 50 (chỉ đếm): 0 buổi lúc 12:00 → không buổi nào bị ảnh hưởng. Lúc đó nghỉ trưa
+  cố định trong mã còn là 13:00–14:00 — 1.14.0 bỏ.
 
 - **Câu chữ đã duyệt hết (05/12 21:50)**: chủ studio soát doc claude.ai "B0DY Booking · Câu chữ chờ duyệt (05.12)" (artifact
   `FF9MqMBuFhtGeSNMZ7T9Pm`, 80 câu chép đúng từ code 1.12.0): "tôi thấy ổn rồi, không có vấn đề gì" → mọi câu trong doc coi như đã duyệt:
@@ -505,7 +532,7 @@ Mỗi lần đổi tệp tĩnh: tăng `VER` trong `app.js` **và** `sw.js`, cùn
 
 ```bash
 npm i playwright && npx playwright install chromium   # máy mới; hoặc PW_CHROMIUM=<đường dẫn chrome>
-node test/gas_lt.js                      # luật + Apps Script (449)
+node test/gas_lt.js                      # luật + Apps Script (467)
 cd worker && node test/run_all.mjs       # parity · concurrency · robust · http · live · story · realdata
 node test/ke_core.js                     # "Để B0DY kể về bạn": câu chữ đúng artifact + dữ liệu ngẫu nhiên
 node test/ui_states.js && node test/ui_qc.js && node test/ui_duo.js && node test/ui_live.js && node test/ui_notice.js && node test/ui_smoke.js && node test/ui_sw.js && node test/ui_peak.js && node test/ui_ke.js && node test/ui_pace.js
@@ -541,17 +568,19 @@ node test/ui_tk3d.js all && node test/ui_png.js all && node test/b0b_check.js &&
   (stringValue / pasteData vào ô định dạng TEXT) — đừng dùng USER_ENTERED: '1:2' thành giờ, '2026-10-19' thành ngày.
   Kiểm bằng `userEnteredValue`, không bằng giá trị hiển thị.
 - `Bảng lịch tập`: toàn công thức, 7 cột T2–CN (J2 · L2 · N2 · P2 = buổi · hội viên · khung đầy · chưa đặt). Không gõ tay vào khối lưới.
-  Bố cục 01/11: mỗi khung giờ 5 ô con (một suất coach mỗi ô) · Theo coach 8 ô con / ngày · bảng cờ ẩn AD:AP (cột + 26) cho quy tắc màu.
+  Bố cục 01/11: mỗi khung giờ 5 ô con (một suất coach mỗi ô) · bảng cờ ẩn AD:AP (cột + 26) cho quy tắc màu. 07/12: 15 khung 06–20 liền
+  nhau, không còn dải nghỉ trưa · Theo coach 10 ô con / ngày.
   Ô H2 "Xem tuần" (người dùng chọn ngày, kiểm định ngày — file locale en_US nên gõ "26/10" bị từ chối, bấm đúp chọn trên lịch) → S2 = thứ Hai
   của tuần đó; trống = tuần này (CN vẫn là tuần này). Dựng lại: `python3 tools/bang_lich_tap.py 0 <ra> <số CF> <số hàng> <số cột>`
-  (đếm bằng `spreadsheets.get` **không** kèm `ranges` — có `ranges` thì chỉ trả quy tắc CF chạm vùng đó; 01/11: 8 quy tắc · 168 hàng · 42 cột),
+  (đếm bằng `spreadsheets.get` **không** kèm `ranges` — có `ranges` thì chỉ trả quy tắc CF chạm vùng đó; 01/11: 8 quy tắc · 168 hàng · 42 cột; 07/12: 8 · 186 · 42),
   áp s1 → s2 → s3, rồi ghi lại H2 (s1 xoá hết hàng cũ → mất ngày đang chọn). Kiểm sau khi dựng: đọc J2:P3 · S2:S4 · đầu cột — **đừng** đọc
   lưới bằng `includeGridData` (mask `effectiveValue.errorValue` vẫn trả cả `effectiveValue` → lộ tên hội viên); so lưới với sổ: xuất cả file
   dạng xlsx (Drive `download_file_content`, kết quả tự lưu ra tệp) rồi script so, chỉ in số. Quy tắc CF "Theo coach" ngày đã qua có số hàng
-  trong công thức (`ROW()-99`) → chèn / xoá hàng phía trên thì sửa tay quy tắc đó (hoặc dựng lại).
+  trong công thức (`ROW()-103` từ 07/12) → chèn / xoá hàng phía trên thì sửa tay quy tắc đó (hoặc dựng lại).
 - `Lịch coach` (713): ô tick từng giờ × 7 ngày cho từng coach, chủ studio sửa tay; máy chủ đọc `A1:AD400` (luật đọc: `worker/README.md`).
   Tạo 19/10 bằng `tools/lich_coach.py`, mặc định = luật cũ (T2–T7 đủ, CN trống). Bỏ tick chỉ chặn đặt / đổi mới, buổi đã đặt giữ nguyên.
   31/10: chèn hàng 12:00 vào cả 5 khối (T2–T7 tick, CN trống), vạch nghỉ trưa dưới 12:00. Khối thiếu hàng 12:00 = coach nghỉ 12:00.
+  07/12 (1.14.0): chèn hàng 13:00 vào cả 5 khối (chỉ Quyết tick, T2–CN), bỏ vạch nghỉ trưa. Khối thiếu hàng 13:00 = coach nghỉ 13:00.
 - `_dữ liệu`: Worker ghi ảnh chụp hội viên còn gói (A tên · B tên ngắn · C coach · D còn lại · E hết hạn · F Mã KH · G hiển thị).
 - Kết quả đọc sheet lớn chứa tên → xử lý bằng script, chỉ in số / so khớp.
 
