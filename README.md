@@ -12,6 +12,8 @@ ngày nghỉ trọn ngày thành một khối; coach không có khối trong tab
 Mỗi khung giờ mỗi coach dạy một suất (một khách 1:1, hoặc hai khách gói 1:2 của cùng coach đó); phòng tối đa `Sức chứa` suất (⚙️ 2).
 Gói 1:2 đặt mọi khung như gói 1:1 (1.8.0, chủ studio bỏ luật khung ghép 09 · 11 · 15 · 17 · 19 ngày 01/11), thấy tên gọi bạn cùng coach
 đang chờ, mời được một bạn vào buổi đang chờ, và dời buổi đang chờ vào cặp có sẵn không tính lượt đổi.
+Nhịp gói (bật cho khách thật 05/12): hội viên đặt chậm hơn mức cần để dùng hết gói trước hạn thì thấy thẻ nhắc trên bảng tuần, và được hỏi lại
+khi bấm Đặt lịch lúc còn thiếu buổi; vẫn đặt được số buổi mình chọn.
 Khung giờ: 15 khung liền nhau 06:00 … 20:00, không có giờ nghỉ trưa cố định (1.14.0, chủ studio 07/12: "tất cả các khung giờ đều có thể
 đặt được nếu coach tick chọn" — trước đó 1.7.0 nghỉ trưa 13:00–14:00). Hội viên gói **ban ngày** (cột `Khung giờ`
 của MEMBERS = "Ban ngày"; tên cũ "Thấp điểm" 09:00–15:00 đổi 01/11, máy chủ vẫn nhận) chỉ đặt từ khung 06:00 tới hết khung 16:00 (06:00–17:00) — khung 06 · 07 · 08 ·
@@ -30,6 +32,7 @@ của buổi đã đặt trước đó, nếu có).
 | `qc.js` · `qc.css` · `qc-ke.js` | Chế độ QC (`?qc`): máy chủ giả chạy ngay trong trình duyệt bằng chính mã `worker/src`, dữ liệu giả, không gọi mạng · `qc-ke.js` = câu chuyện giả (Minh Khôi = bộ số artifact, Diệu Linh = dạng khác) |
 | `worker/` | Máy chủ chính: Cloudflare Worker + Durable Object (`b0dy-booking-api`). Xem `worker/README.md` |
 | `backend/LichTuan.gs` | Cùng hợp đồng API trên Apps Script (máy chủ dự phòng); parity test so từng phản hồi với Worker |
+| `docs/nhat-ky.md` | Nhật ký từng bản đã phát hành. Trạng thái đang chạy và luật làm việc ở `CLAUDE.md` |
 | `test/` | Test Playwright (giả máy chủ bằng chính `LichTuan.gs`), test Apps Script, test B0B |
 | `tools/bang_lich_tap.py` | Dựng tab `Bảng lịch tập` theo bảng giờ của trang (requests cho `spreadsheets.batchUpdate`, xem đầu tệp) |
 | `tools/lich_coach.py` | Tạo tab `Lịch coach` (5 khối coach, mặc định T2–T7 tick đủ, CN trống = đúng luật cũ) — chỉ để tạo lần đầu |
@@ -43,16 +46,20 @@ Repo công khai: không có PIN, khoá, số điện thoại hay dữ liệu h�
 
 ## Test
 
+Mức test (chạy bộ nào khi đổi tệp nào) và lệnh chạy đủ bộ: `CLAUDE.md`, mục "Test". Dưới đây là từng bộ kiểm gì.
+
 ```bash
 npm i playwright   # một lần; Chromium có sẵn trong máy test
 node test/gas_lt.js                 # luật + Apps Script
-node test/ui_states.js              # 97 kiểm tra trạng thái giao diện (E01–E12, desktop + mobile)
+node test/ui_states.js              # trạng thái biên trên giao diện (E01–E12, desktop + mobile)
 node test/ui_qc.js                  # chế độ QC: kịch bản, hội viên thử, gây lỗi, không gọi mạng, không chạm bộ nhớ trang thật
 node test/ui_duo.js                 # gói 1:2: nhận lời mời bằng dời trong ngày, Ghép khác ngày, rời cặp tính lượt, từ chối → "Mời bạn khác"
 node test/ui_live.js                # kênh live: người khác đặt → bảng tự cập nhật, ô đang chọn bị lấy, "N người đang xem", nối lại / lui
 node test/ui_notice.js              # thẻ thông báo + tia viền thẻ ghép cặp: chỉ compositor (0 Paint), đi đều liền qua góc, nối pha khi vẽ lại, cửa sổ che → dừng tại chỗ, mặt thẻ thống nhất
 node test/ke_core.js                # "Để B0DY kể về bạn": bộ số artifact ra đúng từng câu + nbsp như artifact, dữ liệu dạng khác / ngẫu nhiên không hỏng
 node test/ui_ke.js                  # thẻ header (kích thước Figma, chấm, gợi ý), hành trình QC từ đầu tới cuối, ảnh PNG, PDF, quay về
+node test/ui_peak.js                # 15 khung 06:00–20:00 + gói Ban ngày: bảng chỉ hiện khung trong gói
+node test/ui_pace.js                # nhịp gói, lịch sử tập giả 5 tuần
 node test/ui_smoke.js && node test/ui_sw.js && node test/ui_tk3d.js all && node test/ui_png.js all && node test/b0b_check.js
 node test/rv_h6_rid_discard.js      # … và các rv_*.js: tái hiện lỗi đã sửa (mất phản hồi, máy dùng chung, 06:00, …)
 node test/rv_find_dynamic.js        # tìm tên gõ tới đâu ra tới đó: tô phần khớp, more, giữ danh sách khi chờ, máy chủ cũ (need: 2)
@@ -71,5 +78,5 @@ Thoát QC (xoá mọi khoá `qc:` / `qcsrv:`). Không nạp được `qc.js` →
 
 ## Deploy trang
 
-Mỗi lần đổi tệp tĩnh: tăng `VER` trong `app.js` **và** `sw.js`, cùng `?v=` trong `index.html` (4 thẻ). Đẩy lên `main`,
+Mỗi lần đổi tệp tĩnh: tăng `VER` trong `app.js` **và** `sw.js`, cùng `?v=` trong `index.html` (5 thẻ) **và** `ke.html` (4 thẻ). Đẩy lên `main`,
 so SHA-256 tệp trên raw.githubusercontent.com với bản đã test.
