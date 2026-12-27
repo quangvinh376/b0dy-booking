@@ -45,7 +45,7 @@ Mục này chỉ giữ trạng thái hiện tại: sửa tại chỗ, không ch�
 
 | Thành phần | Đang chạy |
 |---|---|
-| Trang (`main`) | **1.15.0**, mã `1fc18b9`, live 27/12 12:37 |
+| Trang (`main`) | **1.15.1**, mã `bbd1e59`, live 27/12 13:20 |
 | Worker `b0dy-booking-api` | `worker/src` của `1fc18b9` |
 | Apps Script dự phòng | **V48** = `backend/LichTuan.gs` của `c849bd9`, deployment ID `AKfycbxyoH2Ipok…qGYnqdA`. Số version tính chung cả project |
 | Deployment tập thử (`AKfycbxiZL…`) | Của trang tập thử, không đụng |

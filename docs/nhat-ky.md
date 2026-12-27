@@ -7,14 +7,17 @@ Mỗi lần phát hành, thêm một mục ở đầu danh sách gồm: số b�
 kết quả test · commit, etag Worker, version Apps Script. Viết câu đủ ý, để người đọc sau một tháng vẫn hiểu.
 Repo công khai: luật 1 của `CLAUDE.md` áp dụng cho cả tệp này.
 
-- **1.15.1 · CỬA SỔ NHỊP TẬP TÁCH KHỎI NỀN · LIVE 27/12 @GIO@** (chủ studio 27/12 12:50: "tương phản với nền đang hơi yếu nên khi cửa sổ bật lên, mặc dù
+- **1.15.1 · CỬA SỔ NHỊP TẬP TÁCH KHỎI NỀN · LIVE 27/12 13:20** (chủ studio 27/12 12:50: "tương phản với nền đang hơi yếu nên khi cửa sổ bật lên, mặc dù
   nền đã được blur, nhưng trông nó vẫn đang khá lẫn vào nhau … khiến cho cửa sổ thực sự nổi lên tách ra khỏi nền").
   Chỉ trang, máy chủ không đổi. Màn che sau cửa sổ (`.scrim.toi`, bật trong `scrimOn` khi `WIN.on`) đổi từ giấy 60 % sang mực 55 %, mờ 6 px lên 14 px, bóng
   đổ đậm hơn. Mực 55 % cho nền xám giữa #767676: cửa sổ giấy và cửa sổ mực đều tách khỏi nền chừng 4,3 lần (45 % thì cửa sổ giấy yếu, 68 % thì cửa sổ mực
   chìm). Ngăn kéo và cửa sổ khác giữ màn che sáng. Điện thoại không đổi vì cửa sổ phủ kín màn.
   Test: `ui_win` thêm 2 ca (đo tương phản trên ảnh chụp bốn cạnh cửa sổ · ngăn kéo mở sau đó không dính nền tối). Kết quả: ui_win 135 và mọi bộ
   giao diện khác như 1.15.0 (ui_* 13 bộ, rv_* 23 bộ PASS); máy chủ không đổi tệp nào nên lấy kết quả của 1.15.0.
-  Deploy: @DEPLOY@
+  Deploy: commit `bbd1e59` thẳng lên `main`, Pages success 13:20:17, 8 tệp SHA-256 khớp raw. Kiểm trang thật ở `?qc`: `__lt.ver` 1.15.1, bộ đệm SW `lt-1.15.1` khớp
+  commit, cửa sổ tự mở trên nền `rgba(10,10,10,.55)` mờ 14 px.
+  Trang đang mở sẵn từ trước khi deploy chạy bản cũ tới khi tải lại (chủ studio gặp lúc 12:46 với 1.15.0): nhật ký Worker có `lt_verify` mà không có
+  `lt_pace` đi kèm là bản cũ.
 - **1.15.0 · CỬA SỔ NHỊP TẬP · LIVE 27/12 12:37** (chủ studio 25/12: "ngay khi khách tập chậm đăng nhập vào app booking, ngay lập tức sẽ có 1 UI cửa
   sổ hiện lên để warning về tình hình tập chậm và dư buổi … được mở mỗi lần khách truy cập … nếu tệ hơn thì cửa sổ sẽ cần có sự warning mạnh mẽ hơn
   nữa … nếu khách có cải thiện thì sẽ có sự khích lệ"; 27/12 11:00 duyệt bản mẫu + câu chữ: "vẫn nên dùng từ buổi dư … còn lại tất cả mọi thứ đã ổn
