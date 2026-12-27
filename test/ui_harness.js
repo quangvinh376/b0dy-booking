@@ -100,7 +100,19 @@ function backend(nowMs, opt) {
   t.rows = () => t.log.rows.slice(4).filter(r => r[1]);
   return t;
 }
+/* đồng hồ trang = đồng hồ máy chủ giả. Lệch quá 7 ngày thì trang bỏ độ lệch đã lưu (lt_skew) và lấy giờ thật khi tải lại: chạy test sau
+   ngày của kịch bản > 60 ngày là mã nhớ máy bị coi là hết hạn, > 7 ngày là sang tuần khác. Chỉ dời Date (không dùng clock.install: nó giả cả
+   performance) */
+async function syncClock(page, ms) {
+  await page.addInitScript(off => {
+    const RD = Date, rnow = RD.now.bind(RD);
+    function FD(...a) { return new.target ? (a.length ? new RD(...a) : new RD(rnow() + off)) : new RD(rnow() + off).toString(); }
+    FD.prototype = RD.prototype; FD.now = () => rnow() + off; FD.UTC = RD.UTC; FD.parse = RD.parse;
+    window.Date = FD;
+  }, ms - Date.now());
+}
 async function attach(page, t) {
+  await syncClock(page, t.clock.now);
   /* kênh live (1.2.0): máy chủ live giả cho trang mở với ?live (không có ?live trang local không nối — app.js · LIVE_ORIGIN) —
      chào {t:'hi', n:1}, trả 'pong'; test đẩy tin bằng t.liveSend(m) ·
      t.liveRefuse = true → đóng ngay khi nối (như Worker cũ không có /live) · t.liveConns / t.liveUrls: số lần / địa chỉ trang nối */
@@ -134,4 +146,4 @@ function cors() { return { 'Access-Control-Allow-Origin': '*', 'Access-Control-A
 
 /* dòng SESSION LOG bịa (nhịp gói): ngày dạng ô ngày của BA, khớp hội viên theo tên */
 const mark = (iso, name, coach, kind, st) => ['', '', d(iso), '', '', coach, '', name, '', kind || '1:1', '', st || 'Đã tập', '', '', '', 0];
-module.exports = { startServer, backend, attach, vn, API, ROOT, mark };
+module.exports = { startServer, backend, attach, syncClock, vn, API, ROOT, mark };

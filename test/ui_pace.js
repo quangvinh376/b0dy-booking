@@ -59,6 +59,14 @@ async function login(t, q, pin) {
   await page.focus('#pin');
   await page.keyboard.type(pin);
   await page.locator(t.desk ? '#vgo' : '#vgoM').click();
+  if (pin === '1515' || pin === '1616') t.win = await shutWin(page);
+}
+/** khách chậm: cửa sổ nhịp tập (27/12) mở ngay sau khi đăng nhập → ghi lại tiêu đề rồi đóng (cửa sổ có bộ kiểm riêng: ui_win.js) */
+async function shutWin(page) {
+  await page.waitForFunction(() => window.__lt.win.on, null, { timeout: 5000 });
+  const h = await page.evaluate(() => document.querySelector('#nwT').textContent.replace(/\u00a0/g, ' '));
+  await page.keyboard.press('Escape'); await page.waitForFunction(() => document.querySelector('#nw').hidden, null, { timeout: 3000 });
+  return h;
 }
 async function signOut(page) {
   await page.evaluate(() => { [localStorage, sessionStorage].forEach(s => Object.keys(s).filter(k => k.indexOf('qc:') === 0 && k !== 'qc:lt_dev').forEach(k => s.removeItem(k))); });
@@ -344,7 +352,7 @@ async function others(browser, server) {
 /* trang thật (không ?qc) — nhịp gói BẬT cho khách thật (05/12) · máy chủ = Apps Script giả (LichTuan.gs thật): kiểm trọn vòng phía dự phòng.
    Hoàng Đức Nam (901): còn 10 buổi, hạn 21.11, chưa tập buổi nào trong 28 ngày.
    (a) CN 18.10: 34 ngày tới hạn → cần 2 (2 buổi mỗi tuần dư 0,29 → 0; làm tròn lên cũ ra 3) → thẻ, chọn 2 "đúng nhịp", gửi luôn, phiếu không còn dòng.
-   (b) CN 01.11: 20 ngày tới hạn → cần 3 (3 buổi dư 1,43 → 1) · giữ 2 buổi dư 4 → bấm Đặt hỏi, đóng rồi bấm lại vẫn hỏi, "Vẫn đặt 2 buổi" mới gửi. */
+   (b) CN 01.11: 20 ngày tới hạn → máy chủ gửi 3 (dư 1,43, dưới 2), trang nói 4 (27/12: ít nhất để dư 0, như cửa sổ nhịp tập) · giữ 2 buổi dư 4 → bấm Đặt hỏi, đóng rồi bấm lại vẫn hỏi, "Vẫn đặt 2 buổi" mới gửi. */
 async function live(browser, server, mobile) {
   console.log('\n== trang thật (không ?qc) · nhịp gói bật · Apps Script · ' + (mobile ? 'mobile 393 × 852' : 'desktop 1440 × 900') + ' ==');
   for (const [day, cut] of [['2026-10-18', 'a'], ['2026-11-01', 'b']]) {
@@ -382,13 +390,13 @@ async function live(browser, server, mobile) {
       ok('a: sổ (Apps Script) có đúng 2 dòng của Đức Nam', be.rows().filter(x => x[2] === 'B901DY' || x.indexOf('B901DY') >= 0).length === 2, be.rows().length);
     } else {
       ok('b: Apps Script gửi pace {rate 0, days 28, need 3, over 10, left 10, rest 20}', got.length > 0 && JSON.stringify(got[0]) === JSON.stringify({ rate: 0, days: 28, need: 3, over: 10, left: 10, rest: 20 }), got[0]);
-      ok('b: thẻ "Bạn cần đặt tối thiểu 3 buổi để tập đúng hạn"', n && /^Bạn cần đặt tối thiểu 3 buổi để tập đúng hạn/.test(n.t), n);
+      ok('b: thẻ "Bạn cần đặt tối thiểu 4 buổi để tập đúng hạn" (3 buổi còn dư 1)', n && /^Bạn cần đặt tối thiểu 4 buổi để tập đúng hạn/.test(n.t), n);
       await pick(t, '2026-11-03', 19); await pick(t, '2026-11-05', 19); await sleep(500);
       const cta = () => page.locator(mobile ? '#ctaM' : '#cta').click();
       await cta(); await sleep(800);
       let q = await ask(t);
-      ok('b: bấm Đặt 2 / 3 buổi → hỏi · "Nếu chỉ tập 2 buổi mỗi tuần, đến 21.11 gói của bạn sẽ hết hạn với 4 buổi dư." · "Chọn thêm 1 buổi|Vẫn đặt 2 buổi"',
-         q.open && q.n === 0 && q.t === 'Bạn cần đặt tối thiểu 3 buổi để tập đúng hạn.' && q.b === 'Nếu chỉ tập 2 buổi mỗi tuần, đến 21.11 gói của bạn sẽ hết hạn với 4 buổi dư.' && q.btns === 'Chọn thêm 1 buổi|Vẫn đặt 2 buổi' && q.chart, q);
+      ok('b: bấm Đặt 2 / 4 buổi → hỏi · "Nếu chỉ tập 2 buổi mỗi tuần, đến 21.11 gói của bạn sẽ hết hạn với 4 buổi dư." · "Chọn thêm 2 buổi|Vẫn đặt 2 buổi"',
+         q.open && q.n === 0 && q.t === 'Bạn cần đặt tối thiểu 4 buổi để tập đúng hạn.' && q.b === 'Nếu chỉ tập 2 buổi mỗi tuần, đến 21.11 gói của bạn sẽ hết hạn với 4 buổi dư.' && q.btns === 'Chọn thêm 2 buổi|Vẫn đặt 2 buổi' && q.chart, q);
       await closeAsk(t); await sleep(600);
       await cta(); await sleep(800);
       q = await ask(t);
@@ -396,7 +404,7 @@ async function live(browser, server, mobile) {
       await page.locator((mobile ? '#sheet' : '#drawer') + ' [data-a="pcgo"]').click();
       await page.waitForSelector('.pg-tk'); await sleep(900);
       const r = await page.evaluate(() => ({ n: window.__lt.S.st.mine.sessions.length, ln: ((document.querySelector('#prLine .prl') || {}).textContent || '').replace(/\u00a0/g, ' ') }));
-      ok('b: "Vẫn đặt 2 buổi" → gửi 2 buổi · phiếu "Thêm 1 buổi để đúng nhịp"', r.n === 2 && r.ln === 'Thêm 1 buổi để đúng nhịp' && be.rows().length === 2, [r, be.rows().length]);
+      ok('b: "Vẫn đặt 2 buổi" → gửi 2 buổi · phiếu "Thêm 2 buổi để đúng nhịp"', r.n === 2 && r.ln === 'Thêm 2 buổi để đúng nhịp' && be.rows().length === 2, [r, be.rows().length]);
     }
     ok(cut + ': 0 lỗi console', errs.length === 0, errs);
     await ctx.close();

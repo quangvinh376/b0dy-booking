@@ -9,7 +9,7 @@ Máy chủ của trang **booking.b0dy.studio**, thay cho Apps Script để mọi
 | 30 người bấm cùng lúc lúc 06:00 | xếp hàng từng người | trả lời tức thì, gom thành 1–2 lệnh ghi, không bao giờ quá sức chứa (4 suất coach/khung), không coach nào hai suất một khung |
 | Google chậm / lỗi khi ghi | báo lỗi, hội viên bấm lại | vẫn nhận đặt lịch; nhật ký tự ghi lên sổ khi Google ổn lại |
 
-**Hợp đồng API giống hệt `backend/LichTuan.gs`** (`lt_ping` · `lt_boot` · `lt_find` · `lt_verify` · `lt_book` · `lt_change` · `lt_invite` · `lt_decline`, cùng trường, cùng mã lỗi; riêng `lt_ping` có thêm 4 trường tình trạng, xem dưới). Riêng Worker: `lt_story` ("Để B0DY kể về bạn", 1.9.0). Trang web chỉ đổi một hằng số URL. Sổ **"Sổ đặt lịch"** trên Google Sheets vẫn là nguồn sự thật: anh sửa tay vẫn được, và Apps Script vẫn dùng lại được làm đường lùi (dòng ghi ra giống hệt từng ô).
+**Hợp đồng API giống hệt `backend/LichTuan.gs`** (`lt_ping` · `lt_boot` · `lt_find` · `lt_verify` · `lt_book` · `lt_change` · `lt_invite` · `lt_decline`, cùng trường, cùng mã lỗi; riêng `lt_ping` có thêm 4 trường tình trạng, xem dưới). Riêng Worker: `lt_story` ("Để B0DY kể về bạn", 1.9.0), `lt_pace` · `lt_pace_seen` (cửa sổ nhịp tập, 1.15.0). Trang web chỉ đổi một hằng số URL. Sổ **"Sổ đặt lịch"** trên Google Sheets vẫn là nguồn sự thật: anh sửa tay vẫn được, và Apps Script vẫn dùng lại được làm đường lùi (dòng ghi ra giống hệt từng ô).
 
 ## Cách chạy
 
@@ -64,6 +64,13 @@ Máy chủ của trang **booking.b0dy.studio**, thay cho Apps Script để mọi
     Tối đa 20 dòng mời + từ chối / hội viên / tuần (`qua_luot_moi`). Bảng lịch tập lọc "Đã đặt" nên không hiện các dòng này.
   - State của khách 1:2 thêm `duo: {duoHours, wait, pairs, invOut, invIn, peers}` — chỉ **tên gọi** của khách 1:2 cùng coach, `peers`
     mang id (HMAC), không bao giờ có Mã KH / SĐT. Khách 1:1 không có `duo`.
+- **Cửa sổ nhịp tập** (1.15.0, 27/12; chỉ Worker, Apps Script dự phòng trả `unknown_action` → trang không mở cửa sổ; `core.js` · `paceWin` / `paceSeen`):
+  `lt_pace {tok, dev}` → `{ok: true, win: null | {kind, over, left, rest, wk, n, still, since?, prev?, did?}}`, `win: null` = không mở. Mở khi dư dự
+  kiến ≥ 2 buổi (cùng phép tính với thẻ nhịp gói, `paceCalc`). `lt_pace_seen` gọi khi cửa sổ đã hiện: máy chủ tự tính lại rồi ghi mốc, không nhận số
+  nào từ trình duyệt. Mốc `p:<id băm>` = `{exp, cur: {d, over, left}, prev, last}` nằm trong storage của DO, không chạm Google Sheets; gia hạn / đổi gói
+  (đổi ngày hết hạn hoặc số buổi còn lại tăng) → coi như lần đầu; quá `LT.WIN_KEEP` 120 ngày thì `purge` xoá. `kind`: `first` · `worse` / `same` chỉ so
+  với lần xem cách ≥ `LT.WIN_GAP` 5 ngày · `better` báo ngay từ hôm sau · `ok` (hết dư) hiện một lần. `worse` / `better` phải cùng chiều với nhịp tập từ
+  lần trước, để tuần cũ trượt khỏi cửa sổ 28 ngày không làm đảo kết luận. Tập tối đa 4 buổi mỗi tuần cũng không bớt được buổi dư nào → không mở.
 - **"Để B0DY kể về bạn"** (1.9.0, 09/11 — chỉ Worker; Apps Script dự phòng chưa có, trả `unknown_action` → trang không hiện thẻ. Trang 1.9.1 chỉ gọi ở chế độ QC — `KE_LIVE = false`, chờ chủ studio chốt thời điểm kể):
   `lt_story {tok, dev}` → `{ok: true, story: null | {...}}`. Đọc tab **"Kể về bạn"** của file Lịch tập tuần (`LT.STORY`): hàng 1 tiêu đề,
   từ hàng 2 mỗi hàng một hội viên — **A Mã KH · B phiên bản · C cập nhật · D dữ liệu JSON** (một ô ≤ 50.000 ký tự). Chỉ trả câu chuyện của

@@ -58,7 +58,9 @@ Mục này chỉ giữ trạng thái hiện tại: sửa tại chỗ, không ch�
   ngày cũng tính một lần, "Ghép" vào nhóm 1:2 thì không tính.
 - Gói Ban ngày: khung 06:00 … 16:00. Gói 1:2: mọi khung như 1:1.
 - Sức chứa 5 suất / khung, đọc từ ô BA `⚙️ 2`!C27. `LT.CAP` = 4 chỉ là dự phòng khi không đọc được ô đó.
-- Nhịp gói đã bật cho khách thật (`PACE_LIVE = true`).
+- Nhịp gói đã bật cho khách thật (`PACE_LIVE = true`). "Cần" trên trang = số buổi mỗi tuần ít nhất để hết hạn không dư buổi nào (`paceNeed`, 27/12).
+- Cửa sổ nhịp tập (1.15.0): khách tập chậm (dư dự kiến từ 2 buổi) vào trang là cửa sổ mở. Máy chủ quyết định và nhớ lần xem trước (`paceWin`,
+  mốc `p:` trong storage của DO), chỉ Worker có, Apps Script dự phòng không có. Luật ở `worker/README.md`.
 
 **Quyết định của chủ studio còn hiệu lực:**
 
@@ -66,6 +68,7 @@ Mục này chỉ giữ trạng thái hiện tại: sửa tại chỗ, không ch�
 - Hành trình "Để B0DY kể về bạn" chỉ chạy ở `?qc` (`KE_LIVE = false`). Chỉ bật khi chủ studio chốt lúc kể; khi đó cần thêm tab "Kể về bạn"
   thật trong file Lịch tập tuần.
 - "Giờ A–B" theo cách nói của chủ studio nghĩa là khung bắt đầu B vẫn đặt được, không phải buổi phải kết thúc trước B.
+- Số buổi không kịp tập gọi là **"buổi dư"** trên mọi chỗ khách thấy (chủ studio chốt 27/12), không thay bằng "buổi sẽ mất".
 - B0B là linh vật đứng ngoài giao diện: không gắn chữ hay số lên B0B.
 - `Bảng lịch tập` đếm hội viên theo Mã KH thô của sổ, hai hợp đồng đếm riêng. Giữ nguyên.
 - `Sổ đặt lịch` tuần 43 (19–24/10) có 120 dòng mô phỏng, mã `mophong43-…`. Nhật ký không ghi đã xoá hay chưa: đừng tính chúng vào số liệu.
@@ -109,7 +112,7 @@ Mỗi lần đổi tệp tĩnh: tăng `VER` trong `app.js` **và** `sw.js`, cùn
 | Đổi | Chạy khi đang sửa |
 |---|---|
 | `worker/src/*`, `backend/LichTuan.gs` | `gas_lt` · `worker/test/run_all.mjs` |
-| `app.js`, `app.css`, `index.html` | `ui_states` + bộ của phần vừa sửa: `ui_duo` (1:2) · `ui_live` (kênh live) · `ui_notice` (thông báo, tia viền) · `ui_peak` (Ban ngày, lưới) · `ui_pace` (nhịp gói) |
+| `app.js`, `app.css`, `index.html` | `ui_states` + bộ của phần vừa sửa: `ui_duo` (1:2) · `ui_live` (kênh live) · `ui_notice` (thông báo, tia viền) · `ui_peak` (Ban ngày, lưới) · `ui_pace` (nhịp gói) · `ui_win` (cửa sổ nhịp tập; chạy từng phần `A` … `E`) |
 | `qc.js`, `qc.css` | `ui_qc` |
 | `ke*`, `qc-ke.js` | `ke_core` · `ui_ke` |
 | `tk3d.js` | `ui_tk3d` · `ui_png` · `rv_tilt` |
@@ -121,9 +124,9 @@ Mỗi lần đổi tệp tĩnh: tăng `VER` trong `app.js` **và** `sw.js`, cùn
 ```bash
 npm i playwright && npx playwright install chromium   # máy mới; hoặc PW_CHROMIUM=<đường dẫn chrome>
 node test/gas_lt.js                      # luật + Apps Script (467)
-cd worker && node test/run_all.mjs       # parity · concurrency · robust · http · live · story · realdata
+cd worker && node test/run_all.mjs       # parity · concurrency · robust · http · live · story · pace_win · realdata
 node test/ke_core.js                     # "Để B0DY kể về bạn": câu chữ đúng artifact + dữ liệu ngẫu nhiên
-node test/ui_states.js && node test/ui_qc.js && node test/ui_duo.js && node test/ui_live.js && node test/ui_notice.js && node test/ui_smoke.js && node test/ui_sw.js && node test/ui_peak.js && node test/ui_ke.js && node test/ui_pace.js
+node test/ui_states.js && node test/ui_qc.js && node test/ui_duo.js && node test/ui_live.js && node test/ui_notice.js && node test/ui_smoke.js && node test/ui_sw.js && node test/ui_peak.js && node test/ui_ke.js && node test/ui_pace.js && node test/ui_win.js
 node test/ui_tk3d.js all && node test/ui_png.js all && node test/b0b_check.js && for f in test/rv_*.js; do node $f; done
 ```
 

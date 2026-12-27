@@ -11,7 +11,7 @@
 'use strict';
 const { chromium } = require('playwright');
 const fs = require('fs');
-const { startServer, backend, attach, vn, API } = require('./ui_harness');
+const { startServer, backend, attach, syncClock, vn, API } = require('./ui_harness');
 
 const EXE = require('./pw_exe');
 const ARGS = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
@@ -26,7 +26,7 @@ async function until(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 < (
 async function open(browser, server, mobile) {
   const ctx = await browser.newContext(Object.assign(mobile ? { viewport: { width: 393, height: 852 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }
                                                             : { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 }, { acceptDownloads: true }));
-  const page = await ctx.newPage();
+  const page = await ctx.newPage(); await syncClock(page, vn('2026-10-18', '20:15'));   /* mã nhớ máy của bảng QC sống 60 ngày kể từ 18/10; ke.html so với giờ máy */
   const t = { page, ctx, errs: [], hits: 0, desk: !mobile };
   page.on('pageerror', e => t.errs.push('pageerror: ' + e.message));
   page.on('console', m => { if (m.type() === 'error' || /Content Security Policy|Refused to/.test(m.text())) t.errs.push(m.type() + ': ' + m.text()); });
@@ -299,7 +299,7 @@ async function gate(browser, server) {
     ss: Object.keys(sessionStorage).filter(k => /ke_/.test(k)) }));
   ok('trang thật: đã xác minh, ke-core có nạp, nhưng KHÔNG hỏi lt_story · không thẻ · không gợi ý · không lưu gì của hành trình',
      g.ke && !g.chip && !g.hint && g.ss.length === 0 && t.calls.indexOf('lt_story') < 0 && t.calls.indexOf('lt_verify') >= 0, Object.assign(g, { calls: t.calls }));
-  ok('trang thật: VER 1.14.0 · 0 lỗi console', g.ver === '1.14.0' && errs.length === 0, [g.ver, errs]);
+  ok('trang thật: VER 1.15.0 · 0 lỗi console', g.ver === '1.15.0' && errs.length === 0, [g.ver, errs]);
   await ctx.close();
 }
 

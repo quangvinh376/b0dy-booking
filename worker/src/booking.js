@@ -517,6 +517,7 @@ export class BookingCore {
       if (a === 'lt_invite') return await this.apiInvite(p, now);
       if (a === 'lt_decline') return await this.apiDecline(p, now);
       if (a === 'lt_story') return await this.apiStory(p, now);
+      if (a === 'lt_pace' || a === 'lt_pace_seen') return await this.apiPace(p, now, a === 'lt_pace_seen');
       return { ok: false, error: 'unknown_action', now: now };
     } catch (e) {
       return { ok: false, error: 'loi_he_thong', detail: msg(e), now: now };
@@ -631,6 +632,27 @@ export class BookingCore {
       this.storyCache = { at: this.now(), rows: rows };
       return rows;
     });
+  }
+
+  /**
+   * Cửa sổ nhịp tập: lt_pace trả dữ liệu để mở (win: null = không mở) · lt_pace_seen ghi mốc khi cửa sổ đã thật sự hiện ra trên máy khách.
+   * Lượt ghi tự tính lại từ dữ liệu của máy chủ, không nhận con số nào từ trình duyệt; gọi lặp trong ngày ra cùng một mốc (C.paceSeen).
+   * Mốc nằm riêng trong storage của DO, khoá là id đã băm của hội viên ("p:" + idOf): không chạm sổ, bảng lịch tập hay BA.
+   */
+  async apiPace(p, now, seen) {
+    const sg = await this.signer(), t = p.tok ? await sg.tokRead(p.tok, p.dev, now) : null;
+    if (!t) return { ok: false, error: 'het_phien', now: now };
+    const ctx = C.weekCtx(now), ba = await this.getBA(), list = this.persons(ctx, ba), me = C.findPerson(list, t.k);
+    if (!me) return { ok: false, error: 'het_goi', now: now };
+    const key = 'p:' + await sg.idOf(me.key), rec = (await this.storage.get(key)) || null;
+    const mk = await this.getMarksData(), w = C.paceWin(ctx, me, C.marksFrom(mk.cols, C.winDays(ctx, rec)), rec);
+    if (!seen) return { ok: true, now: now, win: w };
+    if (w) {
+      const n = C.paceSeen(ctx, me, w, rec);
+      if (!n) await this.storage.delete(key);
+      else if (JSON.stringify(n) !== JSON.stringify(rec)) await this.storage.put(key, n);
+    }
+    return { ok: true, now: now };
   }
 
   /** Dựng state cho một hội viên (lượt XEM). */
@@ -1015,6 +1037,10 @@ export class BookingCore {
       all.forEach((v, k) => { if (!v || v.exp <= now) dead.push(k); });
       for (let i = 0; i < dead.length; i += 128) await this.storage.delete(dead.slice(i, i + 128));
       dead.forEach(k => this.cache.delete(k.slice(2)));
+      /* mốc cửa sổ nhịp tập của khách lâu không mở app: quá LT.WIN_KEEP ngày thì bỏ (lần mở sau coi như lần đầu) */
+      const old = C.addDays(C.weekCtx(now).today, -LT.WIN_KEEP), pw = [];
+      (await this.storage.list({ prefix: 'p:' })).forEach((v, k) => { if (!v || !(v.last >= old)) pw.push(k); });
+      for (let i = 0; i < pw.length; i += 128) await this.storage.delete(pw.slice(i, i + 128));
     } catch (e) { /* không quan trọng */ }
   }
 }

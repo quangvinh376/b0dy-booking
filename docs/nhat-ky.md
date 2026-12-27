@@ -7,6 +7,30 @@ Mỗi lần phát hành, thêm một mục ở đầu danh sách gồm: số b�
 kết quả test · commit, etag Worker, version Apps Script. Viết câu đủ ý, để người đọc sau một tháng vẫn hiểu.
 Repo công khai: luật 1 của `CLAUDE.md` áp dụng cho cả tệp này.
 
+- **1.15.0 · CỬA SỔ NHỊP TẬP · LIVE 27/12 ~@GIO@** (chủ studio 25/12: "ngay khi khách tập chậm đăng nhập vào app booking, ngay lập tức sẽ có 1 UI cửa
+  sổ hiện lên để warning về tình hình tập chậm và dư buổi … được mở mỗi lần khách truy cập … nếu tệ hơn thì cửa sổ sẽ cần có sự warning mạnh mẽ hơn
+  nữa … nếu khách có cải thiện thì sẽ có sự khích lệ"; 27/12 11:00 duyệt bản mẫu + câu chữ: "vẫn nên dùng từ buổi dư … còn lại tất cả mọi thứ đã ổn
+  thỏa … code và đẩy lên bản live asap").
+  Trang: `#nw` + khối "CỬA SỔ NHỊP TẬP" trong `app.js`, `.nw*` trong `app.css`. Khung = số buổi còn lại, phần Mực = buổi dư nếu giữ nhịp 28 ngày
+  qua, B0B đứng trên mặt mực. Bốn mức: Hơi chậm (dư dưới 25 % số buổi còn lại) · Chậm (25 – 60 %) · Quá chậm (trên 60 %) · Không kịp nữa (tập 4
+  buổi mỗi tuần vẫn dư ≥ 2). Năm tình huống: lần đầu · dư thêm · y như lần trước · bớt dư · hết dư (báo một lần). Hàng "mỗi tuần cần tập" chọn sẵn số
+  buổi ít nhất để dư bằng 0, chạm số khác thì mực chạy theo. Nút chính: Đặt lịch / Thêm N buổi / Xem lịch tuần này. Mở khi đăng nhập, khi mở lại
+  trang, khi quay lại tab sau 30 phút; mở lại trong ngày thì đứng yên ở kết quả. Không mở khi: đã đặt đủ buổi cần của tuần (trừ tin vui), đang chọn dở
+  ô lịch, có lệnh chờ gửi, máy chủ trả lời muộn hơn 6 giây, mất mạng. Đóng thì thu về thẻ nhịp gói.
+  Máy chủ (chỉ Worker): `lt_pace` · `lt_pace_seen`, mốc lần xem trước nằm trong storage của DO (`p:`), không ghi Google Sheets. Apps Script dự phòng
+  không đổi (V48), chạy đường đó thì không có cửa sổ.
+  Đổi kèm để hai nơi nói cùng một số: "cần" của thẻ nhịp gói, lời hỏi khi bấm Đặt và dòng "Thêm N buổi để đúng nhịp" nay là số buổi ít nhất để KHÔNG dư
+  buổi nào (`paceNeed`), trước là để dư dưới 2.
+  Đo trên dữ liệu thật (chỉ đếm, 25/12): 19 khách sẽ thấy cửa sổ, chia theo bốn mức 6 · 5 · 3 · 5. Đổi cách tính "cần" chỉ đụng 1 khách (bậc 2, 6 → 7,
+  chỉ là thang biểu đồ).
+  Bẫy đã gặp: lớp CSS ngắn `.pw` trùng dòng giờ của thẻ mời tập cùng 1:2 (giờ biến mất khỏi thẻ), nên đổi hết sang `nw…`; `ui_win` nay so tên lớp
+  của cửa sổ với toàn bộ `app.css`. Số "Còn N buổi" phải lấy từ `me.left`, không lấy số tính từ đầu tuần.
+  Khung test: từ 17/12 (60 ngày sau kịch bản 18/10) mã nhớ máy trong test bị coi là hết hạn, nên `ui_states` E11, `rv_exports`, `ui_ke` trượt cả trên mã
+  1.14.0. `ui_harness.js` · `syncClock` giữ đồng hồ trang bằng đồng hồ máy chủ giả; `attach`, `rv_common.open2` và `ui_ke` dùng chung.
+  Test: `pace_win` 58 (mới) · `gas_lt` 467 · parity 520 · concurrency 37 · robust 86 · http 13 · live 25 · story 37 · realdata 17 · `ke_core` 3115 ·
+  `ui_win` 133 (mới, A – E) · ui_pace 140 · ui_states 121 · ui_qc 84 · ui_duo 48 · ui_live 28 · ui_notice 110 · ui_smoke 24 · ui_sw 8 · ui_peak 75 ·
+  ui_ke 126 · ui_tk3d 81 · ui_png 95 · rv_* PASS (b0b.js không đổi → không chạy `b0b_check`).
+  Deploy (Worker trước, trang sau): @DEPLOY@
 - **1.14.0 · MỞ KHUNG 13:00, BỎ GIỜ NGHỈ TRƯA — LIVE 07/12 ~00:58** (chủ studio 07/12 00:04: "ý tôi là khung 13:00 - 14:00 / nói chung
   là tất cả các khung giờ đều có thể đặt được nếu coach tick chọn, không còn giờ nghỉ trưa nữa" + lời 06/12 22:26 "để mặc định các coach
   còn lại đều nghỉ … chỉ riêng Quyết tick nhận khách"). Máy chủ (`core.js` · `LichTuan.gs`, parity): `LT.SLOTS` 06 … 20 liền nhau = **15

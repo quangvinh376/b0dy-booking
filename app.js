@@ -9,7 +9,7 @@
 'use strict';
 
 /* ============================== CẤU HÌNH ============================== */
-var VER = '1.14.0';
+var VER = '1.15.0';
 var API_URL = 'https://b0dy-booking-api.little-bonus-1d87.workers.dev/';
 var API_SLOW = false;                 /* true khi chạy Apps Script (chậm hơn nhiều) → nới thời gian chờ */
 /* kênh live: Worker chỉ nhận từ trang thật (ALLOW_ORIGINS) → trang chạy chỗ khác (test trên máy) không nối, khỏi gõ cửa máy chủ thật.
@@ -398,7 +398,7 @@ function bobSlot(page) { var slot = page && page.querySelector('.bob-slot'); if 
    Không chen vào logic đặt lịch: đọc trạng thái S 8 lần / giây + nghe sự kiện DOM ở cấp document. Lỗi ở đây không bao giờ lan ra trang. */
 var BB = { v: '', from: '', nres: -1, rkey: '', first: '', pin: -1, perr: '', picks: null, chg: '', ready: false, send: false, sec: -1, hov: null, hovT: 0, notice: '', toast: false, sheet: false, tk: '' };
 function bobEmit(type, data) {
-  if (BOB.fb || !window.B0B || typeof window.B0B.emit !== 'function') return;
+  if (WIN.on || BOB.fb || !window.B0B || typeof window.B0B.emit !== 'function') return;   /* cửa sổ nhịp tập đang mở: B0B của cửa sổ chỉ theo cửa sổ */
   try { window.B0B.emit(type, data || {}); } catch (e) { /* B0B không bao giờ được làm hỏng trang */ }
 }
 var BBC = null;
@@ -740,6 +740,7 @@ function mbarSize() { var b = $('#mbar'); $('#app').style.setProperty('--mbh', (
 function go(view, dir, op) {
   op = op || {};
   closeSheet(true); closeDrawer(true);
+  if (WIN.on && (view !== S.view || (view !== 'book' && view !== 'ticket'))) winClose(true);   /* làm mới ngầm vẽ lại đúng màn cũ thì cửa sổ vẫn mở */
   if (op.morph && view === 'ticket' && S.view === 'ticket' && S.page && S.page.isConnected) { morphTicket(op); return; }
   var prev = S.view; S.view = view;
   var r = VIEWS[view](op);
@@ -1645,7 +1646,7 @@ function verify() {
       TOK.set(r.tok, r.tokExp, remember);
       S.st = cleanSt(r); saveSt(); S.pin = ''; S.net = false; LS.del('lt_lock');
       bobReact('nod');
-      routeAuthed('fwd'); return;
+      routeAuthed('fwd'); WIN.fresh = true; winAsk(); return;
     }
     var e = r && r.error;
     if (e === 'sai_ma') { S.pin = ''; S.pinErr = 'Chưa đúng. Còn ' + r.left + ' lần thử.'; var i = $('#pin'); if (i) i.value = ''; renderPins(); shake($('#pins')); tempMood('doubt', 2.4); return; }
@@ -2160,14 +2161,26 @@ function inviteNotice() {
 }
 /* ============================== NHỊP GÓI (chủ studio chốt 04/12) ==============================
    Máy chủ (paceOf · ltPaceOf_) trả `pace` khi khách đang tập chậm hơn nhịp cần để dùng hết buổi trước hạn (dư dự kiến ≥ 2 buổi):
-   {rate: nhịp 28 ngày (Đã tập + Vắng) · days: số ngày tính nhịp (14–28) · need: buổi mỗi tuần ÍT NHẤT để dư dưới 2 (05/12) · over: buổi
+   {rate: nhịp 28 ngày (Đã tập + Vắng) · days: số ngày tính nhịp (14–28) · need: buổi mỗi tuần ÍT NHẤT để dư dưới 2 (05/12;
+   trang tính lại thành ít nhất để KHÔNG dư — paceNeed) · over: buổi
    dư nếu giữ nhịp · left · rest: còn bao nhiêu buổi / bao nhiêu ngày tới hạn · overMax: có = bậc 2 (tập tối đa WMAX buổi mỗi tuần vẫn dư ≥ 2)}. Trang nói một con số đúng lúc chọn lịch tuần: thẻ thông báo trên bảng đặt (sau lời
    mời, ngày nghỉ, gói hết hạn, gói bắt đầu, đặt muộn) mang một hàng biểu đồ — chấm = nhịp, vạch = cần, vòng = số buổi đang chọn (chạy theo
    từng lần chọn), khoảng Acid = phần còn thiếu. Chọn đủ → "Tuần này N buổi, đúng nhịp". Phiếu (bậc 1): "Thêm N buổi để đúng nhịp" →
    luồng Thêm buổi. Bậc 2 chỉ nêu con số, không có nút. Không có lời khen, không "nhắn coach".
    Bật cho khách thật 05/12 (chủ studio duyệt bản QC 1.10.2: "tiến hành cập nhật lên bản live"). PACE_LIVE false = chỉ chế độ QC (?qc). */
 var PACE_LIVE = true, PACE = { w: -1 };
-function paceSt() { var p = (QC || PACE_LIVE) && S.st ? S.st.pace : null; return p && p.need > 0 && S.st.me && S.st.me.exp ? p : null; }
+function paceSt() {
+  var p = (QC || PACE_LIVE) && S.st ? S.st.pace : null; if (!(p && p.need > 0 && S.st.me && S.st.me.exp)) return null;
+  if (p.rest > 0 && p.left > 0) p = Object.assign({}, p, { need: paceNeed(p) });
+  return p;
+}
+/* "cần" (27/12, cùng cách tính với cửa sổ nhịp tập): số buổi mỗi tuần ÍT NHẤT để hết hạn không dư buổi nào (máy chủ gửi "cần" theo dư dưới 2).
+   Tập WMAX buổi mỗi tuần mà còn dư đúng 1 thì cần = WMAX. Bậc 2 (vẫn dư ≥ 2) thì vượt WMAX, chỉ để vẽ thang biểu đồ. */
+function paceNeed(p) {
+  var k = WMIN, at = function (x) { return Math.round(p.left - x * p.rest / 7); };
+  while (at(k) > 0 && (k < WMAX || p.overMax !== undefined)) k++;
+  return k;
+}
 /* số buổi của tuần đang so với "cần": bảng đặt = đang chọn (+ đã đặt khi thêm buổi) · phiếu = đã đặt */
 function paceCount() { var st = S.st; if (!st) return 0; return S.view === 'book' ? (S.addMode ? st.mine.sessions.length : 0) + S.picks.length : st.mine.sessions.length; }
 /* nhịp hiện ra làm tròn XUỐNG 1 số lẻ: máy chủ bảo đảm nhịp < cần, làm tròn lên có thể ra đúng "cần" (2,95 → 3) — thẻ tự mâu thuẫn */
@@ -2268,10 +2281,10 @@ function paceLineHTML() {
 /* lời nhắc lần 2 (chủ studio 04/12 14:39: khách vẫn chọn ít hơn "cần" thì không có gì nhắc lại): bấm Đặt / Thêm khi tuần này còn dưới
    "cần" (bậc 2: dưới WMAX) mà còn chọn thêm được → hỏi trước khi gửi, nêu số buổi dư nếu giữ số buổi này mỗi tuần (máy chủ gửi left ·
    rest): "Chọn thêm N buổi" (chính) · "Vẫn đặt k buổi". Hỏi MỖI LẦN bấm Đặt khi còn thiếu (chủ studio 04/12 23:23: đóng cửa sổ rồi bấm
-   Đặt lại mà gửi luôn là không hợp lý) — chỉ "Vẫn đặt k buổi" mới gửi. Máy chủ tính "cần" = ít nhất để dư dưới 2 → dưới "cần" thì giữ số
-   buổi này luôn dư ≥ 2 (PACE_ASK chỉ là chốt an toàn khi máy chủ cũ còn gửi "cần" làm tròn lên).
+   Đặt lại mà gửi luôn là không hợp lý) — chỉ "Vẫn đặt k buổi" mới gửi. "Cần" (paceNeed) = ít nhất để không dư buổi nào → dưới "cần" thì
+   giữ số buổi này luôn dư ≥ 1 (PACE_ASK).
    Desktop: ngăn kéo phải có màn che · mobile: cửa sổ chi tiết có biểu đồ. */
-var PACE_ASK = 2;
+var PACE_ASK = 1;
 LS.del('lt_pcq');   /* 1.10.1 nhớ "đã hỏi tuần này" trên máy — bỏ từ 1.10.2 */
 function paceAsk() {
   var p = paceSt(); if (!p || !(p.rest > 0) || !(p.left > 0)) return null;
@@ -3620,7 +3633,7 @@ function scrimOn(on) {
 /* ngăn kéo / cửa sổ đang mở: trang phía sau inert (Tab không ra khỏi cửa sổ, trình đọc màn hình không đọc trang sau) */
 function appInert() {
   var sh = $('#sheet'), d = $('#drawer');
-  $('#app').inert = !!((!sh.hidden && sh.classList.contains('on')) || (!d.hidden && d.classList.contains('on')));
+  $('#app').inert = !!(WIN.on || (!sh.hidden && sh.classList.contains('on')) || (!d.hidden && d.classList.contains('on')));
   try { beamHold($('#app').inert); } catch (e) { /* hào quang là trang trí: không bao giờ chặn mở / đóng cửa sổ */ }
 }
 function openDrawer() {
@@ -3680,6 +3693,327 @@ function closeSheet(instant) {
   function end() { if (!drag) return; drag = false; sh.classList.remove('drag'); var v = dy / Math.max(1, performance.now() - t0); if (dy > 90 || v > .6) closeSheet(); else sh.style.transform = ''; }
   sh.addEventListener('pointerup', end); sh.addEventListener('pointercancel', end);
 })();
+
+/* ============================== CỬA SỔ NHỊP TẬP (chủ studio duyệt bản mẫu + câu chữ 27/12) ==============================
+   Khách đang tập chậm mở trang → cửa sổ "mực dâng": khung = số buổi còn lại, phần Mực = số buổi dư nếu giữ nhịp cũ, B0B đứng trên mặt mực.
+   Máy chủ (lt_pace · worker/src/core.js · paceWin) quyết định có mở không và so với lần xem trước; trang tính mức độ, câu chữ, hình.
+     · mức: Hơi chậm (dư dưới 25 % số buổi còn lại) · Chậm (25–60 %) · Quá chậm (trên 60 %) · Không kịp nữa (tập WMAX buổi mỗi tuần vẫn dư ≥ 2)
+     · kind: first · worse · same · better · ok (hết dư, hiện một lần) · still: hôm nay đã mở rồi → đứng yên ở kết quả, không diễn lại
+   Mở mỗi lần vào trang (đăng nhập, mở lại, quay lại tab sau ≥ WIN_AWAY), chỉ trên bảng đặt chưa chọn gì hoặc phiếu thường, không che việc
+   đang làm (lệnh chờ gửi, ngăn kéo đang mở). Đã đặt đủ số buổi cần của tuần → không mở, trừ tin vui chưa báo.
+   Không có dữ liệu (mất mạng, Apps Script, máy chủ cũ trả unknown_action) → không có cửa sổ, trang như trước. Lỗi ở đây không chạm tới đặt lịch. */
+var WIN_LATE = 6000, WIN_AWAY = 30 * 60e3, WIN_IN = 420, NBSP = '\u00a0';
+var WIN = { on: false, d: null, q: 0, t0: 0, fresh: false, away: 0, openT: 0, m: null, k: 0, pv: false, y: 0, H: 0, lim: 0, tagA: 0, tagB: 0, raf: 0, end: null, tm: [], bob: null, back: null };
+var WIN_KIND = { first: 1, worse: 1, same: 1, better: 1, ok: 1 };
+/* hỏi máy chủ; trả lời muộn / của phiên khác thì bỏ */
+function winAsk() {
+  var tok = TOK.get(), q = ++WIN.q;
+  WIN.d = null; WIN.t0 = Date.now();
+  if (API_SLOW || !tok) return;
+  call('lt_pace', { tok: tok }).then(function (r) {
+    if (q !== WIN.q || tok !== TOK.get()) return;
+    WIN.d = r && r.ok ? r.win || null : null;
+    winTry();
+  }, function () { /* không có dữ liệu thì không có cửa sổ */ });
+}
+/* đủ hai thứ: dữ liệu cửa sổ + state vừa lấy từ máy chủ (không mở theo bản lưu trên máy, có thể đã cũ) */
+function winTry() {
+  var d = WIN.d;
+  if (!d || !WIN.fresh || WIN.on) return;
+  if (document.visibilityState !== 'visible') return;                     /* tab đang ẩn: giữ lại, hiện ra rồi mới mở */
+  var m = Date.now() - WIN.t0 > WIN_LATE || !winOk() ? null : winModel(d);
+  if (!m) { WIN.d = null; return; }
+  clearTimeout(WIN.openT);
+  WIN.openT = setTimeout(function () {                                    /* chờ màn dưới vào xong */
+    if (WIN.d !== d || WIN.on) return;
+    WIN.d = null;
+    m = winOk() && winModel(d);                                           /* tính lại: khách có thể vừa chọn buổi / state vừa đổi */
+    if (m) try { winOpen(m); } catch (e) { winClose(true); }
+  }, WIN_IN);
+}
+function winOk() {
+  if (!S.st || !S.st.me || !S.st.me.exp || S.sending || S.pending || S.st.week.phase === 'before' || openModal()) return false;
+  return S.view === 'book' ? !S.addMode && !S.picks.length : S.view === 'ticket' && S.tkVariant === 'home';
+}
+/** Số liệu + câu chữ của cửa sổ; null = không mở. */
+function winModel(d) {
+  /* L = số buổi còn từ đầu tuần đang đặt (gồm buổi tuần này đã tập), chỉ để tính · T = số buổi còn đúng như mọi chỗ khác trên trang, để hiện */
+  var L = +d.left, R = +d.rest, T = Math.min(L, +S.st.me.left > 0 ? +S.st.me.left : L), over = Math.min(T, Math.round(+d.over)), ks = [], k;
+  if (!WIN_KIND[d.kind] || !(L > 0) || !(R > 0) || !(over >= 0) || !(d.wk >= 2) || !(d.n >= 0)) return null;
+  if (d.kind !== 'first' && (!(d.prev >= 0) || !/^\d{4}-\d\d-\d\d$/.test(d.since) || !(d.did >= 0))) return null;
+  var at = function (x) { return Math.max(0, Math.min(T, Math.round(L - x * R / 7))); };
+  for (k = WMIN; k <= WMAX; k++) ks.push(k);
+  var hit = ks.filter(function (x) { return at(x) === 0; })[0];           /* chọn sẵn: ít buổi nhất mỗi tuần để số buổi dư bằng 0 */
+  var m = { c: d.kind, left: T, calc: L, wk: R / 7, over: over, at: at, ks: ks, pick: hit || WMAX, late: !hit, still: !!d.still, exp: S.st.me.exp, prev: null };
+  if (m.c === 'ok' && (m.late || over)) return null;
+  var have = S.view === 'ticket' ? S.st.mine.sessions.length : 0;
+  if (have >= m.pick && (m.still || (m.c !== 'better' && m.c !== 'ok'))) return null;
+  var r = over / T;
+  m.lv = at(WMAX) >= 2 ? 3 : r > .6 ? 2 : r >= .25 ? 1 : 0;
+  winText(m, d);
+  m.dark = m.c !== 'ok' && (m.lv >= 2 || (m.c === 'worse' && m.lv === 1)) && !(m.c === 'better' && m.lv === 2);   /* tiến bộ: chân màn sáng lại trước khi hết chậm */
+  return m;
+}
+/* "_" giữ một cụm nghĩa trên cùng một dòng */
+function giu(t) { return t.replace(/_/g, NBSP); }
+function winB(n) { return n + NBSP + 'buổi'; }
+function winLoss(v) {
+  var f = Math.floor(v), d = v - f;
+  return d < .15 ? winB(f) : d <= .6 ? 'hơn ' + winB(f) : d < .85 ? 'gần ' + winB(f + 1) : winB(f + 1);
+}
+/* câu chữ chủ studio duyệt 27/12. Buổi chưa mất thật thì không viết như đã bị trừ: "sẽ mất", "hụt mất", "không kịp tập", "giữ lại được";
+   số buổi gọi là "buổi dư". Tiêu đề = chuyện đang xảy ra · số lớn = dư bao nhiêu · câu dưới = vì sao, còn cách nào. Mỗi ý nói một lần. */
+function winText(m, d) {
+  var c = m.c, lv = m.lv, n = d.n, x = Math.abs(m.over - d.prev), save = m.over - m.at(WMAX);
+  var keep = giu((lv ? 'Nhưng_nếu' : 'Nếu') + '_tập dày_lên từ_tuần_này, bạn_vẫn giữ_lại_được ') + winB(save) + '.';
+  if (c === 'first') {
+    var none = n === 0, wk = d.wk + NBSP + 'tuần qua bạn ';
+    m.h = giu(none && d.wk > 2 ? 'Lâu_rồi chưa_thấy_bạn đi_tập.' : ['Dạo này bạn tập hơi thưa.', 'Cứ_đà_này, bạn_không_kịp tập_hết_gói.',
+      'Cứ_đà_này, bạn_sẽ_mất ' + (m.over / m.left >= .85 ? 'gần_hết.' : 'quá_nửa.'), 'Bạn_không_kịp tập_hết_gói nữa_rồi.'][lv]);
+    if (lv === 0 && !m.at(WMAX)) m.s = wk + 'tập được ' + winB(n) + ', ' + giu('thêm_chút_nữa là_kịp.');
+    else {
+      var v = m.over / m.wk, w = 1; while (v * w < .75 && w < 9) w++;
+      m.s = wk + (none ? giu('chưa_tập_buổi_nào') : (lv ? 'mới ' : '') + 'tập được ' + winB(n)) + '. ' +
+        (lv === 3 || lv === 0 ? keep : giu(w > 1 ? 'Tính_ra_cứ ' + w + '_tuần bạn hụt_mất ' : 'Tính_ra_mỗi_tuần bạn hụt_mất ') + winLoss(v * w) + '.');
+    }
+    m.mood = ['curious', 'doubt', 'worry', 'alert'][lv];
+    return;
+  }
+  var since = 'Từ hôm ' + ddmm(d.since) + ' đến giờ bạn ';
+  m.prev = Math.round(d.prev);
+  if (c === 'worse') {
+    m.h = lv > 1 ? 'Càng để lâu, càng mất nhiều.' : 'Lại thêm ' + winB(x) + ' không kịp tập.';
+    m.s = since + (d.did ? 'mới tập được ' + winB(d.did) : giu('chưa_tập_buổi_nào')) + (lv > 1 ? ', lại thêm ' + winB(x) + ' không kịp tập.' : '.');
+    m.mood = lv > 1 ? 'alert' : 'worry';
+  } else if (c === 'same') {
+    m.h = giu('Vẫn_y_như lần_trước.');
+    m.s = since + 'tập được ' + winB(d.did) + ', chỉ vừa đủ để không mất thêm.'; m.mood = 'doubt';
+  } else if (c === 'better') {
+    /* giữ nhịp từ lần trước tới hạn thì còn dư mấy buổi (ít nhất tính trên một tuần, không vượt mức tối đa mỗi tuần) */
+    var days = Math.max(7, Math.round((dayMs(isoOf(now())) - dayMs(d.since)) / DAY)), end = m.at(Math.min(WMAX, d.did * 7 / days));
+    m.h = 'Bạn vừa giữ lại được ' + winB(x) + '.';
+    m.s = since + 'đã tập được ' + winB(d.did) + '. ' + (end <= 0 ? giu('Cứ chăm thế này là không_mất buổi_nào_nữa.') : m.late ? giu('Cứ chăm thế này thì còn giữ_được_thêm.') : 'Thêm chút nữa là kịp.');
+    m.mood = 'proud';
+  } else {
+    m.h = 'Giờ thì kịp rồi.';
+    m.s = since + 'đã tập được ' + winB(d.did) + '. Cứ giữ mỗi tuần ' + winB(m.pick) + ' là được.'; m.mood = 'done';
+  }
+}
+/* câu trả lời khi khách chạm thử một nhịp khác */
+function winTrial(m, k) {
+  var n = m.at(k), early = Math.floor(m.wk - m.calc / k), each = 'Mỗi tuần tập ' + winB(k);
+  if (n === 0) return ['Thế này là kịp.', k > m.pick && early > 0 ? each + ' thì tập hết gói trước hạn ' + early + NBSP + 'tuần.' : each + giu(' là không_mất_buổi_nào.')];
+  if (n > m.over) return ['Thế này càng không kịp.', each + ' thì dư tới ' + winB(n) + '.'];
+  if (k === WMAX) return ['Thế này là mất ít nhất.', each + ' thì chỉ còn dư ' + winB(n) + '.'];
+  return ['Thế này vẫn không kịp.', each + ' thì vẫn dư ' + winB(n) + '.'];
+}
+/* nút chính theo việc làm được ngay trên màn dưới: bảng đặt → chọn lịch · phiếu còn thiếu → Thêm buổi · không thêm được nữa → xem lịch */
+function winAct(k) {
+  var st = S.st, n, can;
+  if (S.view === 'book') { can = Math.min(st.limits.max, freeDays(leadBook()).length); return { go: '', t: k <= can ? 'Đặt lịch ' + winB(k) : 'Đặt lịch tuần này' }; }
+  var skip = {}; st.mine.sessions.forEach(function (x) { skip[x.date] = 1; });
+  n = k - st.mine.sessions.length; can = Math.min(st.limits.add, freeDays(leadBook(), skip).length);
+  return n > 0 && can > 0 ? { go: 'goadd', t: 'Thêm ' + winB(Math.min(n, can)) } : { go: '', t: 'Xem lịch tuần này' };
+}
+function winLay(m, id) {
+  return '<span class="nw-top">Còn ' + m.left + ' buổi</span><h2 class="nw-hd"' + (id ? ' id="nwT" tabindex="-1"' : '') + '>' + esc(m.h) + '</h2>' +
+    '<div class="nw-num" aria-hidden="true"><b>0</b><span></span></div>';
+}
+function winOpen(m) {
+  var w = $('#nw'), book = S.view === 'book';
+  clearTimeout(w._t); winStop();
+  WIN.m = m; WIN.k = m.pick; WIN.pv = false; WIN.on = true; WIN.back = document.activeElement;
+  w.className = 'nw'; w.style.clipPath = '';
+  w.innerHTML = '<div class="nw-ves" data-a="winskip"><i class="nw-band"></i><div class="nw-la">' + winLay(m, 1) + '</div><div class="nw-la nw-lb" aria-hidden="true">' + winLay(m, 0) + '</div>' +
+      '<i class="nw-prev"></i><span class="nw-mk"></span><span class="nw-plus" aria-hidden="true"></span><div class="nw-bob" aria-hidden="true"></div>' +
+      '<button class="nw-x" type="button" data-a="winx" aria-label="Đóng">' + ico('close') + '</button></div>' +
+    '<div class="nw-pan"><p class="sr" id="nwN">' + esc(m.over + ' buổi dư khi hết hạn ' + ddmm(m.exp) + '.') + '</p><p class="nw-say" id="nwS">' + esc(m.s) + '</p>' +
+      (m.c === 'ok' ? '' : '<div class="nw-ask"><span id="nwQ"></span><div class="nw-seg" role="group" aria-labelledby="nwQ">' +
+        m.ks.map(function (k) { return '<button type="button" data-a="wink" data-k="' + k + '" aria-pressed="false">' + winB(k) + '</button>'; }).join('') + '</div></div>') +
+      '<button class="nw-cta" type="button" data-a="wingo"><span></span>' + ico('right') + '</button><p class="sr" id="nwV" aria-live="polite"></p></div>';
+  w.hidden = false; w._book = book;
+  scrimOn(true); appInert(); winCta(); winBob(true);
+  winTag(false); winFit();
+  if (m.still || rm()) winRest();
+  else { winPut(m.prev === null ? 0 : m.prev); if (m.prev === null) winTag(isoOf(now())); winMood('observe'); }
+  void w.offsetWidth; w.classList.add('on');
+  var h = $('#nwT'); setTimeout(function () { if (WIN.m === m && WIN.on) try { h.focus({ preventScroll: true }); } catch (e) { h.focus(); } }, 40);
+  if (!m.still && !rm()) winPlay(m);
+  var tok = TOK.get(); if (tok) call('lt_pace_seen', { tok: tok }).catch(function () { /* lần mở sau coi như chưa xem */ });
+}
+/* hình ở kết quả cuối, không chuyển động (mở lại trong ngày · giảm chuyển động · chạm để bỏ qua) */
+function winRest() {
+  var m = WIN.m; winTag(false); winPut(m.over);
+  if (m.prev !== null) winMark(m.prev, 'lần trước ' + m.prev);
+  winDone();
+}
+function winDone() {
+  var m = WIN.m, w = $('#nw'); if (!m) return;
+  winMood(m.mood); w.classList.toggle('dark', m.dark);
+  if (m.prev !== null && m.prev > m.over) w.classList.add('band');
+  if (winPlus()) { w.querySelector('.nw-plus').textContent = '+' + (m.over - m.prev); w.classList.add('plus'); }
+}
+/* "+N" nằm trong phần Mực ngay dưới mặt; mực quá thấp thì thôi (tiêu đề đã nói con số đó) */
+function winPlus() { return WIN.m.c === 'worse' && !WIN.pv && WIN.H - winTop(WIN.m.over) >= 36; }
+function winLater(f, ms) { WIN.tm.push(setTimeout(f, ms)); }
+function winPlay(m) {
+  var w = $('#nw'), t0 = dayMs(isoOf(now())), t1 = dayMs(m.exp);
+  if (m.prev === null) {
+    /* lần đầu: tua thời gian từ hôm nay tới ngày hết hạn, mỗi tuần mực dâng một nấc */
+    var W = Math.max(1, Math.round(m.wk)), mid = false;
+    winLater(function () {
+      winRun([1300, 1900, 2600, 2400][m.lv], function (p) {
+        var x = p * W, i = Math.floor(x), q = p >= 1 ? 1 : (i + 1 - Math.pow(1 - (x - i), 3)) / W;
+        winPut(m.over * q); winTag(p >= 1 ? false : isoOf(t0 + (t1 - t0) * p));
+        if (p > .45 && m.lv > 0 && !mid) { mid = true; winMood('curious'); }
+      }, winDone);
+    }, 580);
+    return;
+  }
+  winLater(function () { winMark(m.prev, 'lần trước ' + m.prev); }, 380);
+  if (m.c === 'same') { winLater(function () { winRun(1500, function (p) { winPut(m.over - Math.sin(p * Math.PI) * .9); }, winDone); }, 880); return; }
+  winLater(function () {
+    var d = Math.abs(m.over - m.prev), up = m.c === 'worse', n = Math.min(d, 8);
+    if (!up) w.classList.add('band');
+    winRun(500 + n * 260, function (p) {
+      var x = p * n, i = Math.floor(x), q = !up ? EIO(p) : p >= 1 ? 1 : (i + 1 - Math.pow(1 - (x - i), 3)) / n;
+      winPut(m.prev + (m.over - m.prev) * q);
+    }, winDone);
+  }, 1080);
+}
+/* một vòng rAF riêng; WIN.end() = nhảy ngay tới kết quả */
+function winRun(ms, f, done) {
+  cancelAnimationFrame(WIN.raf);
+  WIN.end = function () { cancelAnimationFrame(WIN.raf); WIN.end = null; f(1); if (done) done(); };
+  if (rm()) { WIN.end(); return; }
+  var t0 = performance.now();
+  var step = function (t) { var p = clamp((t - t0) / ms, 0, 1); if (!WIN.end) return; if (p >= 1) { WIN.end(); return; } f(p); WIN.raf = requestAnimationFrame(step); };
+  WIN.raf = requestAnimationFrame(step);
+}
+function winStop() { WIN.tm.forEach(clearTimeout); WIN.tm = []; cancelAnimationFrame(WIN.raf); WIN.end = null; }
+/* ---- hình: v = số buổi dư đang hiện, mặt mực = v / số buổi còn lại. Mặt mực không bao giờ chạm tiêu đề: màn thấp thì co cả thang ---- */
+function winFit() {
+  var w = $('#nw'), v = w.querySelector('.nw-ves'), h = w.querySelector('.nw-hd'), x = w.querySelector('.nw-x'), b = w.querySelector('.nw-bob');
+  WIN.H = v.clientHeight; WIN.W = v.clientWidth;
+  WIN.lim = Math.max(h.offsetTop + h.offsetHeight + 14, x.offsetTop + x.offsetHeight + b.offsetHeight);
+  if (WIN.lim > WIN.H * .8) WIN.lim = WIN.H * .8;
+  var n = w.querySelector('.nw-num'), t = n.querySelector('span');
+  WIN.tagA = n.offsetTop + t.offsetTop - 4; WIN.tagB = WIN.tagA + t.offsetHeight + 5;   /* dải của dòng chữ dưới số lớn */
+}
+function winTop(v) {
+  var m = WIN.m, H = WIN.H, max = Math.max(m.over, m.prev || 0, WIN.pv ? m.at(WIN.k) : 0, 1);
+  if (v <= 0) return H;
+  var at = function (x) { return x <= 0 ? H : Math.max(WIN.lim, H * (1 - Math.max(.05, x / m.left * Math.min(1, (H - WIN.lim) / (H * max / m.left))))); };
+  /* mực dừng ở số nguyên: không dừng cắt ngang dòng chữ dưới số lớn, lệch lên / xuống mép gần hơn (vài px). Giữa hai số nguyên thì nội suy, mực chạy vẫn liền */
+  var off = function (x) { var y = at(x); return y > WIN.tagA && y < WIN.tagB ? (y - WIN.tagA < WIN.tagB - y ? WIN.tagA : WIN.tagB) - y : 0; };
+  var a = Math.floor(v), f = v - a;
+  return at(v) + (f ? off(a) * (1 - f) + off(a + 1) * f : off(a));
+}
+function winPut(v) {
+  WIN.y = v;
+  var w = $('#nw'), m = WIN.m, y = winTop(v), n = String(Math.round(v)), px = y.toFixed(1) + 'px';
+  w.querySelector('.nw-lb').style.clipPath = 'inset(' + px + ' 0 0 0)';
+  w.querySelector('.nw-bob').style.transform = 'translateY(' + px + ')';
+  w.querySelector('.nw-plus').style.transform = 'translateY(' + px + ')';
+  $$('.nw-num b', w).forEach(function (e) { if (e.textContent !== n) e.textContent = n; });
+  if (m.prev !== null && m.prev > m.over && !WIN.pv) { var p = winTop(m.prev); w.querySelector('.nw-band').style.transform = 'translateY(' + p.toFixed(1) + 'px) scaleY(' + (Math.max(0, y - p) / 100).toFixed(4) + ')'; }
+}
+/* dòng dưới số lớn: đang tua ngày thì ghi ngày đang tua, tới nơi thì ghi ngày hết hạn */
+function winTag(iso) {
+  var t = iso ? 'buổi dư đến ' + ddmm(iso) : 'buổi dư khi hết hạn ' + ddmm(WIN.m.exp);
+  $$('.nw-num span', $('#nw')).forEach(function (e) { if (e.textContent !== t) e.textContent = t; });
+}
+/* vạch "lần trước" / "hiện tại": đặt chữ ở chỗ không đè số lớn, tiêu đề, B0B, nút đóng */
+function winMark(v, txt) {
+  var w = $('#nw'), m = WIN.m, y = winTop(v), goal = WIN.pv ? m.at(WIN.k) : m.over, yo = winTop(goal), eq = v === goal;
+  var ln = w.querySelector('.nw-prev'), mk = w.querySelector('.nw-mk'), o = w.querySelector('.nw-ves').getBoundingClientRect();
+  mk.textContent = txt;
+  var b = w.querySelector('.nw-la .nw-num b'), was = b.textContent; b.textContent = String(goal);
+  var box = function (e) { var r = e.getBoundingClientRect(); return { l: r.left - o.left, t: r.top - o.top, r: r.right - o.left, b: r.bottom - o.top }; };
+  var nb = box(b), W = WIN.W, bw = w.querySelector('.nw-bob').offsetWidth, br = W - parseFloat(getComputedStyle(w.querySelector('.nw-bob')).right);
+  var obs = [nb, box(w.querySelector('.nw-la .nw-num span')), box(w.querySelector('.nw-la .nw-hd')), box(w.querySelector('.nw-x')), { l: br - bw - 6, r: br + 6, t: yo - bw, b: yo }];
+  b.textContent = was;
+  if (winPlus()) obs.push({ l: W - 70, r: W, t: yo + 8, b: yo + 36 });
+  /* thử lần lượt: cạnh B0B, sát mép phải, cạnh số lớn × ngay trên / dưới vạch, trên / dưới cả vạch lẫn mặt mực, trên dòng chữ dưới số lớn;
+     lấy chỗ ít đè nhất, gần vạch nhất */
+  var mw = mk.offsetWidth, mh = mk.offsetHeight, up = y - 6 - mh, best = null;
+  [W - 24 - mw, br - bw - 14 - mw, nb.r + 12].forEach(function (l, i) {
+    (eq ? [up, y + 6] : [y + 6, up]).concat([Math.min(y, yo) - 6 - mh, Math.max(y, yo) + 6, obs[1].t - 4 - mh]).forEach(function (tp, j) {
+      var q = { l: l, r: l + mw, t: tp, b: tp + mh }, bad = [.2, 0, .4][i] + j * .1 + Math.max(0, Math.abs(tp + mh / 2 - y) - 14) * .5;
+      obs.forEach(function (x) { bad += Math.max(0, Math.min(q.r, x.r) - Math.max(q.l, x.l)) * Math.max(0, Math.min(q.b, x.b) - Math.max(q.t, x.t)); });
+      if (q.t < 0 || q.b > WIN.H || q.l < 0 || q.r > W) bad += 4000;
+      if (yo > q.t - 2 && yo < q.b + 2) bad += 1000;                      /* chữ nằm vắt qua mặt mực: nửa đen nửa trắng */
+      if (!best || bad < best.bad) best = { q: q, bad: bad };
+    });
+  });
+  mk.style.transform = 'translate(' + best.q.l.toFixed(1) + 'px,' + best.q.t.toFixed(1) + 'px)';
+  mk.classList.toggle('neg', best.q.t >= yo - 1);
+  ln.classList.toggle('neg', y > yo + 1);
+  /* vạch chạy ngang cả khung, trừ khi cắt ngang số lớn */
+  ln.style.left = y > nb.t - 4 && y < nb.b + 34 ? Math.max(nb.r, obs[1].r) + 12 + 'px' : '0px';
+  ln.style.right = winPlus() && y > yo + 8 && y < yo + 36 ? '64px' : '0px';   /* sát mặt mực: chừa chỗ cho "+N" */
+  ln.style.transform = 'translateY(' + y.toFixed(1) + 'px)';
+  WIN.mk = [v, txt]; w.classList.add('mark'); w.classList.toggle('eq', eq);
+}
+function winMood(id) {
+  if (WIN.bob) try { WIN.bob.mood(id); } catch (e) { /* trang trí */ }
+  var i = $('#nw img'); if (i) i.src = 'img/' + ({ proud: 'b0b-chao', done: 'b0b-chao', doubt: 'b0b-nghi', worry: 'b0b-nghi', alert: 'b0b-nghi' }[id] || 'b0b-quan-sat') + '.webp';
+}
+/* B0B riêng của cửa sổ; B0B nền nghỉ vẽ trong lúc cửa sổ mở */
+function winBob(on) {
+  [BOB.d, BOB.m].forEach(function (b) { if (b) try { if (on) b.pause(); else b.resume(); } catch (e) { /* trang trí */ } });
+  if (WIN.bob) { try { WIN.bob.destroy(); } catch (e) { /* trang trí */ } WIN.bob = null; }
+  if (!on) return;
+  var h = $('#nw .nw-bob');
+  if (!BOB.fb && window.B0B && typeof window.B0B.mount === 'function') try { WIN.bob = window.B0B.mount(h, { mood: 'observe', track: true, floor: false, markSide: 'left' }); } catch (e) { WIN.bob = null; }
+  if (!WIN.bob) h.innerHTML = '<img alt="" src="img/b0b-quan-sat.webp" decoding="async">';
+}
+function winCta() {
+  var w = $('#nw'), q = $('#nwQ');
+  w.querySelector('.nw-cta span').textContent = winAct(WIN.k).t;
+  if (q) q.textContent = WIN.pv ? 'Nếu mỗi tuần tập' : WIN.m.late ? 'Để mất ít nhất, mỗi tuần cần tập' : 'Để không mất buổi nào, mỗi tuần cần tập';
+  $$('.nw-seg button', w).forEach(function (b) { b.setAttribute('aria-pressed', String(+b.dataset.k === WIN.k)); });
+}
+/* chọn sẵn chỉ là lời khuyên: số lớn vẫn là số buổi dư theo nhịp hiện tại. Chạm một nhịp thì mực chạy theo nhịp đó, chạm lại thì trở về */
+function winPick(k) {
+  var m = WIN.m, w = $('#nw'); if (!m || !WIN.on) return;
+  if (WIN.end) WIN.end();
+  winStop(); winTag(false);
+  if (WIN.pv && WIN.k === k) { WIN.pv = false; WIN.k = m.pick; } else { WIN.pv = true; WIN.k = k; }
+  winCta(); w.classList.remove('band', 'plus', 'mark');
+  var t = WIN.pv ? winTrial(m, k) : [m.h, m.s], from = WIN.y, to = WIN.pv ? m.at(k) : m.over, s = $('#nwS');
+  $$('.nw-hd', w).forEach(function (e) { e.textContent = t[0]; });
+  if (s.textContent !== t[1]) { s.textContent = t[1]; s.classList.remove('nw-sw'); void s.offsetWidth; s.classList.add('nw-sw'); }
+  $('#nwV').textContent = t[0] + ' ' + t[1];
+  winFit();
+  if (WIN.pv && to !== m.over) winMark(m.over, 'hiện tại ' + m.over); else if (!WIN.pv && m.prev !== null) winMark(m.prev, 'lần trước ' + m.prev);
+  winRun(620, function (p) { winPut(from + (to - from) * EIO(p)); }, function () { if (WIN.pv) winMood(to === 0 ? 'proud' : 'doubt'); else winDone(); });
+}
+/* cho test/ui_win.js: dựng cửa sổ từ dữ liệu bịa ngay trên màn đang mở */
+WIN.show = function (d) { var m; winClose(true); m = winModel(d); if (m) winOpen(m); return m; };
+function winSize() { if (!WIN.on) return; winFit(); winPut(WIN.y); if ($('#nw').classList.contains('mark') && WIN.mk) winMark(WIN.mk[0], WIN.mk[1]); }
+/* đóng: thu về đúng thẻ nhịp gói trên màn dưới (có thì thu, không thì mờ đi) — khách thấy con số nằm lại ở đâu.
+   now = true: gỡ ngay (đổi màn, đăng xuất) */
+function winClose(now) {
+  var w = $('#nw'); if (!WIN.on) return;
+  winStop(); WIN.on = false; WIN.m = null;
+  var tg = now ? null : $$('#mNote .pcm,#floor .nt,#prLine .prl').filter(function (e) { return e.getClientRects().length && (!e.matches('.nt') || e.querySelector('.pc')); })[0], r = tg && tg.getBoundingClientRect(), o = w.getBoundingClientRect();
+  w.classList.remove('on');
+  if (r && r.width && r.bottom > 0 && r.top < window.innerHeight && !rm()) {
+    var c = function (v) { return v.toFixed(1) + 'px'; };
+    w.classList.add('off');
+    /* cửa sổ desktop nhỏ hơn màn: thẻ nằm ngoài khung thì thu về mép gần nhất */
+    var t = clamp(r.top - o.top, 0, o.height), b = clamp(o.bottom - r.bottom, 0, o.height - t), l = clamp(r.left - o.left, 0, o.width), rr = clamp(o.right - r.right, 0, o.width - l);
+    w.style.clipPath = 'inset(' + c(t) + ' ' + c(rr) + ' ' + c(b) + ' ' + c(l) + ' round 4px)';
+  } else w.classList.add('far');
+  scrimOn(false); appInert();
+  var end = function () { if (WIN.on) return; winBob(false); w.hidden = true; w.innerHTML = ''; w.className = 'nw'; w.style.clipPath = ''; };
+  clearTimeout(w._t); if (now || rm()) end(); else w._t = setTimeout(end, 500);
+  if (now) return;
+  var f = WIN.back; WIN.back = null;
+  if (!f || f === document.body || !f.isConnected || f.closest('#nw')) f = S.page && S.page.querySelector('h1[tabindex]');
+  if (f) try { f.focus({ preventScroll: true }); } catch (e) { /* bỏ qua */ }
+}
 
 /* ============================== TOAST ============================== */
 var TOASTT = 0;
@@ -3752,7 +4086,12 @@ var ACT = {
   invsend: function () { if (S.invPick && S.invPick.sel) sendInvite(S.invPick.sel); },
   invcancel: function () { if (S.invPick) sendInvite(''); },
   invok: function (b) { if (DUO.busy || S.sending) return; acceptInvite(b.dataset.d, +b.dataset.h); },
-  invno: function (b) { if (DUO.busy || S.sending) return; closeSheet(true); declineInvite(b.dataset.d, +b.dataset.h); }
+  invno: function (b) { if (DUO.busy || S.sending) return; closeSheet(true); declineInvite(b.dataset.d, +b.dataset.h); },
+  /* cửa sổ nhịp tập */
+  winx: function () { winClose(); },
+  wink: function (b) { winPick(+b.dataset.k); },
+  winskip: function () { if (WIN.pv) { if (WIN.end) WIN.end(); } else if (WIN.on && (WIN.end || WIN.tm.length)) { winStop(); winRest(); } },
+  wingo: function () { if (!WIN.on) return; var a = winAct(WIN.k).go; winClose(); if (a) ACT[a](); }
 };
 function currentChgNotice() {
   if (S.notice) return noticeForErr(S.notice);
@@ -3770,16 +4109,18 @@ document.addEventListener('click', function (e) {
 /* cửa sổ (aria-modal) đang mở: Tab / Shift+Tab xoay vòng trong cửa sổ, không ra trang sau */
 function openModal() {
   var sh = $('#sheet'), d = $('#drawer');
+  if (WIN.on) return $('#nw');
   return !sh.hidden && sh.classList.contains('on') ? sh : !d.hidden && d.classList.contains('on') ? d : null;
 }
 function trapTab(e, m) {
   var f = $$('button:not([disabled]),[href],input:not([disabled]),[tabindex]:not([tabindex="-1"])', m).filter(function (x) { return x.offsetParent !== null; });
   if (!f.length) { e.preventDefault(); return; }
   var a = document.activeElement, first = f[0], last = f[f.length - 1];
-  if (e.shiftKey ? (a === first || !m.contains(a)) : (a === last || !m.contains(a))) { e.preventDefault(); (e.shiftKey ? last : first).focus(); }
+  if (e.shiftKey ? (a === first || f.indexOf(a) < 0) : (a === last || !m.contains(a))) { e.preventDefault(); (e.shiftKey ? last : first).focus(); }
 }
 document.addEventListener('keydown', function (e) {
   if (e.key === 'Tab') { var md = openModal(); if (md) { trapTab(e, md); return; } }
+  if (WIN.on) { if (e.key === 'Escape') winClose(); return; }
   if (e.key === 'Escape') {
     if (!$('#sheet').hidden) { closeSheet(); return; }
     if (!$('#drawer').hidden) { closeDrawer(); return; }
@@ -3792,7 +4133,7 @@ document.addEventListener('keydown', function (e) {
   }
   gridKey(e);
 });
-$('#scrim').addEventListener('click', function () { closeSheet(); closeDrawer(); });
+$('#scrim').addEventListener('click', function () { closeSheet(); closeDrawer(); winClose(); });
 
 /* ============================== LÀM MỚI · KHỞI ĐỘNG ============================== */
 function applyPublic(r) {
@@ -3861,7 +4202,7 @@ function refresh(quiet) {
     if (g !== S.gen || tok !== TOK.get()) { if (S.view === 'loading') setTimeout(function () { refresh(true); }, 0); return; }
     S.lastFetch = Date.now(); S.net = false;
     if (!r || !r.ok) { if (S.view === 'loading') go('fail'); return; }
-    if (r.auth) { applyAuthed(r, quiet); return; }
+    if (r.auth) { applyAuthed(r, quiet); WIN.fresh = true; if (WIN.on) winCta(); else winTry(); return; }
     if (tok || S.st) {
       var keepWho = r.why === 'het_phien' || r.why === 'het_goi';
       bumpGen(); TOK.clear(); S.st = null; S.picks = []; S.addMode = false; S.pending = null; S.notice = null; keReset();
@@ -3963,12 +4304,15 @@ function boot() {
     if (ctx.phase === 'before' || !anyOpen(ctx, now())) go('closed', 'fwd', { instant: true });
     else go('find', 'fwd', { instant: true, noFocus: !desk() });
   } else go('loading', 'fwd', { instant: true });
-  refresh(true);
+  winAsk(); refresh(true);
   liveStart();
   /* làm mới khi quay lại trang · mỗi 2 phút khi đang mở bảng (kênh live thông thì đây chỉ còn là lưới an toàn) */
   document.addEventListener('visibilitychange', function () {
-    if (document.visibilityState !== 'visible') return;
+    if (document.visibilityState !== 'visible') { WIN.away = Date.now(); return; }
     clockTick();
+    /* cửa sổ nhịp tập: rời trang đủ lâu rồi quay lại = một lần vào mới; tải trang lúc tab đang ẩn → giờ mới mở */
+    if (S.st && !WIN.on && WIN.away && Date.now() - WIN.away >= WIN_AWAY) { WIN.fresh = false; winAsk(); }
+    else if (WIN.d) { WIN.t0 = Date.now(); winTry(); }
     if (Date.now() - S.lastFetch > 45000 && !S.sending) refresh(true);
   });
   setInterval(function () {
@@ -3978,7 +4322,7 @@ function boot() {
   }, 30000);
   setInterval(sigWatch, 80);
   try { beamInit(); } catch (e) { /* hào quang là trang trí: lỗi của nó không chặn khởi động trang */ }
-  window.addEventListener('resize', function () { tkFit(); nowLine(); if (S.view === 'ticket') tkPaper(); mbarSize(); });
+  window.addEventListener('resize', function () { winSize(); tkFit(); nowLine(); if (S.view === 'ticket') tkPaper(); mbarSize(); });
   if (window.ResizeObserver) new ResizeObserver(mbarSize).observe($('#mbar'));
   MQ_DESK.addEventListener && MQ_DESK.addEventListener('change', function () { if (S.view === 'ticket') { tkFit(); tkPaper(); } bobSlot(S.page); });
   /* chuẩn bị sẵn ảnh phiếu khi rảnh để nút "Lưu về máy" mở bảng chia sẻ ngay trong cú chạm.
@@ -3988,7 +4332,7 @@ function boot() {
     if (el && !TWS.length && !tkMoving(el) && !TILT.raf && !TILT.drag && PNGC.key !== pngKey()) makePng().catch(function () {});
   }, 4000);
 }
-window.__lt = { S: S, ver: VER, code128B: code128B, why: function (d, h, l) { return why(d, h, l); }, weekCtx: weekCtx, tilt: TILT, tiltKick: function () { tiltKick(); } };
+window.__lt = { S: S, ver: VER, code128B: code128B, why: function (d, h, l) { return why(d, h, l); }, weekCtx: weekCtx, win: WIN, tilt: TILT, tiltKick: function () { tiltKick(); } };
 /* QC: nạp máy chủ giả (qc.js — module) + bảng QC rồi mới khởi động; đặt đồng hồ trang theo đồng hồ giả trước khi vẽ màn đầu.
    Không nạp được thì báo lỗi, KHÔNG bao giờ lui về máy chủ thật. */
 function qcStart() {

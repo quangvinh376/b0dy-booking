@@ -13,7 +13,8 @@ Mỗi khung giờ mỗi coach dạy một suất (một khách 1:1, hoặc hai k
 Gói 1:2 đặt mọi khung như gói 1:1 (1.8.0, chủ studio bỏ luật khung ghép 09 · 11 · 15 · 17 · 19 ngày 01/11), thấy tên gọi bạn cùng coach
 đang chờ, mời được một bạn vào buổi đang chờ, và dời buổi đang chờ vào cặp có sẵn không tính lượt đổi.
 Nhịp gói (bật cho khách thật 05/12): hội viên đặt chậm hơn mức cần để dùng hết gói trước hạn thì thấy thẻ nhắc trên bảng tuần, và được hỏi lại
-khi bấm Đặt lịch lúc còn thiếu buổi; vẫn đặt được số buổi mình chọn.
+khi bấm Đặt lịch lúc còn thiếu buổi; vẫn đặt được số buổi mình chọn. Từ 1.15.0, khách tập chậm vào trang là có **cửa sổ nhịp tập** mở ra: số buổi
+dư hiện thành phần mực dâng trong khung, bốn mức nặng nhẹ, so với lần xem trước (dư thêm, y như cũ, bớt dư, hết dư), chạm thử 2 · 3 · 4 buổi mỗi tuần.
 Khung giờ: 15 khung liền nhau 06:00 … 20:00, không có giờ nghỉ trưa cố định (1.14.0, chủ studio 07/12: "tất cả các khung giờ đều có thể
 đặt được nếu coach tick chọn" — trước đó 1.7.0 nghỉ trưa 13:00–14:00). Hội viên gói **ban ngày** (cột `Khung giờ`
 của MEMBERS = "Ban ngày"; tên cũ "Thấp điểm" 09:00–15:00 đổi 01/11, máy chủ vẫn nhận) chỉ đặt từ khung 06:00 tới hết khung 16:00 (06:00–17:00) — khung 06 · 07 · 08 ·
@@ -60,6 +61,7 @@ node test/ke_core.js                # "Để B0DY kể về bạn": bộ số ar
 node test/ui_ke.js                  # thẻ header (kích thước Figma, chấm, gợi ý), hành trình QC từ đầu tới cuối, ảnh PNG, PDF, quay về
 node test/ui_peak.js                # 15 khung 06:00–20:00 + gói Ban ngày: bảng chỉ hiện khung trong gói
 node test/ui_pace.js                # nhịp gói, lịch sử tập giả 5 tuần
+node test/ui_win.js                 # cửa sổ nhịp tập: A câu chữ · B hình trên 9 cỡ màn · C lúc nào mở · D thao tác · E mã Worker thật
 node test/ui_smoke.js && node test/ui_sw.js && node test/ui_tk3d.js all && node test/ui_png.js all && node test/b0b_check.js
 node test/rv_h6_rid_discard.js      # … và các rv_*.js: tái hiện lỗi đã sửa (mất phản hồi, máy dùng chung, 06:00, …)
 node test/rv_find_dynamic.js        # tìm tên gõ tới đâu ra tới đó: tô phần khớp, more, giữ danh sách khi chờ, máy chủ cũ (need: 2)
