@@ -7,7 +7,7 @@ Mỗi lần phát hành, thêm một mục ở đầu danh sách gồm: số b�
 kết quả test · commit, etag Worker, version Apps Script. Viết câu đủ ý, để người đọc sau một tháng vẫn hiểu.
 Repo công khai: luật 1 của `CLAUDE.md` áp dụng cho cả tệp này.
 
-- **1.15.0 · CỬA SỔ NHỊP TẬP · LIVE 27/12 ~@GIO@** (chủ studio 25/12: "ngay khi khách tập chậm đăng nhập vào app booking, ngay lập tức sẽ có 1 UI cửa
+- **1.15.0 · CỬA SỔ NHỊP TẬP · LIVE 27/12 12:37** (chủ studio 25/12: "ngay khi khách tập chậm đăng nhập vào app booking, ngay lập tức sẽ có 1 UI cửa
   sổ hiện lên để warning về tình hình tập chậm và dư buổi … được mở mỗi lần khách truy cập … nếu tệ hơn thì cửa sổ sẽ cần có sự warning mạnh mẽ hơn
   nữa … nếu khách có cải thiện thì sẽ có sự khích lệ"; 27/12 11:00 duyệt bản mẫu + câu chữ: "vẫn nên dùng từ buổi dư … còn lại tất cả mọi thứ đã ổn
   thỏa … code và đẩy lên bản live asap").
@@ -30,7 +30,14 @@ Repo công khai: luật 1 của `CLAUDE.md` áp dụng cho cả tệp này.
   Test: `pace_win` 58 (mới) · `gas_lt` 467 · parity 520 · concurrency 37 · robust 86 · http 13 · live 25 · story 37 · realdata 17 · `ke_core` 3115 ·
   `ui_win` 133 (mới, A – E) · ui_pace 140 · ui_states 121 · ui_qc 84 · ui_duo 48 · ui_live 28 · ui_notice 110 · ui_smoke 24 · ui_sw 8 · ui_peak 75 ·
   ui_ke 126 · ui_tk3d 81 · ui_png 95 · rv_* PASS (b0b.js không đổi → không chạy `b0b_check`).
-  Deploy (Worker trước, trang sau): @DEPLOY@
+  Deploy (Worker trước, trang sau): commit `1fc18b9` đẩy nhánh `claude/v1-15-0`, 25 tệp SHA-256 khớp raw → Worker qua Claude in Chrome
+  (`tools/worker_deploy_snippet.mjs 1fc18b9`, 7 module SHA khớp) `OK etag=41e87c210f`, 5 binding, cron `* * * * *` → `lt_ping` pending 0, `lastError`
+  rỗng · `lt_pace` · `lt_pace_seen` không mã → `het_phien` · `lt_boot` 7 ngày · `lt_find` 'zqxj' → `[]` · máy đang đăng nhập sẵn: `lt_pace` đọc dữ liệu
+  thật, trả "không mở" (khách tập đúng nhịp) → `main` fast-forward 12:36:58, Pages success 12:37:43. Kiểm trang thật: 7 tệp trong bộ đệm SW
+  `lt-1.15.0` SHA-256 khớp commit, `__lt.ver` 1.15.0, không lỗi console của trang. `?qc` trên tên miền thật, bằng phiên QC lưu sẵn trên máy: cửa sổ tự
+  mở, chạm thử, nút chính, đóng, tải lại trong ngày thì đứng yên, Escape đều đúng.
+  Trong 10 phút đầu sau deploy, trình duyệt có thể giữ `index.html` cũ mà nhận `app.js` mới (GitHub Pages cho nhớ 10 phút): không có `#nw` nên không có cửa
+  sổ, mọi thứ khác chạy đúng.
 - **1.14.0 · MỞ KHUNG 13:00, BỎ GIỜ NGHỈ TRƯA — LIVE 07/12 ~00:58** (chủ studio 07/12 00:04: "ý tôi là khung 13:00 - 14:00 / nói chung
   là tất cả các khung giờ đều có thể đặt được nếu coach tick chọn, không còn giờ nghỉ trưa nữa" + lời 06/12 22:26 "để mặc định các coach
   còn lại đều nghỉ … chỉ riêng Quyết tick nhận khách"). Máy chủ (`core.js` · `LichTuan.gs`, parity): `LT.SLOTS` 06 … 20 liền nhau = **15

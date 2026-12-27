@@ -39,14 +39,14 @@ ID hai file Google Sheets ở `worker/wrangler.jsonc`: `BA_ID` (file BA: MEMBERS
 6. Sau mỗi lần đẩy: xác minh commit bằng hash và SHA-256 từng tệp trên `raw.githubusercontent.com/quangvinh376/b0dy-booking/<commit>/…`.
 7. Chỉ MỘT tiến trình Playwright / Chromium một lúc (máy test nhỏ từng hết RAM).
 
-## Đang ở đâu (07/12/2026)
+## Đang ở đâu (27/12/2026)
 
 Mục này chỉ giữ trạng thái hiện tại: sửa tại chỗ, không chồng thêm lịch sử. Lịch sử ở `docs/nhat-ky.md`.
 
 | Thành phần | Đang chạy |
 |---|---|
-| Trang (`main`) | **1.14.0**, mã `c849bd9`, live 07/12 00:55 |
-| Worker `b0dy-booking-api` | `worker/src` của `c849bd9` |
+| Trang (`main`) | **1.15.0**, mã `1fc18b9`, live 27/12 12:37 |
+| Worker `b0dy-booking-api` | `worker/src` của `1fc18b9` |
 | Apps Script dự phòng | **V48** = `backend/LichTuan.gs` của `c849bd9`, deployment ID `AKfycbxyoH2Ipok…qGYnqdA`. Số version tính chung cả project |
 | Deployment tập thử (`AKfycbxiZL…`) | Của trang tập thử, không đụng |
 | Chế độ QC | `WORLD_V` 12 |
