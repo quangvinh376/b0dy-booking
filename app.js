@@ -9,7 +9,7 @@
 'use strict';
 
 /* ============================== CẤU HÌNH ============================== */
-var VER = '1.15.0';
+var VER = '1.15.1';
 var API_URL = 'https://b0dy-booking-api.little-bonus-1d87.workers.dev/';
 var API_SLOW = false;                 /* true khi chạy Apps Script (chậm hơn nhiều) → nới thời gian chờ */
 /* kênh live: Worker chỉ nhận từ trang thật (ALLOW_ORIGINS) → trang chạy chỗ khác (test trên máy) không nối, khỏi gõ cửa máy chủ thật.
@@ -3627,7 +3627,7 @@ function infoHTML(isSheet) {
 }
 function scrimOn(on) {
   var s = $('#scrim');
-  if (on) { s.hidden = false; void s.offsetWidth; s.classList.add('on'); }
+  if (on) { s.classList.toggle('toi', WIN.on); s.hidden = false; void s.offsetWidth; s.classList.add('on'); }   /* cửa sổ nhịp tập: nền tối */
   else { s.classList.remove('on'); setTimeout(function () { if (!s.classList.contains('on')) s.hidden = true; }, 330); }
 }
 /* ngăn kéo / cửa sổ đang mở: trang phía sau inert (Tab không ra khỏi cửa sổ, trình đọc màn hình không đọc trang sau) */

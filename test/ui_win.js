@@ -258,6 +258,18 @@ async function partC(br, srv) {
   ok('05:59 Chủ Nhật, màn chờ mở đặt → không mở', await t.page.evaluate(() => window.__lt.S.view) === 'closed' && await never(t, 800)); await t.ctx.close();
 }
 
+/* tương phản (WCAG) của màu trung bình một vùng màn hình với Giấy #FAFAFA và Mực #0A0A0A */
+async function contrast(p, clip) {
+  const img = (await p.screenshot({ clip, type: 'png' })).toString('base64');
+  return p.evaluate(async b64 => {
+    const im = new Image(); im.src = 'data:image/png;base64,' + b64; await im.decode();
+    const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const x = c.getContext('2d'); x.drawImage(im, 0, 0);
+    const d = x.getImageData(0, 0, c.width, c.height).data, s = [0, 0, 0]; for (let i = 0; i < d.length; i += 4) for (let j = 0; j < 3; j++) s[j] += d[i + j];
+    const lum = v => { const f = v.map(q => { q /= 255; return q <= .04045 ? q / 12.92 : Math.pow((q + .055) / 1.055, 2.4); }); return .2126 * f[0] + .7152 * f[1] + .0722 * f[2]; };
+    const rgb = s.map(v => v / (d.length / 4)), L = lum(rgb), r = (a, b) => +((Math.max(a, b) + .05) / (Math.min(a, b) + .05)).toFixed(2);
+    return { rgb: rgb.map(Math.round).join(), giay: r(L, lum([250, 250, 250])), muc: r(L, lum([10, 10, 10])) };
+  }, img);
+}
 async function partD(br, srv) {
   console.log('\n== D · thao tác ==');
   const W = win(G[1], 'first');
@@ -271,6 +283,13 @@ async function partD(br, srv) {
     ok(nm + ': tiêu điểm ở tiêu đề cửa sổ, tên + mô tả cho trình đọc', await p.evaluate(() => { const w = document.querySelector('#nw'); return document.activeElement.id === 'nwT' && w.getAttribute('aria-modal') === 'true' && w.getAttribute('aria-labelledby') === 'nwT' && document.querySelector('#nwN').textContent.replace(/\u00a0/g, ' ') === '10 buổi dư khi hết hạn 23.12.' && !!document.querySelector('#nwS').textContent; }));
     const inside = []; for (let i = 0; i < 7; i++) { await p.keyboard.press('Tab'); inside.push(await p.evaluate(() => !!document.activeElement.closest('#nw') && (document.activeElement.dataset.a + (document.activeElement.dataset.k || '')))); }
     ok(nm + ': Tab xoay vòng trong cửa sổ (đóng → 2 · 3 · 4 → nút chính → đóng)', inside.join() === 'winx,wink2,wink3,wink4,wingo,winx,wink2', inside);
+    /* nền sau cửa sổ (chủ studio 27/12: cửa sổ phải tách hẳn khỏi nền): đo trên ảnh chụp, bốn dải sát bốn cạnh cửa sổ */
+    if (desk) {
+      const bx = await p.evaluate(() => { const r = document.querySelector('#nw').getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; }), cr = [];
+      for (const c of [[bx[0] - 26, bx[1], 20, bx[3] - bx[1]], [bx[2] + 6, bx[1], 20, bx[3] - bx[1]], [bx[0], bx[1] - 26, bx[2] - bx[0], 20], [bx[0], bx[3] + 6, bx[2] - bx[0], 20]])
+        cr.push(await contrast(p, { x: c[0], y: c[1], width: c[2], height: c[3] }));
+      ok(nm + ': nền sát bốn cạnh tối hẳn: tương phản ≥ 3 lần với cả cửa sổ giấy lẫn cửa sổ mực', cr.every(x => x.giay >= 3 && x.muc >= 3), cr);
+    }
     await p.evaluate(() => document.querySelector('#nwT').focus()); await p.keyboard.press('Shift+Tab');
     ok(nm + ': Shift+Tab từ tiêu đề → nút cuối, không ra ngoài', await p.evaluate(() => document.activeElement.dataset.a) === 'wingo');
     await p.keyboard.press('ArrowDown'); await p.keyboard.press('5');
@@ -284,6 +303,12 @@ async function partD(br, srv) {
     ok(nm + ': đóng bằng ' + (desk ? 'chạm nền' : 'nút X') + ' → thu về thẻ nhịp gói rồi gỡ', /off/.test(tg) && /inset\((?!0px 0px 0px 0px)/.test(tg) && await p.evaluate(() => document.querySelector('#nw').hidden), tg);
     ok(nm + ': đóng xong tiêu điểm về trang, không rơi vào khoảng trống', await p.evaluate(() => document.activeElement !== document.body && !!document.activeElement.closest('#app')), await p.evaluate(() => document.activeElement.outerHTML.slice(0, 120)));
     ok(nm + ': thẻ nhịp gói dưới nền nói cùng con số ("tối thiểu 3 buổi")', /tối thiểu 3 buổi/.test(sp(await p.evaluate(d => document.querySelector(d ? '#floor .nt-t' : '#mNote .mnt-t').textContent, desk)))); 
+    /* ngăn kéo / cửa sổ khác giữ nền sáng như cũ */
+    if (desk) {
+      await p.locator('[data-a="info"] >> visible=true').first().click(); await sleep(500);
+      ok(nm + ': mở "Gói & luật đặt lịch" sau đó → nền sáng như cũ, không dính nền tối', await p.evaluate(() => { const s = document.querySelector('#scrim'); return s.classList.contains('on') && !s.classList.contains('toi') && getComputedStyle(s).backgroundColor === 'rgba(250, 250, 250, 0.6)'; }));
+      await p.keyboard.press('Escape'); await sleep(500);
+    }
     /* đặt lịch trọn vòng sau khi bấm nút chính */
     await p.reload(); await opened(t); await p.locator('#nw .nw-cta').click(); await sleep(700);
     ok(nm + ': "Đặt lịch 3 buổi" → bảng đặt, chưa chọn gì', await p.evaluate(() => window.__lt.S.view === 'book' && !window.__lt.S.picks.length && document.querySelector('#nw').hidden));

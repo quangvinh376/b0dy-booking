@@ -13,7 +13,7 @@
   --acid:#D4FF00; --acidg:#B1EA00;
   --cham:#2A1FA8; --cam:#FF5B1A;      /* màu chiến dịch "Để B0DY kể về bạn" (thẻ header) */
   --ke:rgba(10,10,10,.10); --ke-manh:rgba(10,10,10,.08); --ke-giay:rgba(250,250,250,.14);
-  --bong-mem:rgba(10,10,10,.09); --bong-cham:rgba(10,10,10,.34); --man-che:rgba(250,250,250,.6);
+  --bong-mem:rgba(10,10,10,.09); --bong-cham:rgba(10,10,10,.34); --man-che:rgba(250,250,250,.6); --man-che-toi:rgba(10,10,10,.55);
   --sans:'SVN-Switzer','Switzer',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif;
   --mono:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,monospace;
   --eo:cubic-bezier(.22,.85,.22,1);   /* vào / ra màn — cùng app coach */
@@ -660,6 +660,8 @@ svg{display:block;flex:none}
 /* ---------- ngăn kéo (desktop) và cửa sổ chi tiết (mobile) ---------- */
 .scrim{position:fixed;inset:0;z-index:40;background:var(--man-che);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);opacity:0;transition:opacity .32s var(--eo)}
 .scrim.on{opacity:1}
+/* cửa sổ nhịp tập: nền tối về xám giữa (#767676 trên nền giấy) để cả cửa sổ giấy lẫn cửa sổ mực đều tách khỏi nền, chừng 4,3 lần mỗi bên */
+.scrim.toi{background:var(--man-che-toi);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
 .drawer{position:fixed;top:0;right:0;bottom:0;z-index:41;width:480px;max-width:100%;display:flex;flex-direction:column;gap:24px;padding:28px 32px;background:var(--giay);
         box-shadow:-24px 0 64px rgba(10,10,10,.14),-1px 0 2px rgba(10,10,10,.06);transform:translateX(104%);transition:transform .36s var(--eo);overflow-y:auto;overscroll-behavior:contain}
 .drawer.on{transform:none}
@@ -793,7 +795,7 @@ svg{display:block;flex:none}
   .nw-say{min-height:0}
 }
 @media (min-width:960px){
-  .nw{margin:auto;width:min(1000px,calc(100vw - 96px));height:min(620px,calc(100vh - 80px));grid-template:minmax(0,1fr)/minmax(0,1fr) 420px;padding-top:0;border-radius:var(--r);transform:translateY(40px);opacity:0;box-shadow:0 24px 80px rgba(10,10,10,.22)}
+  .nw{margin:auto;width:min(1000px,calc(100vw - 96px));height:min(620px,calc(100vh - 80px));grid-template:minmax(0,1fr)/minmax(0,1fr) 420px;padding-top:0;border-radius:var(--r);transform:translateY(40px);opacity:0;box-shadow:0 28px 90px rgba(10,10,10,.38)}
   .nw.on{opacity:1;transition:transform .46s var(--eo),opacity .3s}
   .nw-pan{align-content:end;gap:28px;max-height:none;padding:40px 36px 36px;border-left:1px solid var(--ke);transition:background-color .5s,color .5s,border-color .5s}
   .nw.dark .nw-pan{border-color:var(--ke-giay)}
