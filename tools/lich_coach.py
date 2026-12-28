@@ -12,6 +12,8 @@ python3 tools/lich_coach.py <thư mục ra> [sheetId mới, mặc định 713] [
 Chỉ dùng để TẠO tab (addSheet trùng tên thì Sheets từ chối cả lượt). Tab đã có thì sửa tay, đừng chạy lại.
 31/10 (1.7.0, ca 12:00): tab thật đã chèn tay hàng 12:00 vào cả 5 khối (T2–T7 tick, CN trống như mặc định) và dời vạch nghỉ trưa xuống
 dưới 12:00. Khối cũ thiếu hàng 12:00 → máy chủ coi coach nghỉ 12:00 (an toàn: không ai đặt được tới khi có hàng + tick).
+07/12 (1.14.0, bỏ giờ nghỉ trưa): tab thật chèn hàng 13:00 dưới 12:00 ở cả 5 khối, bỏ vạch nghỉ trưa (chủ studio: chỉ Quyết tick 13:00,
+các coach khác để trống). Tạo tab mới bằng công cụ này: hàng 13:00 mặc định KHÔNG tick (như các coach khác ngày 07/12) — tick tay khi nhận.
 """
 import json, sys
 
@@ -29,7 +31,7 @@ INTER, MONO = 'Inter', 'JetBrains Mono'
 
 COACHES = ['Quyết Hán', 'Hiền Mai', 'Khải Phan', 'Lâm Nguyễn', 'Bích Ngọc']
 DAYS = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN']
-HOURS = ['06:00', '07:00', '08:00', '09:00', '10:00', '11:00', '12:00', '14:00', '15:00', '16:00', '17:00', '18:00', '19:00', '20:00']   # = LT.SLOTS
+HOURS = ['06:00', '07:00', '08:00', '09:00', '10:00', '11:00', '12:00', '13:00', '14:00', '15:00', '16:00', '17:00', '18:00', '19:00', '20:00']   # = LT.SLOTS
 # cột: A lề 24 · B tên coach / giờ 96 · C..I T2..CN 44 · J lề 24
 C_NAME, C_D0 = 1, 2
 NCOL = C_D0 + len(DAYS) + 1
@@ -87,9 +89,6 @@ reqs += [
     style(grid(r + 1, C_D0, r + 1 + H, C_D0 + len(DAYS)), INTER, 10, MUC, h='CENTER'),
     {'setDataValidation': {'range': grid(r + 1, C_D0, r + 1 + H, C_D0 + len(DAYS)), 'rule': {'condition': {'type': 'BOOLEAN'}}}},
     {'updateBorders': {'range': grid(r + 1, C_NAME, r + 1 + H, C_D0 + len(DAYS)), 'bottom': B, 'innerHorizontal': B}},
-    # nghỉ trưa (13:00 → 14:00): vạch Đá dưới hàng 12:00
-    {'updateBorders': {'range': grid(r + 1 + HOURS.index('12:00'), C_NAME, r + 2 + HOURS.index('12:00'), C_D0 + len(DAYS)),
-                       'bottom': {'style': 'SOLID_MEDIUM', 'color': DA}}},
     # CN: cột nền Giấy 2 để dễ thấy (mặc định không tick)
     {'repeatCell': {'range': grid(r, CN, r + 1 + H, CN + 1), 'cell': {'userEnteredFormat': {'backgroundColor': GIAY2}},
                     'fields': 'userEnteredFormat.backgroundColor'}},
@@ -97,6 +96,9 @@ reqs += [
     {'updateCells': {'range': grid(r + 1, C_NAME, r + 1 + H, C_NAME + 1), 'rows': [{'values': [S(h)]} for h in HOURS], 'fields': 'userEnteredValue'}},
     {'repeatCell': {'range': grid(r + 1, C_D0, r + 1 + H, CN), 'cell': T(True), 'fields': 'userEnteredValue'}},
     {'repeatCell': {'range': grid(r + 1, CN, r + 1 + H, C_D0 + len(DAYS)), 'cell': T(False), 'fields': 'userEnteredValue'}},
+    # 13:00 (khung thường từ 07/12): mặc định không tick cả tuần
+    {'repeatCell': {'range': grid(r + 1 + HOURS.index('13:00'), C_D0, r + 2 + HOURS.index('13:00'), C_D0 + len(DAYS)), 'cell': T(False),
+                    'fields': 'userEnteredValue'}},
 ]
 for k, name in enumerate(COACHES):
     r = R0 + k * BLOCK

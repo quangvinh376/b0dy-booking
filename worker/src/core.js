@@ -2,7 +2,7 @@
  * B0DY — Lịch tập tuần · LÕI NGHIỆP VỤ (hàm thuần, không I/O)
  *
  * Bản chép 1:1 phần lõi của backend/LichTuan.gs (Apps Script) sang module ES cho Worker.
- * Mọi luật (tuần, báo trước 12 / 24 giờ, 2–4 buổi, 1 buổi/ngày, đổi 2 lần, sức chứa, tên, mã nhớ máy…) phải GIỐNG HỆT
+ * Mọi luật (tuần, báo trước 12 giờ, 2–4 buổi, 1 buổi/ngày, đổi 2 lần, sức chứa, tên, mã nhớ máy…) phải GIỐNG HỆT
  * bản Apps Script: hai máy chủ dùng chung sổ "Sổ đặt lịch" và cùng một hợp đồng API.
  * Sửa luật ở đây thì sửa luôn LichTuan.gs (và ngược lại) — test/parity.mjs bắt mọi chỗ lệch.
  *
@@ -17,17 +17,22 @@ export const GEAR = String.fromCharCode(0x2699);
 
 export const LT = {
   OFF: 7 * 3600e3,                                   // giờ Việt Nam, không có giờ mùa hè
-  SLOTS: [6, 7, 8, 9, 10, 11, 12, 14, 15, 16, 17, 18, 19, 20], // 13:00–14:00 coach nghỉ trưa (chủ studio mở ca 12:00 ngày 31/10)
+  /* 15 khung 06:00 … 20:00, không còn giờ nghỉ trưa cố định (31/10 mở ca 12:00, nghỉ trưa còn 13:00–14:00 → chủ studio 07/12 mở nốt 13:00:
+     "tất cả các khung giờ đều có thể đặt được nếu coach tick chọn"). Coach nhận khách giờ nào: tab "Lịch coach" (lưới thiếu hàng = nghỉ). */
+  SLOTS: [6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20],
   /* Gói "Ban ngày" (MEMBERS cột "Khung giờ"; 31/10 tên "Thấp điểm" 09:00–15:00 → chủ studio đổi 01/11): đặt từ khung 06:00 tới HẾT
-     khung 16:00 (buổi cuối 16:00–17:00, chủ studio nói rõ 01/11 11:42) → các khung 06 · 07 · 08 · 09 · 10 · 11 · 12 · 14 · 15 · 16
-     (13:00 nghỉ trưa). Ô "Toàn thời gian" hoặc để trống = mọi khung. Trang nhận danh sách này trong state (offpeak.hours — tên khoá
+     khung 16:00 (buổi cuối 16:00–17:00, chủ studio nói rõ 01/11 11:42) → các khung 06 … 16 (07/12 thêm 13:00 khi bỏ giờ nghỉ trưa).
+     Ô "Toàn thời gian" hoặc để trống = mọi khung. Trang nhận danh sách này trong state (offpeak.hours — tên khoá
      nội bộ giữ nguyên để trang cũ còn trong bộ nhớ đệm vẫn hiểu), không tự giữ bản riêng. */
-  OFF_HOURS: [6, 7, 8, 9, 10, 11, 12, 14, 15, 16],
+  OFF_HOURS: [6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16],
   NDAYS: 7,                                          // T2..CN · ngày / giờ nhận khách của từng coach: tab "Lịch coach" (SCHED)
   OPEN_H: 6,                                         // lịch tuần sau mở lúc 06:00 Chủ Nhật
-  LEAD: 12 * 3600e3,                                 // đặt muộn / thêm buổi / khung mới khi đổi lịch / mời: cách hiện tại ≥ 12 giờ
-  CHG_LEAD: 24 * 3600e3,                             // đổi lịch: buổi đang có phải cách hiện tại ≥ 24 giờ (chủ studio chốt 22/10, khớp hợp đồng)
-  MIN: 2, MAX: 4, CHANGES: 2,
+  /* báo trước ≥ 12 giờ cho mọi thao tác: đặt muộn / thêm buổi / đổi lịch (buổi đang có lẫn khung mới) / mời. 22/10: buổi đang có muốn
+     đổi phải còn ≥ 24 giờ → chủ studio 05/12 hạ xuống 12 giờ ("các mốc thời gian của đặt lịch và sửa lịch đều chỉ cần trước 12h"). */
+  LEAD: 12 * 3600e3,
+  MIN: 2, MAX: 4, CHANGES: 2,                        // mỗi tuần 2–4 buổi, mọi gói (05/12 nâng lên 5 → 06/12 chủ studio đưa về 4), đổi lịch tối đa 2 lần
+  PACE_DAYS: 28, PACE_MIN: 14, PACE_OVER: 2,              // nhịp gói (04/12 · live 05/12): 28 ngày gần nhất · cần ≥ 14 ngày dữ liệu · nhắc khi dư dự kiến ≥ 2 buổi
+  WIN_GAP: 5, WIN_KEEP: 120,                            // cửa sổ nhịp tập (chỉ Worker): lần xem cách mốc ≥ 5 ngày mới là "lần trước" mới · mốc không ai mở 120 ngày thì bỏ
   CAP: 4,                                            // dự phòng khi ⚙️ 2 không có "Sức chứa tối đa / khung"
   REMEMBER: 60 * 864e5, SESSION: 12 * 3600e3,        // nhớ máy 60 ngày · không nhớ thì 12 giờ
   FAILS: 5, LOCK_S: 15 * 60, MEMBER_FAILS: 20,       // sai 5 lần → khoá máy 15 phút · sai 20 lần/giờ trên một tên → khoá tên
@@ -38,8 +43,8 @@ export const LT = {
   /* Ghép lớp 1:2 (chủ studio chốt 18/10 14:13): người đặt trước mời được một bạn 1:2 cùng coach (dòng sổ "Mời"), bạn kia nhận
      (đặt / thêm / dời vào) hoặc từ chối (dòng "Từ chối"); dời một buổi ĐANG LẺ vào cặp đang chờ = "Ghép" — không tính lượt đổi, được
      dời trong cùng ngày. Khung ghép: 18/10 chỉ 09 · 11 · 15 · 17 · 19 → chủ studio bỏ luật này 01/11: gói 1:2 đặt MỌI khung như gói
-     1:1, ghép / mời ở khung nào cũng được → DUO_HOURS = đúng SLOTS (trang dựng bảng đủ 14 hàng khi duoHours đủ SLOTS). */
-  DUO_HOURS: [6, 7, 8, 9, 10, 11, 12, 14, 15, 16, 17, 18, 19, 20],
+     1:1, ghép / mời ở khung nào cũng được → DUO_HOURS = đúng SLOTS (trang dựng bảng đủ hàng khi duoHours đủ SLOTS). */
+  DUO_HOURS: [6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20],
   INVITE: 'Mời', DECLINE: 'Từ chối', PAIR: 'Ghép',
   INVITE_MAX: 20,                                    // dòng mời + từ chối / hội viên / tuần (chặn bấm liên tục)
   LOG_HEAD: ['Mã phiếu', 'Bản', 'Tuần', 'Ngày', 'Thứ', 'Giờ', 'Hội viên', 'Tên ngắn', 'Coach', 'Loại',
@@ -491,7 +496,14 @@ export function marksLayout(top) {
   if (!hd) return null;
   return { first: hd.r + 2, cD: hd.h.indexOf('ngay'), cN: hd.h.indexOf('hoc vien'), cS: hd.h.indexOf('trang thai') };
 }
-/** SESSION LOG → điểm danh của tuần: {"Họ tên|yyyy-MM-dd": "done" | "absent"}. cols = [ngày[], tên[], trạng thái[]] */
+/** Ngày cần đọc điểm danh: 28 ngày trước hôm nay (nhịp gói) + 7 ngày của tuần đang đặt (trạng thái buổi trên phiếu). */
+export function marksDays(ctx) {
+  const out = [], seen = {};
+  for (let i = LT.PACE_DAYS; i >= 1; i--) { const d = addDays(ctx.today, -i); seen[d] = 1; out.push(d); }
+  ctx.days.forEach(d => { if (!seen[d]) out.push(d); });
+  return out;
+}
+/** SESSION LOG → điểm danh của các ngày `days`: {"Họ tên|yyyy-MM-dd": "done" | "absent"}. cols = [ngày[], tên[], trạng thái[]] */
 export function marksFrom(cols, days) {
   const out = {}, inWeek = {};
   days.forEach(d => { inWeek[d] = 1; });
@@ -852,7 +864,7 @@ export function checkBook(ctx, person, env, m, picks) {
   return { ok: true };
 }
 /**
- * Kiểm tra đổi buổi: từ buổi `from` (cách hiện tại ≥ 24 giờ) sang khung `to` (cùng tuần, cách hiện tại ≥ 12 giờ như đặt lịch; ngày khác
+ * Kiểm tra đổi buổi: từ buổi `from` sang khung `to`, cả hai cách hiện tại ≥ 12 giờ như đặt lịch (05/12; trước là buổi đang có ≥ 24 giờ), cùng tuần; ngày khác
  * hoặc giờ khác trong cùng ngày — chủ studio 04/11: đổi giờ trong ngày được, tính một lượt như mọi lần đổi).
  * Gói 1:2: dời một buổi đang lẻ vào cặp đang chờ (pairMove) không tính lượt đổi — còn làm được khi đã hết lượt, và được dời
  * trong cùng ngày. Trả {ok, cur, pair} — pair: ghi "Ghép" thay "Đổi".
@@ -867,7 +879,7 @@ export function checkChange(ctx, person, env, m, from, to) {
   if (to.date === cur.date && to.h === cur.h) return { error: 'khong_hop_le', why: 'khung' };   /* "đổi" sang chính buổi đang có */
   const pair = duo && pairMove(env, person, cur, to);
   if (!pair && m.changes >= LT.CHANGES) return { error: 'het_luot_doi' };
-  if (slotMs(cur.date, cur.h) - ctx.now < LT.CHG_LEAD) return { error: 'khong_hop_le', why: 'buoi_duoi_24h' };
+  if (slotMs(cur.date, cur.h) - ctx.now < LT.LEAD) return { error: 'khong_hop_le', why: 'buoi_duoi_12h' };
   for (let i = 0; i < m.sessions.length; i++) if (m.sessions[i].date === to.date && m.sessions[i] !== cur) return { error: 'khong_hop_le', why: 'mot_ngay_mot_buoi' };
   const w = why(ctx, person, env, to.date, to.h, LT.LEAD);
   if (isFull(w)) return { error: 'het_cho', full: [{ date: to.date, h: to.h }] };
@@ -978,6 +990,118 @@ export function duoState(ctx, person, env, m, list) {
     .sort((a, b) => a.short.localeCompare(b.short, 'vi') || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
   return { duoHours: LT.DUO_HOURS, wait: wait, pairs: pairs, invOut: invOut, invIn: invIn, peers: peers };
 }
+/**
+ * Nhịp gói (chủ studio chốt 04/12): khách đang tập chậm hơn nhịp cần để dùng hết buổi trước hạn. marks: điểm danh marksDays(ctx).
+ *  · nhịp = buổi đã trừ gói (Đã tập + Vắng) trong 28 ngày trước hôm nay ÷ số ngày × 7; gói bắt đầu chưa tới 28 ngày thì tính từ ngày bắt
+ *    đầu, cần ít nhất 14 ngày.
+ *  · tuần còn lại = số ngày từ thứ Hai tuần đang đặt tới ngày hết hạn (tính cả hai đầu) ÷ 7; buổi còn tính từ thứ Hai đó (cộng lại các
+ *    buổi trong tuần đã trừ gói tới hôm nay).
+ *  · dư(k) = buổi còn − k × tuần còn lại, làm tròn · dư = dư(nhịp) · cần = k ít nhất để dư(k) < 2 (05/12; trước là làm tròn lên), không
+ *    dưới LT.MIN (mỗi tuần đặt ít nhất 2 buổi: "cần 1" vô nghĩa với khách).
+ * Trả null khi không nhắc: dư dưới 2 · không có hạn / hạn rơi vào tuần đang đặt (nhường thông báo "Gói hết hạn") · chưa đủ 14 ngày.
+ * Có nhắc: {rate (buổi / tuần, 2 số lẻ), days (số ngày tính nhịp), need, over, left, rest}; tập tối đa (LT.MAX) buổi mỗi tuần vẫn dư ≥ 2
+ * buổi (bậc 2): need > LT.MAX và overMax = dư(LT.MAX).
+ */
+export function paceOf(ctx, person, marks) {
+  const c = paceCalc(ctx, person, marks);
+  if (!c || c.over < LT.PACE_OVER) return null;
+  const left = c.left, days = c.days;
+  /* dư nếu giữ k buổi mỗi tuần tới hạn — đúng biểu thức trang dùng cho lời nhắc khi bấm Đặt (left · rest gửi kèm) */
+  const overAt = k => Math.round(left - k * days / 7);
+  /* cần = số buổi mỗi tuần ÍT NHẤT để dư dưới ngưỡng nhắc (PACE_OVER, cùng ngưỡng hiện thẻ) — 05/12: trước là làm tròn lên (left × 7 ÷ ngày),
+     có ca chọn ít hơn "cần" mà dư dưới 2 nên không có lời nhắc; nay chọn ít hơn "cần" thì luôn dư ≥ 2 → luôn nhắc. Bậc 2 = cần vượt LT.MAX. */
+  let need = Math.max(1, Math.floor((left - LT.PACE_OVER + 0.5) * 7 / days) + 1);
+  while (need > 1 && overAt(need - 1) < LT.PACE_OVER) need--;
+  while (overAt(need) >= LT.PACE_OVER) need++;
+  need = Math.max(need, LT.MIN);
+  /* left · rest: số buổi còn (kể cả buổi tuần này đã đánh dấu) và số ngày từ thứ Hai tuần đặt tới hạn */
+  const out = { rate: Math.round(c.used * 700 / c.span) / 100, days: c.span, need: need, over: c.over, left: left, rest: days };
+  if (need > LT.MAX) out.overMax = overAt(LT.MAX);
+  return out;
+}
+/** Số gốc của nhịp gói (paceOf và cửa sổ nhịp tập dùng chung một phép tính): null khi không tính được. over có thể dưới 2, kể cả âm. */
+function paceCalc(ctx, person, marks) {
+  if (!person.exp || !(person.left > 0) || person.exp <= ctx.days[ctx.days.length - 1]) return null;
+  const to = addDays(ctx.today, -1);
+  let from = addDays(ctx.today, -LT.PACE_DAYS);
+  if (person.start && person.start > from) from = person.start;
+  const span = Math.round((dayMs(to) - dayMs(from)) / 864e5) + 1;
+  if (span < LT.PACE_MIN) return null;
+  let used = 0, back = 0;
+  for (let d = from; d <= to; d = addDays(d, 1)) if (marks[person.name + '|' + d]) used++;
+  ctx.days.forEach(d => { if (d <= ctx.today && marks[person.name + '|' + d]) back++; });
+  const left = person.left + back, days = Math.round((dayMs(person.exp) - dayMs(ctx.mon)) / 864e5) + 1;
+  return { left: left, days: days, span: span, used: used, over: Math.round(left - used * days / span) };
+}
+/* ------------------------------------------------------------------ */
+/* Cửa sổ nhịp tập (chủ studio 25–27/12) — CHỈ Worker: LichTuan.gs không có, trả unknown_action → trang không mở cửa sổ (như lt_story).    */
+/* Mốc của mỗi hội viên trong storage của DO: {exp, cur: {d, over, left}, prev: {d, over} | null, last}                                    */
+/*   cur = lần xem gần nhất được tính là một "lần" · prev = lần trước nó · last = ngày mở gần nhất (cùng ngày → trang đứng yên ở kết quả). */
+/* Nhịp tính trên 28 ngày trượt nên số dư lên xuống 1–2 buổi giữa các ngày trong tuần: "tệ hơn" / "y như lần trước" chỉ so với lần xem    */
+/* cách đây ≥ WIN_GAP ngày; "tiến bộ" thì báo ngay hôm sau, vì cùng một gói mà số dư giảm thì chắc chắn vừa có buổi tập.                 */
+/* ------------------------------------------------------------------ */
+function daysTo(a, b) { return Math.round((dayMs(b) - dayMs(a)) / 864e5); }
+/** Mốc còn dùng được: cùng ngày hết hạn và số buổi còn lại không tăng. Gia hạn, mua thêm, bảo lưu → coi như lần đầu. */
+function winRec(rec, person, today) {
+  return rec && rec.cur && rec.exp === person.exp && person.left <= rec.cur.left && rec.cur.d <= today ? rec : null;
+}
+/** Các ngày cần điểm danh để dựng cửa sổ: như marksDays, thêm hôm nay và mọi ngày từ mốc cũ nhất (khách nghỉ dài hơn 28 ngày). */
+export function winDays(ctx, rec) {
+  const out = marksDays(ctx), seen = {};
+  out.forEach(d => { seen[d] = 1; });
+  let d = addDays(ctx.today, -LT.PACE_DAYS);
+  [rec && rec.cur, rec && rec.prev].forEach(x => { if (x && validIso(x.d) && x.d < d) d = x.d; });
+  for (; d <= ctx.today; d = addDays(d, 1)) if (!seen[d]) { seen[d] = 1; out.push(d); }
+  return out;
+}
+/**
+ * Dữ liệu cho cửa sổ, hoặc null (không mở). marks: điểm danh các ngày winDays(ctx, rec).
+ *  · kind: first (lần đầu / không có mốc so được) · worse · same · better · ok (hết dư, chỉ hiện một lần)
+ *  · over: buổi dư nếu giữ nhịp (0 … số buổi còn lại) · left · rest: như paceOf, trang tính dư khi tập k buổi mỗi tuần
+ *  · wk · n: số tuần gần nhất (2–4) và số buổi ĐÃ TẬP trong đó, tính cả hôm nay (buổi vắng trừ gói nhưng không phải buổi tập)
+ *  · since · prev · did: ngày, số dư của lần trước và số buổi đã tập từ hôm đó · still: hôm nay đã mở rồi
+ * Không mở khi tập kịch trần LT.MAX buổi mỗi tuần cũng không bớt được buổi dư nào: khách đang tập hết mức, không có gì để nhắc.
+ */
+export function paceWin(ctx, person, marks, rec) {
+  const c = paceCalc(ctx, person, marks);
+  if (!c) return null;
+  const over = Math.max(0, Math.min(c.over, person.left)), at = k => Math.max(0, Math.round(c.left - k * c.days / 7));
+  const count = (from, st) => { let n = 0; for (let d = from; d <= ctx.today; d = addDays(d, 1)) if (marks[person.name + '|' + d] === st) n++; return n; };
+  const r = winRec(rec, person, ctx.today);
+  /* so với mốc b; không so được cho đúng thì null (coi như lần đầu, không nhắc lần trước). Số dư đổi còn vì một tuần cũ vừa ra khỏi
+     28 ngày: khách tập 4 buổi từ lần trước mà vẫn bị báo tệ hơn là sai. Nên nhịp từ lần trước tới nay phải cùng chiều với số dư. */
+  const vs = b => {
+    if (!b) return null;
+    const did = count(b.d, 'done'), faster = did * c.span >= c.used * Math.max(1, daysTo(b.d, ctx.today));
+    if (over > b.over) return faster ? null : { kind: 'worse', did: did };
+    if (!did) return null;                                    /* chưa tập buổi nào mà số dư không tăng (vắng bị trừ buổi, nghỉ hẳn): không khen */
+    if (over === b.over) return { kind: 'same', did: did };
+    return faster && did > count(b.d, 'absent') ? { kind: over ? 'better' : 'ok', did: did } : null;
+  };
+  let base = null, cmp = null;
+  if (r) {
+    const gap = daysTo(r.cur.d, ctx.today);
+    base = gap >= LT.WIN_GAP || (gap > 0 && over < r.cur.over) ? r.cur : r.prev;
+    cmp = vs(base);
+    /* vừa thoát ngưỡng nhắc (dư 0–1): chỉ báo tin vui một lần, ngay sau lần xem đang có mốc */
+    if (over < LT.PACE_OVER && (base !== r.cur || !cmp || (cmp.kind !== 'better' && cmp.kind !== 'ok'))) return null;
+  } else if (over < LT.PACE_OVER) return null;
+  if (over >= LT.PACE_OVER && over - at(LT.MAX) < 1) return null;
+  const wk = Math.max(2, Math.min(4, Math.floor(c.span / 7)));
+  const out = { kind: cmp ? cmp.kind : 'first', over: over, left: c.left, rest: c.days, wk: wk, n: count(addDays(ctx.today, 1 - 7 * wk), 'done'),
+                still: !!r && r.last === ctx.today };
+  if (cmp) { out.since = base.d; out.prev = base.over; out.did = cmp.did; }
+  return out;
+}
+/** Mốc mới sau khi khách đã thấy cửa sổ w (paceWin); null = xoá mốc (đã về đúng nhịp). Gọi hai lần trong ngày ra cùng kết quả. */
+export function paceSeen(ctx, person, w, rec) {
+  if (w.kind === 'ok') return null;
+  const r = winRec(rec, person, ctx.today), cur = { d: ctx.today, over: w.over, left: person.left };
+  if (!r) return { exp: person.exp, cur: cur, prev: null, last: ctx.today };
+  if (daysTo(r.cur.d, ctx.today) >= LT.WIN_GAP || (w.over < LT.PACE_OVER && r.cur.d < ctx.today))
+    return { exp: person.exp, cur: cur, prev: { d: r.cur.d, over: r.cur.over }, last: ctx.today };
+  return Object.assign({}, r, { last: ctx.today });
+}
 /** Gói thông tin trả cho trình duyệt (không có SĐT; tên người khác chỉ có ở phần gói 1:2 — bạn tập cùng coach). list: danh sách
     hội viên còn hiệu lực (gói 1:2 cần để lấy tên gọi + danh sách mời). */
 export function stateOf(ctx, person, env, m, marks, list) {
@@ -1010,6 +1134,9 @@ export function stateOf(ctx, person, env, m, marks, list) {
   /* gói ban ngày: các khung được đặt — trang chỉ hiện các hàng này (+ giờ của buổi đã đặt trước khi đổi gói); máy chủ cũ không gửi
      → trang như trước, máy chủ vẫn chặn (why → thap_diem) */
   if (person.off) out.offpeak = { hours: LT.OFF_HOURS };
+  /* nhịp gói: chỉ số của chính hội viên; trang chỉ hiện khi bật (PACE_LIVE) hoặc ở chế độ QC */
+  const pace = paceOf(ctx, person, marks);
+  if (pace) out.pace = pace;
   return out;
 }
 /** Màn công khai (chưa xác minh): thông tin tuần để hiện tìm tên hoặc đếm ngược. sched / list: lịch coach + hội viên còn gói (anyOpen). */

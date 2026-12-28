@@ -6,7 +6,8 @@
    "Đặt lịch tuần 43" về trang đặt lịch · mở thẳng ke.html không có dữ liệu → về trang đặt lịch · hội viên không có câu chuyện → không thẻ ·
    "Không phải bạn?" → thẻ biến mất · 0 lỗi console / CSP · không lệnh nào ra máy chủ thật. Desktop 1440 × 900 + mobile 393 × 852.
    1.9.1: thanh truyện bấm được (tới thẳng đoạn đó, kể cả vượt câu hỏi chưa trả lời; Tiếp vẫn bắt chốt) · "Tới cuối →" chỉ sau khi đã xem
-   hết một lần (theo từng câu chuyện), ẩn ở khoảnh khắc cuối · Home / End · trang thật (không ?qc) KHÔNG hỏi lt_story, không có thẻ (KE_LIVE).
+   hết một lần (theo từng câu chuyện), ẩn ở khoảnh khắc cuối · Home / End · trang thật (không ?qc): thẻ chỉ có khi máy chủ có nguồn câu chuyện.
+   1.16.0 (28/12): nút toả sóng tới khi mở hành trình lần đầu, sau đó đứng yên (nhớ trên máy + máy chủ).
    1.10.0 (17/11): thẻ chỉ ở TUẦN CUỐI của gói (Hà Minh Quân có câu chuyện nhưng chưa tới → không thẻ) · khách ĐÃ HẾT GÓI: tìm tên + 4 số
    cuối → vào thẳng ke.html ở "Khoe thành tích", "← Tới đầu" / "Tới cuối →", màn cuối = câu kết coach + "Không phải bạn?" (đăng xuất) ·
    chưa có câu chuyện → màn "Gói tập đã kết thúc" · Back từ hành trình → màn đó + "Xem lại câu chuyện" (không tự mở lại) · mọi con số từ
@@ -15,7 +16,7 @@
 'use strict';
 const { chromium } = require('playwright');
 const fs = require('fs');
-const { startServer, backend, attach, vn, API } = require('./ui_harness');
+const { startServer, backend, attach, syncClock, vn, API } = require('./ui_harness');
 
 const EXE = require('./pw_exe');
 const ARGS = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
@@ -30,7 +31,7 @@ async function until(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 < (
 async function open(browser, server, mobile) {
   const ctx = await browser.newContext(Object.assign(mobile ? { viewport: { width: 393, height: 852 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }
                                                             : { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 }, { acceptDownloads: true }));
-  const page = await ctx.newPage();
+  const page = await ctx.newPage(); await syncClock(page, vn('2026-10-18', '20:15'));   /* mã nhớ máy của bảng QC sống 60 ngày kể từ 18/10; ke.html so với giờ máy */
   const t = { page, ctx, errs: [], hits: 0, desk: !mobile };
   page.on('pageerror', e => t.errs.push('pageerror: ' + e.message));
   page.on('console', m => { if (m.type() === 'error' || /Content Security Policy|Refused to/.test(m.text())) t.errs.push(m.type() + ': ' + m.text()); });
@@ -309,15 +310,15 @@ async function run(browser, server, mobile) {
   ok(tag + ': Hà Minh Quân (có câu chuyện, chưa tới tuần cuối) → không thẻ', !(await hdGeo(page)).chip);
   await notMe(t);
 
-  /* Thạch Bảo Ngân: ĐÃ HẾT GÓI → vào thẳng hành trình, mở ở "Khoe thành tích" */
-  await login(t, 'bao ngan', '1515');
+  /* Thạch Kim Oanh: ĐÃ HẾT GÓI → vào thẳng hành trình, mở ở "Khoe thành tích" */
+  await login(t, 'kim oanh', '1717');
   await page.waitForURL(/\/ke\.html\?qc$/, { timeout: 10000 });
   await page.waitForFunction(() => window.__ke && document.querySelector('.scr.on')); await idle(); await sleep(600);
   const hn = () => page.evaluate(() => { const c = document.getElementById('close'), te = document.getElementById('toend'), vis = e => !e.hidden && e.getClientRects().length > 0;
     return { at: window.__ke.L[window.__ke.cur()].id, ids: window.__ke.L.map(x => x.id).join(','), close: vis(c) ? c.textContent : null, toend: vis(te) ? te.textContent : null,
              notme: !!document.querySelector('.scr.on #notme'), back: history.length }; });
   let e0 = await hn();
-  ok(tag + ': Bảo Ngân (hết gói) → ke.html mở sẵn ở "Khoe thành tích", header "← Tới đầu" + "Tới cuối →"', e0.at === 'card' && e0.close === '← Tới đầu' && e0.toend === 'Tới cuối →', e0);
+  ok(tag + ': Kim Oanh (hết gói) → ke.html mở sẵn ở "Khoe thành tích", header "← Tới đầu" + "Tới cuối →"', e0.at === 'card' && e0.close === '← Tới đầu' && e0.toend === 'Tới cuối →', e0);
   ok(tag + ': … 19 khoảnh khắc (khung 28/12: thêm ngày hay tập, chuỗi dài nhất · không "Có một sự thật"), không có "Tuần sau", màn cuối là câu kết', e0.ids === 'cover,rules,q,a1,clock,pick,days,gap,streak,q,mtn,lift,q,body,coach,lead,nick,card,end', e0.ids);
   /* nút Back của trình duyệt → trang đặt lịch: màn "Gói tập đã kết thúc" có "Xem lại câu chuyện", không tự mở lại (mỗi tab một lần) */
   await page.goBack(); await page.waitForURL(u => !/ke\.html/.test(u)); await page.waitForSelector('.qc-tab');
@@ -335,7 +336,7 @@ async function run(browser, server, mobile) {
     nm: (b => b ? { t: b.textContent, h: Math.round(b.getBoundingClientRect().height), in: b.getBoundingClientRect().bottom <= innerHeight } : null)(document.querySelector('.scr.on #notme')) }));
   ok(tag + ': "Tới cuối →" → câu kết coach (nguyên văn) + "Không phải bạn?" (cao ≥ 44 px, trong màn); ở cuối thì "Tới cuối →" ẩn',
      e0.at === 'end' && !e0.toend && e0.close === '← Tới đầu' && en.lb === 'Coach Quyết Hán' &&
-     en.qt === '“36 buổi rồi đấy Ngân. Chương tiếp theo mình đưa squat lên 70 kg nhé, khi nào sẵn sàng thì nhắn mình.”' && en.nm && en.nm.t === 'Không phải bạn?' && en.nm.h >= 44 && en.nm.in, [e0, en]);
+     en.qt === '“36 buổi rồi đấy Oanh. Chương tiếp theo mình đưa squat lên 70 kg nhé, khi nào sẵn sàng thì nhắn mình.”' && en.nm && en.nm.t === 'Không phải bạn?' && en.nm.h >= 44 && en.nm.in, [e0, en]);
   await page.click('#close'); await until(() => page.evaluate(() => window.__ke.cur() === 0), 3000); await idle();
   e0 = await hn();
   ok(tag + ': "← Tới đầu" → bìa; ở bìa thì "← Tới đầu" ẩn, còn "Tới cuối →"', e0.at === 'cover' && e0.close === null && e0.toend === 'Tới cuối →', e0);
@@ -360,7 +361,7 @@ async function run(browser, server, mobile) {
   await waitView(page, 'find');
 
   /* Phó Đăng Khoa: đã hết gói, chưa có câu chuyện → màn "Gói tập đã kết thúc" */
-  await login(t, 'dang khoa', '1616');
+  await login(t, 'dang khoa', '1818');
   await waitView(page, 'ended', 10000); await sleep(400);
   const ek = await page.evaluate(() => ({ h1: document.querySelector('.pg-ended h1').textContent, p: document.querySelector('.pg-ended .b16').textContent, url: location.pathname + location.search, chip: !!document.querySelector('#kchip') }));
   ok(tag + ': Phó Đăng Khoa (hết gói, chưa có câu chuyện) → "Gói tập đã kết thúc." + lời cảm ơn, ở lại trang đặt lịch, không thẻ',
@@ -373,25 +374,69 @@ async function run(browser, server, mobile) {
   await t.ctx.close();
 }
 
-/* trang thật (không ?qc): hành trình CHƯA bật cho khách (chủ studio 09/11 20:42) → không hỏi lt_story, không có thẻ, dù đã xác minh */
+/* trang thật (không ?qc). Công tắc ở máy chủ: chưa có nguồn câu chuyện (Worker chưa đặt CUST_ID, hoặc Apps Script dự phòng không có lệnh
+   lt_story) → không ai thấy thẻ, không lỗi. Có nguồn → thẻ hiện, toả sóng tới khi mở lần đầu; máy chủ nhớ theo người. */
 async function gate(browser, server) {
   console.log('\n== trang thật (không ?qc) ==');
-  const t = backend(vn('2026-10-18', '20:15'));
-  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } }), page = await ctx.newPage(), errs = [];
-  page.on('pageerror', e => errs.push('pageerror: ' + e.message));
-  page.on('console', m => { if (m.type() === 'error') errs.push(m.type() + ': ' + m.text()); });
-  await attach(page, t);
-  await page.goto(server.url);
-  await page.waitForSelector('.pg-find');
-  await page.fill('#q', 'duc nam'); await page.waitForSelector('.rrow'); await page.locator('.rrow').first().click();
-  await page.waitForSelector('.pg-verify'); await page.keyboard.type('0001'); await page.click('#vgo');
-  await page.waitForSelector('.pg-book'); await sleep(2500);
-  const g = await page.evaluate(() => ({ ke: !!window.KE, chip: !!document.querySelector('#kchip'), hint: !!document.querySelector('#khint'), ver: window.__lt && window.__lt.ver,
-    ss: Object.keys(sessionStorage).filter(k => /ke_/.test(k)) }));
-  ok('trang thật: đã xác minh, ke-core có nạp, nhưng KHÔNG hỏi lt_story · không thẻ · không gợi ý · không lưu gì của hành trình',
-     g.ke && !g.chip && !g.hint && g.ss.length === 0 && t.calls.indexOf('lt_story') < 0 && t.calls.indexOf('lt_verify') >= 0, Object.assign(g, { calls: t.calls }));
-  ok('trang thật: VER 1.10.1 · 0 lỗi console', g.ver === '1.10.1' && errs.length === 0, [g.ver, errs]);
-  await ctx.close();
+  const { SAMPLE } = await import('../qc-ke.js');
+  const go = async (opt) => {
+    const t = backend(vn('2026-10-18', '20:15'));
+    const ctx = await browser.newContext(Object.assign({ viewport: { width: 1440, height: 900 } }, opt.rm ? { reducedMotion: 'reduce' } : {})), page = await ctx.newPage(), errs = [], told = [];
+    page.on('pageerror', e => errs.push('pageerror: ' + e.message));
+    page.on('console', m => { if (m.type() === 'error') errs.push(m.type() + ': ' + m.text()); });
+    await attach(page, t);
+    let seen = opt.seen || null;
+    await page.route(API + '**', async r => {
+      let b = {}; try { b = JSON.parse(r.request().postData() || '{}'); } catch (e) { /* GET */ }
+      const send = o => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(o) });
+      if (b.action === 'lt_story') { t.calls.push('lt_story'); return send(opt.story ? { ok: true, story: opt.story, ended: false, seen: seen } : opt.story === null ? { ok: true, story: null, ended: false } : { ok: false, error: 'unknown_action' }); }
+      if (b.action === 'lt_story_seen') { told.push(b.ver); if (opt.drop && told.length === 1) return r.abort(); seen = { at: 1, ver: b.ver }; return send({ ok: true }); }
+      return r.fallback();
+    });
+    const login = async () => {
+      await page.goto(server.url); await page.waitForSelector('.pg-find');
+      await page.fill('#q', 'duc nam'); await page.waitForSelector('.rrow'); await page.locator('.rrow').first().click();
+      await page.waitForSelector('.pg-verify'); await page.keyboard.type('0001'); await page.click('#vgo'); await page.waitForSelector('.pg-book');
+    };
+    await login();
+    return { t, ctx, page, errs, told, login };
+  };
+  const look = page => page.evaluate(() => { const k = document.querySelector('#kchip'), w = k && k.querySelector('.kc-w');
+    return { ke: !!window.KE, chip: !!k, goi: !!k && k.classList.contains('goi'), hint: !!document.querySelector('#khint'), dot: !!k && !!k.querySelector('.kc-dot'), wave: !!w && getComputedStyle(w).display !== 'none',
+      run: k ? k.getAnimations({ subtree: true }).filter(a => a.playState === 'running' && a.effect.getTiming().iterations === Infinity).map(a => a.animationName).sort().join() : '',
+      prop: k ? Array.from(new Set(k.getAnimations({ subtree: true }).filter(a => a.effect.getTiming().iterations === Infinity).flatMap(a => a.effect.getKeyframes().flatMap(f => Object.keys(f))))).filter(x => !/^(offset|easing|composite|computedOffset)$/.test(x)).sort().join() : '',
+      over: document.documentElement.scrollWidth - innerWidth, ver: window.__lt && window.__lt.ver, ss: Object.keys(sessionStorage).filter(k => /ke_/.test(k)) }; });
+  for (const [label, story] of [['máy chủ chưa đặt nguồn (story null)', null], ['máy chủ không có lệnh lt_story (Apps Script dự phòng)', undefined]]) {
+    const w = await go({ story }); await sleep(1500); const g = await look(w.page);
+    ok('trang thật · ' + label + ' → không thẻ, không gợi ý, không lưu gì của hành trình', g.ke && !g.chip && !g.hint && g.ss.length === 0 && w.t.calls.indexOf('lt_story') >= 0, Object.assign(g, { calls: w.t.calls }));
+    ok('… VER 1.16.0 · 0 lỗi console', g.ver === '1.16.0' && w.errs.length === 0, [g.ver, w.errs]);
+    await w.ctx.close();
+  }
+  const story = Object.assign({ name: 'Đức Nam', call: '', coach: 'Quyết Hán', code: 'B901DY', id: 'idbam01', ver: '2026-08-01' }, SAMPLE('Nam')); delete story.closing;
+  const chip = async p => { await p.waitForSelector('#kchip', { timeout: 6000 }); await sleep(700); return look(p); };
+  const w = await go({ story, drop: true }); let g = await chip(w.page);
+  ok('chưa mở lần nào → nút toả sóng: 2 vòng sóng + quầng sáng + dải Cam đập, lặp mãi', g.goi && g.wave && g.dot && g.run === 'kcQuang,kcSong,kcSong,kcTim', g);
+  ok('… chỉ chạy bằng transform + opacity, không làm trang tràn ngang', g.prop === 'opacity,transform' && g.over <= 0, [g.prop, g.over]);
+  await w.page.evaluate(() => { document.querySelector('#app').inert = true; }); await sleep(100);
+  ok('… có cửa sổ che trang → sóng tạm dừng; đóng cửa sổ → chạy tiếp', (await look(w.page)).run === '' && await w.page.evaluate(() => { document.querySelector('#app').inert = false; return true; }) && (await look(w.page)).run !== '');
+  await w.page.reload(); g = await chip(w.page);
+  ok('… tải lại mà chưa bấm → vẫn toả sóng', g.goi && g.run !== '', g);
+  await w.page.click('#kchip'); await w.page.waitForURL(/ke\.html/); await w.page.waitForFunction(() => window.__ke, null, { timeout: 8000 });
+  ok('bấm mở → báo máy chủ kèm phiên bản câu chuyện', await until(() => w.told.length === 1 && w.told[0] === '2026-08-01', 3000), w.told);
+  await w.page.goBack(); g = await chip(w.page);
+  ok('… quay lại → nút đứng yên như cũ: không sóng, không chấm, không animation nào', g.chip && !g.goi && !g.wave && !g.dot && g.run === '', g);
+  await w.page.evaluate(() => sessionStorage.clear()); await w.page.reload(); await w.page.waitForSelector('.pg-find,.pg-book');
+  if (await w.page.$('.pg-find')) await w.login();
+  g = await chip(w.page);
+  ok('… lần vào sau → vẫn đứng yên · lần báo bị rớt mạng được báo lại', !g.goi && g.run === '' && await until(() => w.told.length === 2, 3000), [g, w.told]);
+  ok('… 0 lỗi console (trừ lượt cố ý làm rớt mạng)', w.errs.filter(e => !/ERR_FAILED/.test(e)).length === 0, w.errs);
+  await w.ctx.close();
+  let x = await go({ story, seen: { at: 1, ver: '2026-08-01' } }); g = await chip(x.page);
+  ok('máy khác, người này đã mở rồi → nút đứng yên ngay từ đầu, không chấm, không gợi ý', g.chip && !g.goi && !g.dot && !g.hint && g.run === '', g); await x.ctx.close();
+  x = await go({ story, seen: { at: 1, ver: '2026-02-01' } }); g = await chip(x.page);
+  ok('sang hợp đồng mới (chương mới), đã từng mở chương trước → có chấm "mới" nhưng nút đứng yên', g.chip && !g.goi && g.dot && g.run === '', g); await x.ctx.close();
+  x = await go({ story, rm: true }); g = await chip(x.page);
+  ok('máy bật giảm chuyển động → nút đứng yên, vẫn có chấm báo mới', g.chip && !g.wave && g.dot && g.run === '', g); await x.ctx.close();
 }
 
 (async () => {
@@ -409,7 +454,8 @@ async function gate(browser, server) {
     return c;
   };
   const server = await startServer();
-  try { await gate(browser, server); await run(browser, server, false); await run(browser, server, true); }
+  const only = process.argv[2];   /* gate | desktop | mobile — trống = cả ba */
+  try { if (!only || only === 'gate') await gate(browser, server); if (!only || only === 'desktop') await run(browser, server, false); if (!only || only === 'mobile') await run(browser, server, true); }
   catch (e) { fail++; console.log('  FAIL  lỗi chạy test: ' + (e && e.stack || e)); }
   await browser.close(); server.srv.close();
   console.log('\n' + pass + ' PASS, ' + fail + ' FAIL');

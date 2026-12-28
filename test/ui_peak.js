@@ -1,8 +1,9 @@
-/* Ca 12:00 (nghỉ trưa còn 13:00–14:00) + gói ban ngày (MEMBERS cột "Khung giờ", chủ studio chốt 31/10 "Thấp điểm" 09–15 → 01/11 "Ban ngày" 06–17) — trang thật + máy chủ giả
+/* Ca 12:00 · ca 13:00 (07/12 bỏ giờ nghỉ trưa: 15 khung liền nhau) + gói ban ngày (MEMBERS cột "Khung giờ", chủ studio chốt 31/10 "Thấp điểm" 09–15 → 01/11 "Ban ngày" 06–17) — trang thật + máy chủ giả
    của chế độ QC (qc.js = mã Worker), desktop + mobile. node test/ui_peak.js
-   1. Trịnh Minh Khôi (toàn thời gian): bảng đủ 14 khung, có 12:00, dải "Nghỉ trưa · 13:00–14:00" nằm giữa hàng 12:00 và 14:00,
-      đặt T2 12:00 + T3 12:00 → sổ giả ghi "12:00"
-   2. Văn Thục Đoan (ban ngày 1:1): bảng chỉ 06 … 12 · 14 · 15, thông báo + Gói & luật nói rõ 06:00–17:00, đặt T2 12:00 + T3 15:00
+   1. Trịnh Minh Khôi (toàn thời gian · Quyết tick 13:00): bảng đủ 15 khung, có 12:00 và 13:00, không còn dải nghỉ trưa (12 · 13 · 14
+      cách nhau đều như mọi hàng), đặt T2 12:00 + T3 13:00 → sổ giả ghi "12:00" · "13:00"
+   1b. Vũ Thanh Hằng (Mai không tick 13:00): ô 13:00 xám "Coach nghỉ", 12:00 · 14:00 chọn được
+   2. Văn Thục Đoan (ban ngày 1:1): bảng chỉ 06 … 16 (có 13), thông báo + Gói & luật nói rõ 06:00–17:00, đặt T2 12:00 + T3 16:00
    3. Tiêu Hạ Miên (1:2 · Lâm · ban ngày): bảng như gói ban ngày 1:1 (1:2 đặt mọi khung từ 01/11)
    4. Tạ Uyển Nhi (1:2 · Lâm · toàn thời gian) đặt T4 19:00 + T5 09:00: mời ở 19:00 không có Hạ Miên, ở 09:00 có → mời được,
       Hạ Miên thấy lời mời */
@@ -39,36 +40,44 @@ async function run(browser, server, mobile) {
     return rows.slice(4).filter(r => r && r[16] === kh && r[3] === '2026-W43' && r[11] === 'Đã đặt').map(r => r[4] + ' ' + r[6]).sort(); }, kh);
   const cell = (d, h) => page.locator('#wkb .c[data-d="' + d + '"][data-h="' + h + '"] >> visible=true').first();
   const book = async picks => { await waitView(page, 'book'); for (const [d, h] of picks) await cell(d, h).click(); await page.locator(mobile ? '#ctaM' : '#cta').first().click(); await waitView(page, 'ticket'); await flushed(); };
-  /* bảng đang hiện: giờ các hàng (data-rows), có phải bảng con, chữ dải nghỉ trưa, vị trí dải so với hàng 12:00 / 14:00 / hàng cuối buổi sáng */
+  /* bảng đang hiện: giờ các hàng (data-rows), có phải bảng con, còn dải nghỉ trưa không (07/12 bỏ), khe 12→13 · 13→14 bằng khe 07→08 */
   const grid = () => page.evaluate(() => {
-    const wk = document.querySelector('#wk'), lu = document.querySelector('#wkb .lunch'), day = '2026-10-19';
-    const box = h => { const c = document.querySelector('#wkb .c[data-d="' + day + '"][data-h="' + h + '"]'); if (!c) return null; const r = c.getBoundingClientRect(); return { top: r.top, bottom: r.bottom }; };
-    const lb = lu ? lu.getBoundingClientRect() : null, rows = (wk.getAttribute('data-rows') || '').split(',').map(Number);
-    const am = rows.filter(h => h < 13), pm = rows.filter(h => h > 13);
-    const lastAm = am.length ? box(am[am.length - 1]) : null, firstPm = pm.length ? box(pm[0]) : null;
-    return { rows: rows.join(','), sub: wk.classList.contains('sub'), lunch: lu ? lu.textContent : '', lunchOk: !!lb && (!lastAm || lb.top >= lastAm.bottom - 0.5) && (!firstPm || lb.bottom <= firstPm.top + 0.5),
+    const wk = document.querySelector('#wk'), day = '2026-10-19';
+    const box = h => { const c = document.querySelector('#wkb .c[data-d="' + day + '"][data-h="' + h + '"]'); if (!c) return null; const r = c.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, h: r.height }; };
+    const rows = (wk.getAttribute('data-rows') || '').split(',').map(Number), gap = (a, b) => { const x = box(a), y = box(b); return x && y ? +(y.top - x.bottom).toFixed(2) : null; };
+    const g78 = gap(7, 8), g1213 = gap(12, 13), g1314 = gap(13, 14), h13 = box(13), h12 = box(12);
+    return { rows: rows.join(','), sub: wk.classList.contains('sub'), lunch: document.querySelectorAll('#wkb .lunch, #wkb .gap').length,
+             even: g78 !== null && g1213 !== null && g1314 !== null && Math.abs(g1213 - g78) < 0.6 && Math.abs(g1314 - g78) < 0.6 && !!h13 && !!h12 && Math.abs(h13.h - h12.h) < 0.6, gaps: [g78, g1213, g1314],
              tl: Array.from(document.querySelectorAll('#wkb .tl .d, #wkb .tl .m')).filter(e => getComputedStyle(e).display !== 'none').map(e => e.textContent).join(' '),
              hscroll: document.documentElement.scrollWidth > window.innerWidth + 0.5, offpeak: window.__lt.S.st.offpeak || null };
   });
   const pageText = () => page.evaluate(() => document.body.innerText);
 
-  /* 1 · toàn thời gian: bảng đủ 14 khung */
+  /* 1 · toàn thời gian: bảng đủ 15 khung */
   await login('minh khoi', '1111'); await waitView(page, 'book');
   let g = await grid();
-  ok('Minh Khôi (toàn thời gian): bảng đủ 14 khung 06–12 · 14–20, không phải bảng con', g.rows === '6,7,8,9,10,11,12,14,15,16,17,18,19,20' && !g.sub && !g.offpeak, g);
-  ok('… dải "Nghỉ trưa · 13:00–14:00" nằm giữa hàng 12:00 và hàng 14:00', /Nghỉ trưa · 13:00–14:00/i.test(g.lunch) && g.lunchOk, g);
-  ok('… cột giờ có 12:00 (desktop) / 12 (mobile)', mobile ? / 12 14 /.test(' ' + g.tl + ' ') : /12:00 14:00/.test(g.tl), g.tl);
+  ok('Minh Khôi (toàn thời gian): bảng đủ 15 khung 06 … 20 liền nhau, không phải bảng con', g.rows === '6,7,8,9,10,11,12,13,14,15,16,17,18,19,20' && !g.sub && !g.offpeak, g);
+  ok('… không còn dải nghỉ trưa: 12:00 → 13:00 → 14:00 cách nhau đều như mọi hàng', g.lunch === 0 && g.even && !/Nghỉ trưa/i.test(await page.evaluate(() => document.querySelector('#wk').innerText)), g);
+  ok('… cột giờ có 12:00 · 13:00 · 14:00 (desktop) / 12 · 13 · 14 (mobile)', mobile ? / 12 13 14 /.test(' ' + g.tl + ' ') : /12:00 13:00 14:00/.test(g.tl), g.tl);
   ok('… không cuộn ngang', !g.hscroll, g);
   ok('… T2 12:00 là ô trống chọn được', await page.evaluate(() => { const c = document.querySelector('#wkb .c[data-d="2026-10-19"][data-h="12"]'); return !!c && c.getAttribute('aria-disabled') !== 'true' && /12:00/.test(c.getAttribute('aria-label')); }));
-  await book([['2026-10-19', 12], ['2026-10-20', 12]]);
-  ok('Đặt T2 12:00 + T3 12:00 → phiếu, sổ giả ghi "12:00"', JSON.stringify(await so('B801DY')) === JSON.stringify(['2026-10-19 12:00', '2026-10-20 12:00']), await so('B801DY'));
+  ok('… T2 13:00 (Quyết tick) là ô trống chọn được', await page.evaluate(() => { const c = document.querySelector('#wkb .c[data-d="2026-10-19"][data-h="13"]'); return !!c && c.getAttribute('aria-disabled') !== 'true' && /13:00/.test(c.getAttribute('aria-label') || ''); }));
+  await book([['2026-10-19', 12], ['2026-10-20', 13]]);
+  ok('Đặt T2 12:00 + T3 13:00 → phiếu, sổ giả ghi "12:00" · "13:00"', JSON.stringify(await so('B801DY')) === JSON.stringify(['2026-10-19 12:00', '2026-10-20 13:00']), await so('B801DY'));
+  await signOut();
+
+  /* 1b · coach không tick 13:00 (Mai): ô 13:00 xám "Coach nghỉ", hai bên chọn được */
+  await login('thanh hang', '2222'); await waitView(page, 'book');
+  const c13 = await page.evaluate(() => ['12', '13', '14'].map(h => { const c = document.querySelector('#wkb .c[data-d="2026-10-19"][data-h="' + h + '"]');
+    return c ? { cls: c.className, dis: c.getAttribute('aria-disabled') === 'true', lb: c.getAttribute('aria-label') || '', tx: c.textContent } : null; }));
+  ok('Thanh Hằng (Mai không tick 13:00): T2 13:00 khoá, ghi "Coach nghỉ"; 12:00 · 14:00 chọn được', !!c13[1] && c13[1].dis && /Coach nghỉ/i.test(c13[1].lb + ' ' + c13[1].tx) && c13[0] && !c13[0].dis && c13[2] && !c13[2].dis, c13);
   await signOut();
 
   /* 2 · gói ban ngày 1:1 */
   await login('thuc doan', '1313'); await waitView(page, 'book');
   g = await grid();
-  ok('Thục Đoan (ban ngày): bảng con chỉ 06 … 12 · 14 · 15 · 16 (state offpeak.hours)', g.rows === '6,7,8,9,10,11,12,14,15,16' && g.sub && g.offpeak && g.offpeak.hours.join(',') === '6,7,8,9,10,11,12,14,15,16', g);
-  ok('… dải nghỉ trưa vẫn nằm giữa 12:00 và 14:00', /13:00–14:00/.test(g.lunch) && g.lunchOk, g);
+  ok('Thục Đoan (ban ngày): bảng con 06 … 16 liền nhau, có 13:00 (state offpeak.hours)', g.rows === '6,7,8,9,10,11,12,13,14,15,16' && g.sub && g.offpeak && g.offpeak.hours.join(',') === '6,7,8,9,10,11,12,13,14,15,16', g);
+  ok('… không còn dải nghỉ trưa, 12 → 13 → 14 cách đều', g.lunch === 0 && g.even, g);
   let tx = await pageText();
   ok('… thông báo "Gói ban ngày · 06:00–17:00." (không còn chữ "thấp điểm")', /Gói ban ngày · 06:00–17:00\./.test(tx) && !/thấp điểm/i.test(tx), tx.slice(0, 400));
   ok('… không cuộn ngang', !g.hscroll, g);
@@ -76,12 +85,12 @@ async function run(browser, server, mobile) {
     /* mobile: chạm thẻ thông báo → cửa sổ chi tiết (thân thông báo) → nút chữ "Gói & luật đặt lịch" */
     await page.locator('.mnt >> visible=true').first().click(); await page.waitForSelector('#sheet.on'); await sleep(300);
     const nb = await page.evaluate(() => document.querySelector('#sheet').innerText);
-    ok('… cửa sổ thông báo: "Đặt ở 06:00, 07:00, 08:00, 09:00, 10:00, 11:00, 12:00, 14:00, 15:00 hoặc 16:00."', /Đặt ở 06:00, 07:00, 08:00, 09:00, 10:00, 11:00, 12:00, 14:00, 15:00 hoặc 16:00\./.test(nb), nb.slice(0, 300));
+    ok('… cửa sổ thông báo: "Đặt ở 06:00, 07:00, 08:00, 09:00, 10:00, 11:00, 12:00, 13:00, 14:00, 15:00 hoặc 16:00."', /Đặt ở 06:00, 07:00, 08:00, 09:00, 10:00, 11:00, 12:00, 13:00, 14:00, 15:00 hoặc 16:00\./.test(nb), nb.slice(0, 300));
     await page.locator('#sheet [data-a="info"]').click();
     await page.waitForFunction(() => /Gói & luật/.test((document.querySelector('#sheetT') || {}).textContent || '')); await sleep(300);
   } else { await page.locator('#floor [data-a="info"]').click(); await page.waitForSelector('#drawer.on'); await sleep(300); }
   const info = await page.evaluate(m => document.querySelector(m ? '#sheet' : '#drawer').innerText, mobile);
-  ok('… Gói & luật: dòng "Khung giờ · Ban ngày · 06:00–17:00" + luật gói ban ngày', /Khung giờ\s*Ban ngày · 06:00–17:00/i.test(info) && /Gói ban ngày đặt trong 06:00–17:00: khung 06:00, 07:00, 08:00, 09:00, 10:00, 11:00, 12:00, 14:00, 15:00 hoặc 16:00\./.test(info) && !/thấp điểm/i.test(info), info.slice(0, 600));
+  ok('… Gói & luật: dòng "Khung giờ · Ban ngày · 06:00–17:00" + luật gói ban ngày', /Khung giờ\s*Ban ngày · 06:00–17:00/i.test(info) && /Gói ban ngày đặt trong 06:00–17:00: khung 06:00, 07:00, 08:00, 09:00, 10:00, 11:00, 12:00, 13:00, 14:00, 15:00 hoặc 16:00\./.test(info) && !/thấp điểm/i.test(info), info.slice(0, 600));
   if (mobile) { await page.locator('#sheet .sh-h [data-a="closesheet"]').click(); await page.waitForFunction(() => document.querySelector('#sheet').hidden); }
   else { await page.keyboard.press('Escape'); await page.waitForFunction(() => document.querySelector('#drawer').hidden); }
   await sleep(300);
@@ -92,7 +101,7 @@ async function run(browser, server, mobile) {
   /* 3 · gói 1:2 ban ngày: mọi khung trong gói (khung ghép bỏ 01/11) */
   await login('ha mien', '1414'); await waitView(page, 'book');
   g = await grid();
-  ok('Hạ Miên (1:2 · ban ngày): bảng con 06 … 12 · 14 · 15 · 16 như gói ban ngày 1:1, dải nghỉ trưa giữa 12:00 và 14:00', g.rows === '6,7,8,9,10,11,12,14,15,16' && g.sub && /13:00–14:00/.test(g.lunch) && g.lunchOk, g);
+  ok('Hạ Miên (1:2 · ban ngày): bảng con 06 … 16 có 13:00 như gói ban ngày 1:1, không còn dải nghỉ trưa', g.rows === '6,7,8,9,10,11,12,13,14,15,16' && g.sub && g.lunch === 0 && g.even, g);
   tx = await pageText();
   ok('… thông báo "Gói 1:2 ban ngày · 06:00–17:00.", không còn chữ "khung ghép"', /Gói 1:2 ban ngày · 06:00–17:00\./.test(tx) && !/khung ghép/.test(tx), tx.slice(0, 400));
   await signOut();
@@ -136,8 +145,8 @@ let rn = 0;
 const srow = (kh, name, short, date, h) => [kh + '-W43', 1, '2026-W43', date, THU[date], (h < 10 ? '0' : '') + h + ':00', name, short, 'Bích Ngọc', '1:1', 'Đã đặt', 'Đặt', '',
   '2026-10-18 06:30:00', 'riduipeak' + String(++rn).padStart(4, '0'), kh, short + ' · BN'];
 const other = (n, date, h) => srow('B7' + n + 'DY', 'Khách Sổ ' + n, 'K. Sổ ' + n, date, h);
-const OFFH = [6, 7, 8, 9, 10, 11, 12, 14, 15, 16], WD = ['2026-10-19', '2026-10-20', '2026-10-21', '2026-10-22', '2026-10-23'];
-const D7 = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'], HRS = [6, 7, 8, 9, 10, 11, 12, 14, 15, 16, 17, 18, 19, 20];
+const OFFH = [6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16], WD = ['2026-10-19', '2026-10-20', '2026-10-21', '2026-10-22', '2026-10-23'];
+const D7 = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'], HRS = [6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20];
 const schedNgoc = on => [['', '— LỊCH COACH'], [], ['', 'Bích Ngọc'].concat(D7)].concat(HRS.map(h => ['', (h < 10 ? '0' : '') + h + ':00'].concat(D7.map((_, i) => on(i, h)))));
 
 async function runMix(browser, server, mobile) {
@@ -159,14 +168,14 @@ async function runMix(browser, server, mobile) {
     return { view: S.view, rows: wk ? wk.getAttribute('data-rows') : '', mode: S.st && S.st.mode, limits: S.st && S.st.limits }; });
   const cls = (page, d, h) => page.evaluate(k => { const c = document.querySelector('#wkb .c[data-d="' + k[0] + '"][data-h="' + k[1] + '"]'); return c ? c.className + (c.getAttribute('aria-disabled') === 'true' ? ' dis' : '') : null; }, [d, h]);
 
-  /* 1 · coach bận 3 / 10 khung trong gói của T2 → ô X trên bảng con; vừa bị lấy T2 12:00 → chỉ gợi ý khung trong gói còn trống */
+  /* 1 · coach bận 4 / 11 khung trong gói của T2 (09 · 10 · 11 · 13) → ô X trên bảng con; vừa bị lấy T2 12:00 → chỉ gợi ý khung trong gói còn trống */
   {
-    const { t, ctx, page } = await open({ log: [other(51, '2026-10-19', 9), other(52, '2026-10-19', 10), other(53, '2026-10-19', 11)] });
+    const { t, ctx, page } = await open({ log: [other(51, '2026-10-19', 9), other(52, '2026-10-19', 10), other(53, '2026-10-19', 11), other(54, '2026-10-19', 13)] });
     await waitView(page, 'book');
     let s = await st(page);
-    ok('Giờ Thấp (Ngọc · ban ngày): bảng con 06 … 12 · 14 · 15 · 16', s.rows === '6,7,8,9,10,11,12,14,15,16', s);
-    const c = await Promise.all([9, 10, 11, 12, 14, 15, 6].map(h => cls(page, '2026-10-19', h)));
-    ok('… T2 09 · 10 · 11 (coach bận) là ô X, T2 12 · 14 · 15 · 06 chọn được', c.slice(0, 3).every(x => /\bfull\b/.test(x)) && c.slice(3).every(x => x !== null && !/\bfull\b|dis/.test(x)), c);
+    ok('Giờ Thấp (Ngọc · ban ngày): bảng con 06 … 16 có 13:00', s.rows === '6,7,8,9,10,11,12,13,14,15,16', s);
+    const c = await Promise.all([9, 10, 11, 13, 12, 14, 15, 6].map(h => cls(page, '2026-10-19', h)));
+    ok('… T2 09 · 10 · 11 · 13 (coach bận) là ô X, T2 12 · 14 · 15 · 06 chọn được', c.slice(0, 4).every(x => /\bfull\b/.test(x)) && c.slice(4).every(x => x !== null && !/\bfull\b|dis/.test(x)), c);
     await page.locator('#wkb .c[data-d="2026-10-19"][data-h="12"] >> visible=true').first().click();
     await page.locator('#wkb .c[data-d="2026-10-20"][data-h="9"] >> visible=true').first().click();
     /* khách khác của Ngọc lấy T2 12:00 ngay trước khi Giờ Thấp bấm đặt */
@@ -177,7 +186,7 @@ async function runMix(browser, server, mobile) {
     await page.locator(mobile ? '#ctaM' : '#cta').first().click();
     await page.waitForFunction(() => window.__lt.S.notice && window.__lt.S.notice.type === 'gone', null, { timeout: 8000 });
     const sugs = await page.evaluate(() => window.__lt.S.notice.sugs);
-    ok('… bấm đặt → "vừa có người đặt trước": gợi ý 3 khung trong gói còn trống gần nhất (14:00 · 15:00 · 16:00, cách đều thì ưu tiên giờ muộn), không gợi ý 17:00 (ngoài gói) / 09–11 (coach bận)', JSON.stringify(sugs) === JSON.stringify([{ date: '2026-10-19', h: 14 }, { date: '2026-10-19', h: 15 }, { date: '2026-10-19', h: 16 }]), sugs);
+    ok('… bấm đặt → "vừa có người đặt trước": gợi ý 3 khung trong gói còn trống gần nhất (14:00 · 15:00 · 16:00, cách đều thì ưu tiên giờ muộn), không gợi ý 13:00 (gần hơn nhưng coach bận) / 17:00 (ngoài gói) / 09–11 (coach bận), 16:00 thắng 08:00 cùng cách 4 giờ', JSON.stringify(sugs) === JSON.stringify([{ date: '2026-10-19', h: 14 }, { date: '2026-10-19', h: 15 }, { date: '2026-10-19', h: 16 }]), sugs);
     await page.waitForSelector('[data-a="sug"] >> visible=true', { timeout: 5000 }); await sleep(300);
     const sb = await page.$$eval('[data-a="sug"]', els => els.filter(e => e.offsetParent).map(e => e.textContent));
     ok('… nút gợi ý trên màn: "14:00" · "15:00" · "16:00"', JSON.stringify(sb) === JSON.stringify(['14:00', '15:00', '16:00']), sb);
@@ -187,7 +196,7 @@ async function runMix(browser, server, mobile) {
     ok('… chọn 14:00 rồi đặt → phiếu, sổ: T2 14:00 + T3 09:00', JSON.stringify(rows) === JSON.stringify(['2026-10-19 14:00', '2026-10-20 09:00']), rows);
     await ctx.close();
   }
-  /* 2 · Ngọc kín cả 10 khung trong gói T2–T5 → còn T6: tối thiểu / tối đa 1, đặt được một buổi */
+  /* 2 · Ngọc kín cả 11 khung trong gói T2–T5 → còn T6: tối thiểu / tối đa 1, đặt được một buổi */
   {
     const log = []; WD.slice(0, 4).forEach((d, i) => OFFH.forEach((h, j) => log.push(other(100 + i * 10 + j, d, h))));
     const { t, ctx, page } = await open({ log });
@@ -203,7 +212,7 @@ async function runMix(browser, server, mobile) {
     ok('… đặt → phiếu, sổ đúng 1 dòng T6 11:00', JSON.stringify(t.rows().filter(r => r[16] === 'B981DY' && r[11] === 'Đã đặt').map(r => r[4] + ' ' + r[6])) === JSON.stringify(['2026-10-23 11:00']));
     await ctx.close();
   }
-  /* 3 · Ngọc kín cả 10 khung trong gói T2–T6 → màn "kín lịch" nói đúng gói ban ngày (phòng vẫn còn khung khác) */
+  /* 3 · Ngọc kín cả 11 khung trong gói T2–T6 → màn "kín lịch" nói đúng gói ban ngày (phòng vẫn còn khung khác) */
   {
     const log = []; WD.forEach((d, i) => OFFH.forEach((h, j) => log.push(other(100 + i * 10 + j, d, h))));
     const { ctx, page } = await open({ log });
@@ -228,7 +237,7 @@ async function runMix(browser, server, mobile) {
     await page.waitForSelector('[data-a="gochg"] >> visible=true'); await sleep(400);
     await page.locator('[data-a="gochg"] >> visible=true').first().click(); await waitView(page, 'change');
     let s = await st(page);
-    ok('Buổi cũ ngoài gói (T2 18:00, T3 17:00) → bảng đổi lịch: 06 … 12 · 14 · 15 · 16 · 17 · 18 (không có 19–20)', s.rows === '6,7,8,9,10,11,12,14,15,16,17,18', s);
+    ok('Buổi cũ ngoài gói (T2 18:00, T3 17:00) → bảng đổi lịch: 06 … 16 · 17 · 18 (không có 19–20)', s.rows === '6,7,8,9,10,11,12,13,14,15,16,17,18', s);
     const own = await Promise.all([cls(page, '2026-10-19', 18), cls(page, '2026-10-20', 17)]);
     ok('… hai buổi đó hiện đúng ô của mình', own.every(x => x !== null && !/\bfull\b/.test(x)), own);
     const from = await page.evaluate(() => window.__lt.S.chg && window.__lt.S.chg.from);

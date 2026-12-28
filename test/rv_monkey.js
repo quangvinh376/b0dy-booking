@@ -14,7 +14,7 @@ const rnd = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed
     page.on('pageerror', e => errs.push('run' + run + ': ' + e.message + ' @' + (e.stack || '').split('\n')[1]));
     await R.login(page, run < 2 ? 'duc nam' : 'khai linh', run < 2 ? '0001' : '0002', run % 2 === 0);
     await page.waitForSelector('.pg-book');
-    const days = ['2026-10-19', '2026-10-20', '2026-10-21', '2026-10-22', '2026-10-23', '2026-10-24'], hs = [6, 7, 8, 9, 10, 11, 12, 14, 15, 16, 17, 18, 19, 20];
+    const days = ['2026-10-19', '2026-10-20', '2026-10-21', '2026-10-22', '2026-10-23', '2026-10-24'], hs = [6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20];
     for (let i = 0; i < 140; i++) {
       const r = rnd();
       try {

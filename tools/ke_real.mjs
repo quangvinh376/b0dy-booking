@@ -73,7 +73,6 @@ function report(label, people, isEnded) {
 
 console.log('Dữ liệu thật · hôm nay ' + TODAY + ' (tuần ' + ctx.no + ') · nguồn: SESSION LOG ' + src.stat.log + ' dòng "Đã tập" · logbook ' + src.stat.lb + ' dòng · sổ đặt lịch ' + src.stat.led + ' buổi');
 console.log('Ghép được về người: SESSION LOG ' + pct(src.stat.logHit, src.stat.log) + ' · logbook ' + pct(src.stat.lbHit, src.stat.lb) + ' (theo Mã KH, rồi theo tên)');
-console.log('"CÓ MỘT SỰ THẬT" (chưa đưa vào câu chuyện — chờ định nghĩa): tuần trắng giữa hai buổi tập → tuần sau cũng trắng = ' + src.blankAgain + ' trên 100 (bản artifact: 43, nghiên cứu 15/10)');
 report('Khách đang tập', list, false);
 report('Khách đã hết gói', ended, true);
 const lw = list.filter(p => p.exp && p.exp <= ctx.days[6]).length, l4 = list.filter(p => p.left > 0 && p.left <= C.LT.MAX).length;

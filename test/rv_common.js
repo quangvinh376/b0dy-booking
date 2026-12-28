@@ -74,6 +74,7 @@ async function open2(t, ctxOpt, name, opts) {
   const page = await ctx.newPage();
   page.on('pageerror', e => ERRS.push(name + ' pageerror: ' + e.message));
   page.on('console', m => { if (m.type() === 'error') ERRS.push(name + ' console: ' + m.text()); });
+  await H.syncClock(page, t.clock.now);
   await attach2(page, t);
   if (opts.noGoto !== true) await page.goto(server.url);
   page._ctx = ctx;

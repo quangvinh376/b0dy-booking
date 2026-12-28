@@ -17,6 +17,8 @@
   "vars": {
     "BA_ID": "1QCsIqBHYqqyVYohs9syWt3jT8_wb1JQRbWZp6YF1V14",
     "OUT_ID": "16Ccj-W5aigVzC3mSKM8YUFkW--jPV4Sva0hspdDcq30",
+    // file Customer database (logbook app coach): nguồn của "Để B0DY kể về bạn". Bỏ dòng này = tắt hành trình
+    "CUST_ID": "19iWnTT5eWFKCJ9Mnzuv_pcF1MMH4XGnx60Uc0OXMmeM",
     "ALLOW_ORIGINS": "https://booking.b0dy.studio"
   }
 }

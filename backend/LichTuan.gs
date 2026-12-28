@@ -16,17 +16,21 @@
 
 var LT = {
   OFF: 7 * 3600e3,                                   // giờ Việt Nam, không có giờ mùa hè
-  SLOTS: [6, 7, 8, 9, 10, 11, 12, 14, 15, 16, 17, 18, 19, 20], // 13:00–14:00 coach nghỉ trưa (chủ studio mở ca 12:00 ngày 31/10)
+  /* 15 khung 06:00 … 20:00, không còn giờ nghỉ trưa cố định (31/10 mở ca 12:00, nghỉ trưa còn 13:00–14:00 → chủ studio 07/12 mở nốt 13:00:
+     "tất cả các khung giờ đều có thể đặt được nếu coach tick chọn"). Coach nhận khách giờ nào: tab "Lịch coach" (lưới thiếu hàng = nghỉ). */
+  SLOTS: [6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20],
   /* Gói "Ban ngày" (MEMBERS cột "Khung giờ"; 31/10 tên "Thấp điểm" 09:00–15:00 → chủ studio đổi 01/11): đặt từ khung 06:00 tới HẾT
-     khung 16:00 (buổi cuối 16:00–17:00, chủ studio nói rõ 01/11 11:42) → các khung 06 · 07 · 08 · 09 · 10 · 11 · 12 · 14 · 15 · 16
-     (13:00 nghỉ trưa). Ô "Toàn thời gian" hoặc để trống = mọi khung. Trang nhận danh sách này trong state (offpeak.hours — tên khoá
+     khung 16:00 (buổi cuối 16:00–17:00, chủ studio nói rõ 01/11 11:42) → các khung 06 … 16 (07/12 thêm 13:00 khi bỏ giờ nghỉ trưa).
+     Ô "Toàn thời gian" hoặc để trống = mọi khung. Trang nhận danh sách này trong state (offpeak.hours — tên khoá
      nội bộ giữ nguyên để trang cũ còn trong bộ nhớ đệm vẫn hiểu), không tự giữ bản riêng. */
-  OFF_HOURS: [6, 7, 8, 9, 10, 11, 12, 14, 15, 16],
+  OFF_HOURS: [6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16],
   NDAYS: 7,                                          // T2..CN · ngày / giờ nhận khách của từng coach: tab "Lịch coach" (SCHED)
   OPEN_H: 6,                                         // lịch tuần sau mở lúc 06:00 Chủ Nhật
-  LEAD: 12 * 3600e3,                                 // đặt muộn / thêm buổi / khung mới khi đổi lịch / mời: cách hiện tại ≥ 12 giờ
-  CHG_LEAD: 24 * 3600e3,                             // đổi lịch: buổi đang có phải cách hiện tại ≥ 24 giờ (chủ studio chốt 22/10, khớp hợp đồng)
-  MIN: 2, MAX: 4, CHANGES: 2,
+  /* báo trước ≥ 12 giờ cho mọi thao tác: đặt muộn / thêm buổi / đổi lịch (buổi đang có lẫn khung mới) / mời. 22/10: buổi đang có muốn
+     đổi phải còn ≥ 24 giờ → chủ studio 05/12 hạ xuống 12 giờ ("các mốc thời gian của đặt lịch và sửa lịch đều chỉ cần trước 12h"). */
+  LEAD: 12 * 3600e3,
+  MIN: 2, MAX: 4, CHANGES: 2,                        // mỗi tuần 2–4 buổi, mọi gói (05/12 nâng lên 5 → 06/12 chủ studio đưa về 4), đổi lịch tối đa 2 lần
+  PACE_DAYS: 28, PACE_MIN: 14, PACE_OVER: 2,              // nhịp gói (04/12 · live 05/12): 28 ngày gần nhất · cần ≥ 14 ngày dữ liệu · nhắc khi dư dự kiến ≥ 2 buổi
   CAP: 4,                                            // dự phòng khi ⚙️ 2 không có "Sức chứa tối đa / khung"
   REMEMBER: 60 * 864e5, SESSION: 12 * 3600e3,        // nhớ máy 60 ngày · không nhớ thì 12 giờ
   FAILS: 5, LOCK_S: 15 * 60, MEMBER_FAILS: 20,       // sai 5 lần → khoá máy 15 phút · sai 20 lần/giờ trên một tên → khoá tên
@@ -37,8 +41,8 @@ var LT = {
   /* Ghép lớp 1:2 (chủ studio chốt 18/10 14:13): người đặt trước mời được một bạn 1:2 cùng coach (dòng sổ "Mời"), bạn kia nhận
      (đặt / thêm / dời vào) hoặc từ chối (dòng "Từ chối"); dời một buổi ĐANG LẺ vào cặp đang chờ = "Ghép" — không tính lượt đổi, được
      dời trong cùng ngày. Khung ghép: 18/10 chỉ 09 · 11 · 15 · 17 · 19 → chủ studio bỏ luật này 01/11: gói 1:2 đặt MỌI khung như gói
-     1:1, ghép / mời ở khung nào cũng được → DUO_HOURS = đúng SLOTS (trang dựng bảng đủ 14 hàng khi duoHours đủ SLOTS). */
-  DUO_HOURS: [6, 7, 8, 9, 10, 11, 12, 14, 15, 16, 17, 18, 19, 20],
+     1:1, ghép / mời ở khung nào cũng được → DUO_HOURS = đúng SLOTS (trang dựng bảng đủ hàng khi duoHours đủ SLOTS). */
+  DUO_HOURS: [6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20],
   INVITE: 'Mời', DECLINE: 'Từ chối', PAIR: 'Ghép',
   INVITE_MAX: 20,                                    // dòng mời + từ chối / hội viên / tuần (chặn bấm liên tục)
   LOG_HEAD: ['Mã phiếu', 'Bản', 'Tuần', 'Ngày', 'Thứ', 'Giờ', 'Hội viên', 'Tên ngắn', 'Coach', 'Loại',
@@ -454,7 +458,14 @@ function ltCanonRows_(rows, persons) {
 }
 function ltAssign_(o, a, b) { var k; for (k in a) o[k] = a[k]; for (k in b) o[k] = b[k]; return o; }
 
-/** SESSION LOG → điểm danh của tuần: {"Họ tên|yyyy-MM-dd": "done" | "absent"} */
+/** Ngày cần đọc điểm danh: 28 ngày trước hôm nay (nhịp gói) + 7 ngày của tuần đang đặt (trạng thái buổi trên phiếu). */
+function ltMarksDays_(ctx) {
+  var out = [], seen = {}, i, d;
+  for (i = LT.PACE_DAYS; i >= 1; i--) { d = ltAdd_(ctx.today, -i); seen[d] = 1; out.push(d); }
+  ctx.days.forEach(function (x) { if (!seen[x]) out.push(x); });
+  return out;
+}
+/** SESSION LOG → điểm danh của các ngày `days`: {"Họ tên|yyyy-MM-dd": "done" | "absent"} */
 function ltMarks_(days) {
   var ss = ltBa_(), sh = ss.getSheetByName('SESSION LOG'), out = {};
   if (!sh) return out;
@@ -817,7 +828,7 @@ function ltCheckBook_(ctx, person, env, mine, picks) {
   return { ok: true };
 }
 /**
- * Kiểm tra đổi buổi: từ buổi `from` (cách hiện tại ≥ 24 giờ) sang khung `to` (cùng tuần, cách hiện tại ≥ 12 giờ như đặt lịch; ngày khác
+ * Kiểm tra đổi buổi: từ buổi `from` sang khung `to`, cả hai cách hiện tại ≥ 12 giờ như đặt lịch (05/12; trước là buổi đang có ≥ 24 giờ), cùng tuần; ngày khác
  * hoặc giờ khác trong cùng ngày — chủ studio 04/11: đổi giờ trong ngày được, tính một lượt như mọi lần đổi).
  * Gói 1:2: dời một buổi đang lẻ vào cặp đang chờ (ltPairMove_) không tính lượt đổi — còn làm được khi đã hết lượt, và được dời
  * trong cùng ngày. Trả {ok, cur, pair} — pair: ghi "Ghép" thay "Đổi".
@@ -832,7 +843,7 @@ function ltCheckChange_(ctx, person, env, mine, from, to) {
   if (to.date === cur.date && to.h === cur.h) return { error: 'khong_hop_le', why: 'khung' };   /* "đổi" sang chính buổi đang có */
   var pair = duo && ltPairMove_(env, person, cur, to);
   if (!pair && mine.changes >= LT.CHANGES) return { error: 'het_luot_doi' };
-  if (ltSlotMs_(cur.date, cur.h) - ctx.now < LT.CHG_LEAD) return { error: 'khong_hop_le', why: 'buoi_duoi_24h' };
+  if (ltSlotMs_(cur.date, cur.h) - ctx.now < LT.LEAD) return { error: 'khong_hop_le', why: 'buoi_duoi_12h' };
   for (var i = 0; i < mine.sessions.length; i++) if (mine.sessions[i].date === to.date && mine.sessions[i] !== cur) return { error: 'khong_hop_le', why: 'mot_ngay_mot_buoi' };
   var w = ltWhy_(ctx, person, env, to.date, to.h, LT.LEAD);
   if (ltIsFull_(w)) return { error: 'het_cho', full: [{ date: to.date, h: to.h }] };
@@ -943,6 +954,37 @@ function ltPeerIds_(st) {
   });
   return st;
 }
+/**
+ * Nhịp gói (chủ studio chốt 04/12) — giống paceOf (core.js): nhịp 28 ngày gần nhất (Đã tập + Vắng; gói mới tính từ ngày bắt đầu, cần
+ * ≥ 14 ngày) · tuần còn lại từ thứ Hai tuần đang đặt tới hạn · dư(k) = buổi còn − k × tuần còn lại (làm tròn) · dư = dư(nhịp) · cần = k ít
+ * nhất để dư(k) < 2, không dưới LT.MIN. null khi dư < 2, không có hạn, hạn trong tuần đang đặt, chưa đủ 14 ngày. Bậc 2 (tối đa LT.MAX buổi mỗi
+ * tuần vẫn dư ≥ 2): need > LT.MAX, overMax = dư(LT.MAX).
+ */
+function ltPaceOf_(ctx, person, marks) {
+  if (!person.exp || !(person.left > 0) || person.exp <= ctx.days[ctx.days.length - 1]) return null;
+  var to = ltAdd_(ctx.today, -1), from = ltAdd_(ctx.today, -LT.PACE_DAYS), d;
+  if (person.start && person.start > from) from = person.start;
+  var span = Math.round((ltDayMs_(to) - ltDayMs_(from)) / 864e5) + 1;
+  if (span < LT.PACE_MIN) return null;
+  var used = 0, back = 0;
+  for (d = from; d <= to; d = ltAdd_(d, 1)) if (marks[person.name + '|' + d]) used++;
+  ctx.days.forEach(function (x) { if (x <= ctx.today && marks[person.name + '|' + x]) back++; });
+  var left = person.left + back, days = Math.round((ltDayMs_(person.exp) - ltDayMs_(ctx.mon)) / 864e5) + 1;
+  var over = Math.round(left - used * days / span);
+  if (over < LT.PACE_OVER) return null;
+  /* dư nếu giữ k buổi mỗi tuần tới hạn — đúng biểu thức trang dùng cho lời nhắc khi bấm Đặt (left · rest gửi kèm) */
+  var overAt = function (k) { return Math.round(left - k * days / 7); };
+  /* cần = số buổi mỗi tuần ÍT NHẤT để dư dưới ngưỡng nhắc (PACE_OVER, cùng ngưỡng hiện thẻ) — 05/12: trước là làm tròn lên (left × 7 ÷ ngày),
+     có ca chọn ít hơn "cần" mà dư dưới 2 nên không có lời nhắc; nay chọn ít hơn "cần" thì luôn dư ≥ 2 → luôn nhắc. Bậc 2 = cần vượt LT.MAX. */
+  var need = Math.max(1, Math.floor((left - LT.PACE_OVER + 0.5) * 7 / days) + 1);
+  while (need > 1 && overAt(need - 1) < LT.PACE_OVER) need--;
+  while (overAt(need) >= LT.PACE_OVER) need++;
+  need = Math.max(need, LT.MIN);
+  /* left · rest: số buổi còn (kể cả buổi tuần này đã đánh dấu) và số ngày từ thứ Hai tuần đặt tới hạn */
+  var out = { rate: Math.round(used * 700 / span) / 100, days: span, need: need, over: over, left: left, rest: days };
+  if (need > LT.MAX) out.overMax = overAt(LT.MAX);
+  return out;
+}
 /** Gói thông tin trả cho trình duyệt (không có SĐT; tên người khác chỉ có ở phần gói 1:2 — bạn tập cùng coach). persons: danh sách
     hội viên còn hiệu lực (gói 1:2 cần để lấy tên gọi + danh sách mời). */
 function ltStateOf_(ctx, person, env, mine, marks, persons) {
@@ -974,6 +1016,9 @@ function ltStateOf_(ctx, person, env, mine, marks, persons) {
   if (ltIsDuo_(person.kind)) out.duo = ltDuoState_(ctx, person, env, mine, persons);
   /* gói ban ngày: các khung được đặt — trang chỉ hiện các hàng này (+ giờ của buổi đã đặt trước khi đổi gói) */
   if (person.off) out.offpeak = { hours: LT.OFF_HOURS };
+  /* nhịp gói: chỉ số của chính hội viên; trang chỉ hiện khi bật (PACE_LIVE) hoặc ở chế độ QC */
+  var pace = ltPaceOf_(ctx, person, marks);
+  if (pace) out.pace = pace;
   return out;
 }
 
@@ -1071,7 +1116,7 @@ function ltLoadState_(ctx, person, persons) {
   var closed = ltClosedNow_(), cap = ltCapNow_(), sched = ltCached_('lt:sc2', 60, ltSched_);
   var rows = ltCanonRows_(ltLogRows_(ltLogSheet_()), persons);   /* mã cũ của khách gia hạn → khoá hiện tại */
   var trials = ltCached_('lt:tr2:' + ctx.key, 30, function () { return ltTrials_(ctx.days); });   /* tr2: mỗi khung là danh sách coach (bản cũ: số) */
-  var marks = ltCached_('lt:mk:' + ctx.key, 60, function () { return ltMarks_(ctx.days); });
+  var marks = ltCached_('lt:mk2:' + ctx.key + ':' + ctx.today, 60, function () { return ltMarks_(ltMarksDays_(ctx)); });   /* mk2 (04/12): thêm 28 ngày trước hôm nay */
   if (persons) ltSnapshot_(persons, cap, ctx.now);
   return ltPeerIds_(ltStateOf_(ctx, person, ltEnv_(ctx, rows, trials, closed, cap, sched), ltMine_(rows, person, ctx), marks, persons));
 }
@@ -1272,7 +1317,7 @@ function ltLocked_(pre, p, write) {
     lock.releaseLock();
   }
   if (!trials) trials = ltTrials_(ctx.days);
-  var st = ltPeerIds_(ltStateOf_(ctx, pre.me, ltEnv_(ctx, rows, trials, pre.closed, pre.cap, pre.sched), ltMine_(rows, pre.me, ctx), ltMarks_(ctx.days), pre.persons));
+  var st = ltPeerIds_(ltStateOf_(ctx, pre.me, ltEnv_(ctx, rows, trials, pre.closed, pre.cap, pre.sched), ltMine_(rows, pre.me, ctx), ltMarks_(ltMarksDays_(ctx)), pre.persons));
   if (res.dup) st.dup = true;
   if (!res.ok) {
     st.ok = false;

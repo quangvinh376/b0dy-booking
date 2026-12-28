@@ -54,8 +54,8 @@ async function run(browser, server, mobile) {
   const openPairs = async () => { await page.locator('#prLine .prl').click(); await page.waitForSelector(mobile ? '#sheet.on' : '#drawer.on'); await sleep(300); };
   const host = mobile ? '#sheet' : '#drawer';
 
-  /* 0 · state lưu trên máy từ trước khi máy chủ có gói 1:2 (lần mở đầu sau khi deploy Worker): bảng đủ 14 giờ từ bộ nhớ, làm mới xong
-       có phần gói 1:2 mà bảng vẫn đủ 14 giờ (gói 1:2 đặt mọi khung từ 01/11, trước đó dựng lại 5 khung ghép) — mạng chậm 2 s */
+  /* 0 · state lưu trên máy từ trước khi máy chủ có gói 1:2 (lần mở đầu sau khi deploy Worker): bảng đủ 15 giờ từ bộ nhớ, làm mới xong
+       có phần gói 1:2 mà bảng vẫn đủ 15 giờ (gói 1:2 đặt mọi khung từ 01/11, trước đó dựng lại 5 khung ghép) — mạng chậm 2 s */
   await login('uyen nhi', '5555'); await waitView(page, 'book');
   await page.evaluate(() => { for (const s of [localStorage, sessionStorage]) { const v = s.getItem('qc:lt_st'); if (v) { const o = JSON.parse(v); delete o.st.duo; s.setItem('qc:lt_st', JSON.stringify(o)); } } });
   const qcSlow = async () => { await page.click('.qc-tab'); await page.waitForSelector('#qcp:not([hidden])'); await page.click('#qcp [data-qc="slow"]'); await page.focus('#qcT'); await page.keyboard.press('Escape'); await page.waitForSelector('#qcp', { state: 'hidden' }); };
@@ -66,7 +66,7 @@ async function run(browser, server, mobile) {
   await page.waitForFunction(() => !!(window.__lt.S.st && window.__lt.S.st.duo), null, { timeout: 8000 }).catch(() => {});
   await sleep(300);
   const rows1 = await hrs(), sub1 = await page.evaluate(() => document.querySelector('#wk').classList.contains('sub'));
-  ok('State cũ trên máy (chưa có gói 1:2): bảng đủ 14 giờ → làm mới xong có phần gói 1:2, bảng vẫn đủ 14 giờ, không phải bảng con', rows0.split(',').length === 14 && rows1 === '6,7,8,9,10,11,12,14,15,16,17,18,19,20' && !sub1 && await page.evaluate(() => !!window.__lt.S.st.duo), [rows0, rows1, sub1]);
+  ok('State cũ trên máy (chưa có gói 1:2): bảng đủ 15 giờ → làm mới xong có phần gói 1:2, bảng vẫn đủ 15 giờ, không phải bảng con', rows0.split(',').length === 15 && rows1 === '6,7,8,9,10,11,12,13,14,15,16,17,18,19,20' && !sub1 && await page.evaluate(() => !!window.__lt.S.st.duo), [rows0, rows1, sub1]);
   await qcSlow();
   await signOut();
   /* 1 */

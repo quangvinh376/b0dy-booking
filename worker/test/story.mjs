@@ -1,5 +1,5 @@
 /* "Để B0DY kể về bạn" · lt_story (17/11): câu chuyện của CHÍNH hội viên đã xác minh, từ "nguồn câu chuyện" truyền vào máy chủ (deps.stories —
-   chủ studio 17/11 bỏ tab "Kể về bạn"; bản thật chưa có nguồn → story null). Khách đang tập: chỉ ở TUẦN CUỐI của gói (đặt đủ số buổi còn
+   bản thật từ 28/12: đọc thẳng các bảng đang có, phần "bản thật" dưới). Khách đang tập: chỉ ở TUẦN CUỐI của gói (đặt đủ số buổi còn
    lại trong tuần, hoặc gói hết hạn trong tuần). Khách đã hết gói: tìm tên + 4 số cuối → state "ended", lt_story luôn trả (không asOf).
    Chỉ trường của dạng v2 ra trình duyệt · tên / tên gọi từ MEMBERS · nguồn lỗi → story null. Chạy: node test/story.mjs */
 import { createRequire } from 'module';
@@ -58,7 +58,7 @@ async function login(wk, q, pin, dev) {
 const src = (data, ver) => ({ ver: ver == null ? '2026-10-18' : ver, data: data });
 const story = (w, tok, dev) => w.wk.api({ action: 'lt_story', tok: tok, dev: dev || DEV });
 
-console.log('\n== không có nguồn (bản thật hiện nay) ==');
+console.log('\n== không có nguồn (chưa đặt CUST_ID) ==');
 {
   const w = world(null), s = await login(w.wk, 'gia bao', '0004');
   const r = await story(w, s.tok);
@@ -142,6 +142,64 @@ console.log('\n== đúng người · dữ liệu hỏng · nguồn lỗi ==');
   ok('Nguồn không ghi phiên bản → phiên bản = ngày bắt đầu gói (một chương / hợp đồng)', r.story && r.story.ver === '2026-08-01', r.story && r.story.ver);
   const w3 = world({ B904DY: src(Object.assign({ call: 'Gia Bảo' }, SAMPLE('Bảo'))) }), s3 = await login(w3.wk, 'gia bao', '0004');
   ok('Tên gọi trong dữ liệu là một phần của tên → giữ', (await story(w3, s3.tok)).story.call === 'Gia Bảo');
+}
+
+console.log('\n== bản thật: đọc thẳng SESSION LOG + logbook + sổ đặt lịch (CUST_ID) ==');
+{
+  /* Gia Bảo (B904DY): 16 buổi T2 + T4 từ 10.08, giờ: 6 buổi có khung giờ, 9 buổi chỉ có giờ ký app, buổi cuối lấy giờ từ sổ · Minh Tâm lẫn vào giữa */
+  const mk = opts => {
+    const f = files(), SL = [['', '#', 'Ngày', 'Khung giờ', 'Học viên', 'Trạng thái', 'Ký điện tử', 'Mã KH']], days = [];
+    for (let w = 0; w < 9; w++) for (const k of [0, 2]) { const x = C.addDays('2026-08-10', w * 7 + k); if (x <= '2026-10-14' && days.length < 16) days.push(x); }
+    days.forEach((x, i) => {
+      SL.push(['', '', d(x), i < 6 ? '18:00–19:00' : '', 'Đỗ Gia Bảo', 'Đã tập', i >= 6 && i < 15 ? 'app 18:0' + (i % 10) + ' · ký: Hán' : '', i % 3 ? 'B904DY' : '']);   /* thiếu mã → nối bằng tên */
+      SL.push(['', '', d(x), '07:00', 'Phạm Minh Tâm', i % 2 ? 'Đã tập' : 'Vắng', '', 'B902DY']);
+    });
+    SL.push(['', '', d('2026-10-15'), '18:00', 'Đỗ Gia Bảo', 'Vắng', '', 'B904DY']);
+    const HL = ['id', 'Ghi lúc', 'Ngày', 'Khách', 'Buổi #', 'Loại', 'Buổi tập', 'Bài tập', 'Set #', 'KG', 'REP', 'Đạt', 'Bài chính', 'Chỉ số', 'Giá trị', 'Form', 'Ghi chú', 'Coach', 'Mã KH'];
+    const L = (x, ten, loai, bai, kg, rep, m, v, ma, note) => ['x', '', x, ten, '', loai, '', bai, '', kg, rep, '', '', m, v, '', note || '', 'Quyết Hán', ma];
+    const T1 = [HL], T2 = [HL];
+    days.slice(-6).forEach((x, i) => { T1.push(L(x, 'Đỗ Gia Bảo', 'SET', 'Back Squat (Barbell)', 40 + i * 4, 10, '', '', 'B904DY', 'đau gối trái, để ý'), L(x, 'Đỗ Gia Bảo', 'SET', 'Row', i % 2 ? 10 : 47.5, 10, '', '', 'B904DY')); });
+    T1.push(L(days[0], 'Đỗ Gia Bảo', 'SET', 'Bench', 6000, 10, '', '', 'B904DY'), L('2026-08-12', 'Đỗ Gia Bảo', 'ĐO', '', '', '', 'waist', 88, 'B904DY'));
+    T2.push(L('2026-10-10', 'Đỗ Gia Bảo', 'ĐO', '', '', '', 'waist', 84, 'B904DY'), L('2026-10-10', 'Phạm Minh Tâm', 'ĐO', '', '', '', 'waist', 60, 'B902DY'), L('2026-08-12', 'Đỗ Gia Bảo', 'MỤC TIÊU', '', '', '', 'waist', 82, 'B904DY'));
+    const cust = { 'Khách của Quyết Hán': T1, 'Khách của Hiền Mai': opts && opts.badTab ? [['id', 'Ngày gì đó']] : T2, 'Cấu hình': [['x']], 'Tổng hợp bài': [['Ngày', 'Khách', 'Bài tập', 'KG', 'REP', 'Khối lượng'], [days[3], 'Đỗ Gia Bảo', 'Deadlift', 60, 8, 1440]] };
+    const ba = {}; f.BA.getSheets().forEach(sh => { ba[sh.getName()] = sh.rows; }); ba['SESSION LOG'] = SL;
+    const led = ['', 'P1', 1, '2026-W42', d(days[15]), 'T4', '18:00', 'Đỗ Gia Bảo', '', 'Quyết Hán', '1:1', 'Đã đặt', 'Đặt', '', '', 'ridthatthat', 'B904DY', ''];
+    const o = {}; f.OUT.getSheets().forEach(sh => { o[sh.getName()] = sh.rows; }); o['Sổ đặt lịch'].push(led);
+    const g = { BA: new Spreadsheet('BA', LA, ba), OUT: new Spreadsheet('OUT', 'Asia/Saigon', o), CUST: new Spreadsheet('CUST', 'Asia/Saigon', cust) };
+    const clock = { now: vn('2026-10-18', '07:00') }, fg = new FakeGoogle(g, { publicKey: SA.publicKey }), storage = new FakeStorage(), logs = [];
+    const wk = new BookingCore({ storage, env: { BA_ID: 'BA', OUT_ID: 'OUT', CUST_ID: 'CUST', SA_JSON: SA.saJson, LT_SECRET: SECRET }, fetch: (u, i) => fg.custDown && /CUST/.test(String(u)) ? Promise.resolve(new Response('x', { status: 503 })) : fg.fetch(u, i),
+      now: () => clock.now, opts: { FLUSH_MS: 1, STORY_FAIL_SKIP: 0 }, log: x => logs.push(x) });
+    return { clock, fg, wk, logs, days, storage };
+  };
+  const w = mk(), s = await login(w.wk, 'gia bao', '0004'); let r = await story(w, s.tok);
+  ok('Tuần cuối → câu chuyện dựng từ các bảng đang có', r.ok && r.story && r.story.v === 2 && r.story.sessions.length === 16, r.story && r.story.sessions);
+  const st = r.story || { sessions: [], load: {}, lifts: [], body: [], goals: [] };
+  ok('… chỉ buổi "Đã tập" của chính mình (nối bằng Mã KH, thiếu mã thì bằng tên), không lẫn khách khác, không tính "Vắng"', st.sessions.map(x => x[0]).join() === w.days.join(), st.sessions);
+  ok('… giờ: khung giờ → sổ đặt lịch → giờ ký app', st.sessions.every(x => x[1] === 18), st.sessions.map(x => x[1]));
+  ok('… tạ theo ngày từ logbook + "Tổng hợp bài"; 6000 kg gõ nhầm bị bỏ', Object.keys(st.load).length === 7 && st.load[w.days[3]] === 1440 && !st.load[w.days[0]], st.load);
+  ok('… mức tạ: tên gọn, đầu → cao nhất, số buổi; bài nhảy 47,5 ↔ 10 kg bị bỏ', st.lifts.length === 1 && JSON.stringify(st.lifts[0]) === JSON.stringify({ name: 'Back Squat', from: 40, to: 60, n: 6, d0: w.days[10] }), st.lifts);
+  ok('… số đo gộp từ hai tab coach (khách đổi coach)', JSON.stringify(st.body) === '[{"d":"2026-08-12","waist":88},{"d":"2026-10-10","waist":84}]', st.body);
+  ok('… ghi chú nội bộ của coach KHÔNG ra trình duyệt', JSON.stringify(r).indexOf('đau gối') < 0 && JSON.stringify(r).indexOf('0900000004') < 0);
+  const M = KE.derive(st); ok('… trang kể được, đủ 5 màn chính', M && M.core.length === 5, M && M.core);
+  const n0 = w.fg.calls.get; await story(w, s.tok); await w.wk.idle();
+  ok('Hỏi lại trong 10 phút → không đọc Google thêm cho câu chuyện', w.fg.calls.get === n0, [n0, w.fg.calls.get]);
+  ok('Chưa mở lần nào → seen null', r.seen === null);
+  const a1 = await w.wk.api({ action: 'lt_story_seen', tok: s.tok, dev: DEV, ver: r.story.ver }); r = await story(w, s.tok);
+  ok('lt_story_seen → từ đó seen có phiên bản vừa mở', a1.ok && r.seen && r.seen.ver === r.story.ver, [a1, r.seen]);
+  const s2 = await login(w.wk, 'gia bao', '0004', DEV2); r = await story(w, s2.tok, DEV2);
+  ok('… trên máy khác cũng vậy (nhớ theo người)', !!r.seen && r.seen.ver === '2026-08-01', r.seen);
+  ok('… mã nhớ máy sai → het_phien, không ghi gì', (await w.wk.api({ action: 'lt_story_seen', tok: 'x', dev: DEV })).error === 'het_phien');
+  const h = await w.wk.api({ action: 'lt_ping', story: true });
+  ok('lt_ping {story: true} → nguồn đọc được, chỉ tỉ lệ, không tên / số đếm', h.ok && JSON.stringify(h.story) === JSON.stringify({ on: true, ok: true, sessionLog: 100, logbook: 100, bad: [] }), h.story);
+  ok('… lt_ping thường không kèm phần này · chưa đặt CUST_ID → on: false', (await w.wk.api({ action: 'lt_ping' })).story === undefined && (await world(null).wk.api({ action: 'lt_ping', story: true })).story.on === false);
+  w.fg.custDown = true; w.clock.now += 11 * 60e3; r = await story(w, s.tok);
+  ok('File Customer database lỗi → dùng bản đã đọc', r.ok && r.story && r.story.sessions.length === 16 && w.logs.some(x => x.ev === 'story_dung_ban_cu'), r);
+  w.clock.now += 7 * 3600e3; r = await story(w, s.tok);
+  ok('… bản cũ quá 6 giờ → story null, trang đặt lịch vẫn chạy', r.ok && r.story === null && (await w.wk.api({ action: 'lt_boot', tok: s.tok, dev: DEV })).ok, r);
+  const w2 = mk({ badTab: true }), t2 = await login(w2.wk, 'gia bao', '0004'); r = await story(w2, t2.tok);
+  ok('Một tab coach bị đổi cột → bỏ tab đó (có ghi nhật ký), phần còn lại vẫn kể', r.story && r.story.body.length === 1 && w2.logs.some(x => x.ev === 'story_bang_doi_cot'), [r.story && r.story.body, w2.logs]);
+  const h2 = (await w2.wk.api({ action: 'lt_ping', story: true })).story;
+  ok('… lt_ping {story: true} báo đúng bảng hỏng', h2.ok === false && h2.bad.length === 1, h2);
 }
 
 console.log('\n== QC: dữ liệu giả hợp lệ ==');

@@ -250,8 +250,8 @@ const pnb = t => { for (const p of PPHR) t = t.split(p).join(p.replace(/ /g, ' 
     eq('… màn cuối = nhãn coach + nguyên văn câu kết', [E1[E1.length - 1].lb, E1[E1.length - 1].quote], ['Coach Quyết Hán', '“Hẹn Nam ở chương tiếp theo.”']);
     eq('ended, chưa có câu kết → thẻ là màn cuối, không có màn tuần sau', KE.script(M, { state: 'ended' }).map(x => x.id).slice(-3), ['nick', 'bands', 'card']);
     ok('… đang tập (open): câu kết bị bỏ qua, vẫn là tuần sau', KE.script(e1, { no: 43, mon: '2026-10-19', state: 'open' }).pop().id === 'next');
-    const ng = Object.assign({ name: 'Thạch Bảo Ngân', coach: 'Quyết Hán', ended: true }, STORIES.B814DY[2]), NG = KE.derive(ng), LN = KE.script(NG, { state: 'ended' });
-    eq('QC Bảo Ngân (hết gói, máy chủ đánh dấu ended, không asOf) → kể tới buổi cuối · 36 buổi · tạ từ 8 buổi', [NG.asOf, NG.n, NG.loadN, NG.tons], ['2026-10-08', 36, 8, 12.1]);
+    const ng = Object.assign({ name: 'Thạch Kim Oanh', coach: 'Quyết Hán', ended: true }, STORIES.B816DY[2]), NG = KE.derive(ng), LN = KE.script(NG, { state: 'ended' });
+    eq('QC Kim Oanh (hết gói, máy chủ đánh dấu ended, không asOf) → kể tới buổi cuối · 36 buổi · tạ từ 8 buổi', [NG.asOf, NG.n, NG.loadN, NG.tons], ['2026-10-08', 36, 8, 12.1]);
     eq('… khoảnh khắc (không "Có một sự thật" — đã nghỉ thì không nói "0 tuần nghỉ thêm")', LN.map(x => x.g || x.id), ['cover', 'rules', 'g1', 'a1', 'clock', 'g2', 'days', 'gap', 'streak', 'g4', 'mtn', 'lift', 'g5', 'body', 'coach', 'lead', 'nick', 'card', 'end']);
     /* hết gói giữa chuỗi đủ 3 buổi / tuần: không "CHUỖI TẬP HIỆN TẠI", không "Đừng để đứt chuỗi", không "tuần liền, chưa đứt", không "Chuỗi hiện tại" */
     const sx = []; for (let w = 0; w < 8; w++) [0, 2, 4].forEach(dd => sx.push([KE.date.add('2026-08-03', w * 7 + dd), 18 - dd]));
@@ -266,7 +266,7 @@ const pnb = t => { for (const p of PPHR) t = t.split(p).join(p.replace(/ /g, ' 
     eq('… giờ quen trên 27 buổi rõ giờ / 36', SP(LN.find(x => x.id === 'clock').say), 'Có tận 27 trên tổng số 36 buổi là bạn tập đúng giờ này. Không sớm, không muộn.');
     eq('… mức tạ ghi từ 17.09 → so với hôm đó', [SP(LN.find(x => x.id === 'lift').say), LN.find(x => x.id === 'lift').basis],
        ['Hơn gấp rưỡi hôm 17/9. Thậm chí là nặng hơn cả cơ thể bạn luôn.', 'Qua 5 buổi tập · từ 17.09']);
-    sane('Bảo Ngân', NG, LN);
+    sane('Kim Oanh', NG, LN);
   }
 
   /* khung 28/12: 5 màn chính có hai mức — mức cũ (đúng một giờ · một ngày · 3 buổi / tuần) xét trước, không đạt mới kể mức rộng */

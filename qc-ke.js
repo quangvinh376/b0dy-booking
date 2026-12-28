@@ -7,8 +7,8 @@
    · STORIES (Mã KH → [phiên bản, cập nhật, dữ liệu]): Trịnh Minh Khôi (B801DY) = bộ số artifact · Vũ Thanh Hằng (B802DY, còn 1 buổi) = thẻ
      hiện ngay sau khi đặt buổi cuối của gói · Phùng Diệu Linh (B807DY) = dạng khác
      (giờ sáng, thứ Bảy, nghỉ 2 tuần, không số đo / hít xà / lời coach) · Hà Minh Quân (B809DY) = có câu chuyện nhưng CHƯA tới tuần cuối
-     của gói → không có thẻ · Thạch Bảo Ngân (B814DY) = ĐÃ HẾT GÓI, vào thẳng hành trình: nhiều buổi không rõ giờ, coach mới ghi tạ 8 / 36
-     buổi ("từ 8 buổi tập"), câu kết coach tự ghi. Phó Đăng Khoa (B815DY, hết gói) không có câu chuyện → màn "gói đã kết thúc".
+     của gói → không có thẻ · Thạch Kim Oanh (B816DY) = ĐÃ HẾT GÓI, vào thẳng hành trình: nhiều buổi không rõ giờ, coach mới ghi tạ 8 / 36
+     buổi ("từ 8 buổi tập"), câu kết coach tự ghi. Phó Đăng Khoa (B817DY, hết gói) không có câu chuyện → màn "gói đã kết thúc".
    ===================================================================== */
 
 /** "MMDDHH MMDDHH …" (năm 2026) → [['2026-MM-DD', HH], …] */
@@ -69,7 +69,7 @@ function LINH() {
 
 /* đã hết gói: 36 buổi 01.06 → 08.10 (T2 + T5, 07:00; 1 trong 4 buổi app không ghi giờ; nghỉ trọn tuần 27.07) · coach ghi tạ 8 buổi cuối ·
    hai lần đo 01.06 / 05.10 · câu kết coach tự ghi. Không có asOf: khách đã hết gói kể tới buổi cuối (máy chủ bỏ asOf của khách hết gói) */
-function NGAN() {
+function OANH() {
   const ses = [];
   for (let t = Date.UTC(2026, 5, 1); ses.length < 36; t += 864e5) {
     const d = new Date(t), w = d.getUTCDay(), iso = d.toISOString().slice(0, 10);
@@ -81,8 +81,8 @@ function NGAN() {
     v: 2, sessions: ses, load: load,
     lifts: [{ name: 'Squat', from: 40, to: 62.5, n: 6, d0: '2026-09-14' }, { name: 'Hip thrust', from: 50, to: 80, n: 5, d0: '2026-09-17' }],
     body: [{ d: '2026-06-01', kg: 58.4, fat: 29.1, muscle: 22.0, waist: 74 }, { d: '2026-10-05', kg: 56.9, fat: 26.4, muscle: 22.6, waist: 70.5 }],
-    note: 'Bảo Ngân đi đều T2, T5 từ tháng 6. Squat từ 40 lên 62,5 kg, form chắc rồi.',
-    closing: '36 buổi rồi đấy Ngân. Chương tiếp theo mình đưa squat lên 70 kg nhé, khi nào sẵn sàng thì nhắn mình.',
+    note: 'Kim Oanh đi đều T2, T5 từ tháng 6. Squat từ 40 lên 62,5 kg, form chắc rồi.',
+    closing: '36 buổi rồi đấy Oanh. Chương tiếp theo mình đưa squat lên 70 kg nhé, khi nào sẵn sàng thì nhắn mình.',
     room: { blankAgain: 43 }
   };
 }
@@ -93,5 +93,5 @@ export const STORIES = {
   B802DY: ['2026-10-18', '2026-10-18 05:00', LINH()],
   B807DY: ['2026-10-18', '2026-10-18 05:00', LINH()],
   B809DY: ['2026-10-18', '2026-10-18 05:00', LINH()],
-  B814DY: ['2026-10-12', '2026-10-12 05:00', NGAN()]
+  B816DY: ['2026-10-12', '2026-10-12 05:00', OANH()]
 };

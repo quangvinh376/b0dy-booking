@@ -21,6 +21,7 @@ import * as C from './core.js';
 import { LT } from './core.js';
 import { Sheets, q, colLetter, appendRows, setCell } from './sheets.js';
 import { Signer } from './crypto.js';
+import { indexStory, storyFacts, isCoachTab, isSummaryTab } from './story.js';
 
 const DEFAULTS = {
   TTL_BA: 30e3, TTL_MARKS: 60e3, TTL_LOG: 15e3,     // lượt XEM: làm mới ngầm khi dữ liệu cũ hơn
@@ -40,7 +41,11 @@ const DEFAULTS = {
   META_RECHECK: 5 * 60e3,                           // chưa có tab "Lịch coach": dò lại tên tab sau bấy lâu
   META_TRY: 30e3,                                   // … và không thử dò quá một lần mỗi bấy lâu (Google lỗi thì không dò dồn)
   BUSY_WINDOW: 30 * 60e3,                           // cron làm mới điểm danh đều khi 30 phút gần đây có người dùng
-  IDLE_REFRESH: 10 * 60e3                           // … còn không thì 10 phút một lần
+  IDLE_REFRESH: 10 * 60e3,                          // … còn không thì 10 phút một lần
+  TTL_STORY: 10 * 60e3,                             // câu chuyện: đọc lại SESSION LOG + logbook tối đa 10 phút một lần (chỉ khi có khách cần)
+  STORY_STALE: 6 * 3600e3,                          // … Google lỗi → dùng bản đã đọc nếu chưa quá 6 giờ
+  STORY_META: 60 * 60e3,                            // … dò lại tên tab "Khách của …" (thêm coach mới) mỗi giờ
+  STORY_FAIL_SKIP: 30e3                             // … vừa đọc lỗi trong 30 s → không dồn thêm lượt gọi Google
 };
 const ST_IDX = LT.LOG_HEAD.indexOf('Trạng thái'), NOTE_IDX = LT.LOG_HEAD.indexOf('Ghi chú');
 const STATUS_COL = LT.LOG_COL + ST_IDX;             // cột L
@@ -180,10 +185,14 @@ export class BookingCore {
     this.baFailAt = 0;                // lần làm mới BA gần nhất bị lỗi (Date.now)
     this.metaTryAt = 0;               // lần dò lại tên tab gần nhất (getMeta)
     this.notify = deps.notify || null; // kênh live (live.js): gọi khi phòng của tuần đang đặt vừa đổi
-    /* "Để B0DY kể về bạn" — nguồn câu chuyện: async (person, {ended, ctx}) → {ver, data: dạng v2 của ke-core.js} | null. Chủ studio 17/11
-       bỏ tab "Kể về bạn" (Google Sheets đang phân mảnh, chờ chọn kho dữ liệu) → bản thật CHƯA có nguồn: lt_story luôn trả story null.
-       QC (qc.js) và test truyền nguồn giả. */
-    this.stories = deps.stories || null;
+    /* "Để B0DY kể về bạn" — nguồn câu chuyện: async (person, {ended, ctx}) → {ver, data: dạng v2 của ke-core.js} | null. Bản thật (chủ studio
+       28/12: không tạo thêm nơi lưu, đọc thẳng các file sẵn có) = storyFromSheets, bật bằng biến CUST_ID; bỏ biến này = tắt hành trình ở máy
+       chủ mà không phải đổi trang. QC (qc.js) và test truyền nguồn giả. */
+    this.CUST = String(this.env.CUST_ID || '');
+    this.sx = null;                   // {at, rt, idx} — chỉ mục câu chuyện cả phòng (story.js · indexStory), chỉ trong bộ nhớ
+    this.custMeta = null;             // {rt, coach: [tên tab], sum: tên tab | null}
+    this.storyFailAt = 0;
+    this.stories = deps.stories || (this.CUST ? (person, o) => this.storyFromSheets(person, o) : null);
     this.sigLog = ''; this.sigBa = '';  // dấu của sổ / BA lần đọc trước — đọc lại khác thì báo kênh live
   }
 
@@ -463,9 +472,9 @@ export class BookingCore {
   async marksFor(ctx) {
     const mk = await this.getMarksData();
     const m = this.marksMemo;
-    if (m && m.mk === mk && m.key === ctx.key) return m.v;
-    const v = C.marksFrom(mk.cols, ctx.days);
-    this.marksMemo = { mk: mk, key: ctx.key, v: v };
+    if (m && m.mk === mk && m.key === ctx.key && m.today === ctx.today) return m.v;
+    const v = C.marksFrom(mk.cols, C.marksDays(ctx));   /* tuần đang đặt + 28 ngày trước hôm nay (nhịp gói) */
+    this.marksMemo = { mk: mk, key: ctx.key, today: ctx.today, v: v };
     return v;
   }
 
@@ -509,7 +518,7 @@ export class BookingCore {
     try {
       p = (p && typeof p === 'object' && !Array.isArray(p)) ? p : {};
       const a = String(p.action || '');
-      if (a === 'lt_ping') return Object.assign({ ok: true, now: now }, this.health());
+      if (a === 'lt_ping') return Object.assign({ ok: true, now: now }, this.health(), p.story ? { story: await this.storyHealth() } : null);
       if (!C.devOk(p.dev)) return { ok: false, error: 'thieu_may', now: now };
       this.lastActivity = Date.now();
       if (a === 'lt_boot') return await this.apiBoot(p, now);
@@ -520,6 +529,8 @@ export class BookingCore {
       if (a === 'lt_invite') return await this.apiInvite(p, now);
       if (a === 'lt_decline') return await this.apiDecline(p, now);
       if (a === 'lt_story') return await this.apiStory(p, now);
+      if (a === 'lt_story_seen') return await this.apiStorySeen(p, now);
+      if (a === 'lt_pace' || a === 'lt_pace_seen') return await this.apiPace(p, now, a === 'lt_pace_seen');
       return { ok: false, error: 'unknown_action', now: now };
     } catch (e) {
       return { ok: false, error: 'loi_he_thong', detail: msg(e), now: now };
@@ -530,6 +541,16 @@ export class BookingCore {
     const p = this.jPending;
     return { pending: p.length, oldestMs: p.length ? Math.max(0, Date.now() - p[0].at) : 0,
              lastFlushAt: this.lastFlushAt || 0, lastError: this.lastError || '' };
+  }
+
+  /** lt_ping {story: true}: nguồn của "Để B0DY kể về bạn" có đọc được không — kiểm ngay sau khi bật, không cần đăng nhập bằng tên khách nào.
+      Chỉ tỉ lệ + tên bảng hỏng, không số đếm, không dữ liệu cá nhân. Bản trong bộ nhớ còn mới thì không gọi Google. */
+  async storyHealth() {
+    if (!this.CUST) return { on: false };
+    try {
+      const st = (await this.storyIndex(null)).stat, pct = (a, b) => b ? Math.round(a / b * 100) : 0;
+      return { on: true, ok: !st.bad.length, sessionLog: pct(st.logHit, st.log), logbook: pct(st.lbHit, st.lb), bad: st.bad };
+    } catch (e) { return { on: true, ok: false, error: String(e && e.message || e).slice(0, 60) }; }
   }
 
   /** Mở trang: mã nhớ máy hợp lệ → state của hội viên; không có → thông tin tuần. */
@@ -596,9 +617,53 @@ export class BookingCore {
     return st;
   }
 
+  /* ---------------- câu chuyện từ các bảng đang có ---------------- */
+
+  /** Đọc SESSION LOG + mọi tab "Khách của …" + "Tổng hợp bài" (hai lượt batchGet song song), ghép giờ từ sổ đặt lịch đang giữ. */
+  async loadStoryIndex() {
+    try {
+      const ba = await this.getBA(), ctx = C.weekCtx(this.now()), list = this.persons(ctx, ba);
+      const L0 = await this.getLog(); if (L0.partial) await this.once('log', () => this.loadLog());   /* ảnh chụp chỉ có 3 tuần */
+      const src = await this.withMeta(async m => {
+        if (!m.ba.log) throw new Error('thieu_SESSION_LOG');
+        const cm = await this.getCustMeta(), tabs = cm.coach.concat(cm.sum ? [cm.sum] : []);
+        const [log, lb] = await Promise.all([this.g.batchGet(this.BA, [q(m.ba.log) + '!A1:Z']),
+          this.g.batchGet(this.CUST, tabs.map(t => q(t) + '!A1:Z')).catch(e => { this.custMeta = null; throw e; })]);   /* tab đổi tên → lượt sau dò lại */
+        return { sessionLog: log[0] || [], coachTabs: lb.slice(0, cm.coach.length), summary: cm.sum ? lb[cm.coach.length] || [] : [] };
+      });
+      const idx = indexStory(src, this.log.rows, list);
+      if (idx.stat.bad.length) this.logf({ ev: 'story_bang_doi_cot', bang: idx.stat.bad.join(', ') });
+      if (!idx.stat.log) throw new Error('SESSION_LOG_rong');
+      this.sx = { at: this.now(), rt: Date.now(), idx: idx };
+      return this.sx;
+    } catch (e) { this.storyFailAt = Date.now(); throw e; }
+  }
+  async getCustMeta() {
+    const c = this.custMeta;
+    if (c && Date.now() - c.rt < this.cfg.STORY_META) return c;
+    const t = (await this.g.meta(this.CUST)).map(x => String(x.title));
+    this.custMeta = { rt: Date.now(), coach: t.filter(isCoachTab), sum: t.filter(isSummaryTab)[0] || null };
+    return this.custMeta;
+  }
+  /** Bản đang có còn mới → dùng; cũ → đợi đọc lại (thẻ hiện sau, không chặn trang đặt lịch); Google lỗi → bản cũ nếu chưa quá STORY_STALE.
+      need: khoá người cần xem — chưa có trong chỉ mục (vừa gia hạn, đổi Mã KH) mà bản đã quá 1 phút thì cũng đọc lại. */
+  async storyIndex(need) {
+    const x = this.sx, age = x ? this.now() - x.at : Infinity;
+    if (x && age <= this.cfg.TTL_STORY && (need === null || x.idx.by.has(need) || age < 60e3)) return x.idx;
+    const old = x && age <= this.cfg.STORY_STALE ? x.idx : null;
+    if (Date.now() - this.storyFailAt < this.cfg.STORY_FAIL_SKIP) { if (old) return old; throw new Error('vua_loi'); }
+    try { return (await this.once('story', () => this.loadStoryIndex())).idx; }
+    catch (e) { if (!old) throw e; this.logf({ ev: 'story_dung_ban_cu', msg: String(e && e.message || e).slice(0, 80) }); return old; }
+  }
+  /** Nguồn câu chuyện của bản thật. ver bỏ trống → apiStory lấy ngày bắt đầu gói (một chương mỗi hợp đồng). */
+  async storyFromSheets(person, o) {
+    const data = storyFacts(person.key, await this.storyIndex(person.key), o.ctx.today, o.ended);
+    return data ? { ver: '', data: data } : null;
+  }
+
   /** "Để B0DY kể về bạn": câu chuyện của CHÍNH hội viên đã xác minh. Khách đang tập: chỉ ở tuần cuối của gói (C.lastWeek), còn lại
-      story null + why 'chua_toi'. Khách đã hết gói: luôn (trang vào thẳng hành trình). Dữ liệu lấy từ nguồn câu chuyện (this.stories —
-      bản thật chưa có: story null). Tên lấy từ MEMBERS (luôn đúng tên hiện tại), coach từ dữ liệu (người viết nhận xét) hoặc MEMBERS. */
+      story null + why 'chua_toi'. Khách đã hết gói: luôn (trang vào thẳng hành trình). Dữ liệu lấy từ nguồn câu chuyện (this.stories).
+      seen: {at, ver} = lần mở hành trình gần nhất của người này, trên bất kỳ máy nào (nút đứng yên) · null = chưa mở bao giờ (nút toả sóng). Tên lấy từ MEMBERS (luôn đúng tên hiện tại), coach từ dữ liệu (người viết nhận xét) hoặc MEMBERS. */
   async apiStory(p, now) {
     const sg = await this.signer(), t = p.tok ? await sg.tokRead(p.tok, p.dev, now) : null;
     if (!t) return { ok: false, error: 'het_phien', now: now };
@@ -625,7 +690,40 @@ export class BookingCore {
       v: 2, name: me.call, call: c && (' ' + me.call + ' ').indexOf(' ' + c + ' ') >= 0 ? c : '', coach: String(d.coach || me.coach || '').slice(0, 40),
       code: /^[A-Z0-9]{3,16}$/.test(me.key) ? me.key : '', ver: String(s.ver || me.start || '').slice(0, 40), id: await sg.idOf(me.key)
     });
-    return { ok: true, now: now, story: story, ended: ended };
+    return { ok: true, now: now, story: story, ended: ended, seen: (await this.storage.get('k:' + story.id)) || null };
+  }
+
+  /**
+   * Cửa sổ nhịp tập: lt_pace trả dữ liệu để mở (win: null = không mở) · lt_pace_seen ghi mốc khi cửa sổ đã thật sự hiện ra trên máy khách.
+   * Lượt ghi tự tính lại từ dữ liệu của máy chủ, không nhận con số nào từ trình duyệt; gọi lặp trong ngày ra cùng một mốc (C.paceSeen).
+   * Mốc nằm riêng trong storage của DO, khoá là id đã băm của hội viên ("p:" + idOf): không chạm sổ, bảng lịch tập hay BA.
+   */
+  async apiPace(p, now, seen) {
+    const sg = await this.signer(), t = p.tok ? await sg.tokRead(p.tok, p.dev, now) : null;
+    if (!t) return { ok: false, error: 'het_phien', now: now };
+    const ctx = C.weekCtx(now), ba = await this.getBA(), list = this.persons(ctx, ba), me = C.findPerson(list, t.k);
+    if (!me) return { ok: false, error: 'het_goi', now: now };
+    const key = 'p:' + await sg.idOf(me.key), rec = (await this.storage.get(key)) || null;
+    const mk = await this.getMarksData(), w = C.paceWin(ctx, me, C.marksFrom(mk.cols, C.winDays(ctx, rec)), rec);
+    if (!seen) return { ok: true, now: now, win: w };
+    if (w) {
+      const n = C.paceSeen(ctx, me, w, rec);
+      if (!n) await this.storage.delete(key);
+      else if (JSON.stringify(n) !== JSON.stringify(rec)) await this.storage.put(key, n);
+    }
+    return { ok: true, now: now };
+  }
+
+  /** Khách vừa mở hành trình: nhớ theo người (mốc 'k:<id băm>' trong storage của DO, cạnh mốc cửa sổ nhịp tập; không chạm Sheets).
+      ver: phiên bản câu chuyện vừa mở — sang hợp đồng mới có chương mới thì chấm Cam hiện lại, nhưng nút không toả sóng nữa. */
+  async apiStorySeen(p, now) {
+    const sg = await this.signer(), t = p.tok ? await sg.tokRead(p.tok, p.dev, now) : null;
+    if (!t) return { ok: false, error: 'het_phien', now: now };
+    const ctx = C.weekCtx(now), list = this.persons(ctx, await this.getBA()), me = C.findPerson(list, t.k) || C.findPerson(list.ended, t.k);
+    if (!me) return { ok: false, error: 'het_goi', now: now };
+    const key = 'k:' + await sg.idOf(me.key), ver = String(p.ver || '').slice(0, 40), old = await this.storage.get(key);
+    if (!old || old.ver !== ver) await this.storage.put(key, { at: now, ver: ver });
+    return { ok: true, now: now };
   }
 
   /** Dựng state cho một hội viên (lượt XEM). */
@@ -1010,6 +1108,10 @@ export class BookingCore {
       all.forEach((v, k) => { if (!v || v.exp <= now) dead.push(k); });
       for (let i = 0; i < dead.length; i += 128) await this.storage.delete(dead.slice(i, i + 128));
       dead.forEach(k => this.cache.delete(k.slice(2)));
+      /* mốc cửa sổ nhịp tập của khách lâu không mở app: quá LT.WIN_KEEP ngày thì bỏ (lần mở sau coi như lần đầu) */
+      const old = C.addDays(C.weekCtx(now).today, -LT.WIN_KEEP), pw = [];
+      (await this.storage.list({ prefix: 'p:' })).forEach((v, k) => { if (!v || !(v.last >= old)) pw.push(k); });
+      for (let i = 0; i < pw.length; i += 128) await this.storage.delete(pw.slice(i, i + 128));
     } catch (e) { /* không quan trọng */ }
   }
 }

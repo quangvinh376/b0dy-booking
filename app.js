@@ -9,7 +9,7 @@
 'use strict';
 
 /* ============================== CẤU HÌNH ============================== */
-var VER = '1.10.1';
+var VER = '1.16.0';
 var API_URL = 'https://b0dy-booking-api.little-bonus-1d87.workers.dev/';
 var API_SLOW = false;                 /* true khi chạy Apps Script (chậm hơn nhiều) → nới thời gian chờ */
 /* kênh live: Worker chỉ nhận từ trang thật (ALLOW_ORIGINS) → trang chạy chỗ khác (test trên máy) không nối, khỏi gõ cửa máy chủ thật.
@@ -20,16 +20,16 @@ var LIVE_ORIGIN = 'https://booking.b0dy.studio';
 var QC = /[?&]qc(=|&|$)/.test(location.search);
 var T_READ = API_SLOW ? 30000 : 9000, T_WRITE = API_SLOW ? 50000 : 25000;
 
-var SLOTS = [6, 7, 8, 9, 10, 11, 12, 14, 15, 16, 17, 18, 19, 20];      /* như máy chủ LT.SLOTS: 13:00–14:00 coach nghỉ trưa (từ 31/10) */
-var LUNCH = 13;                                                         /* giờ nghỉ trưa của coach: 13:00–14:00 (dải giữa bảng) */
+/* như máy chủ LT.SLOTS: 15 khung 06:00 … 20:00 liền nhau — chủ studio 07/12 bỏ giờ nghỉ trưa 13:00–14:00 (coach nhận giờ nào: tab "Lịch coach") */
+var SLOTS = [6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20];
 var DOW = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
 var DOWF = ['Chủ Nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
 var OFF = 7 * 3600e3, HR = 3600e3, DAY = 864e5;
-/* báo trước (như máy chủ LT.LEAD / LT.CHG_LEAD, chủ studio chốt 22/10, khớp hợp đồng): đặt muộn · thêm buổi · khung mới khi đổi · mời ≥ 12 giờ;
-   buổi đang có muốn đổi ≥ 24 giờ */
-var LEAD = 12 * HR, CHG_LEAD = 24 * HR;
-var RULES = ['Mỗi tuần đặt 2–4 buổi, mỗi ngày tối đa 1 buổi.', 'Mỗi khung giờ, coach dạy một suất: 1 khách 1:1, hoặc 2 khách gói 1:2 của coach đó.', 'Lịch đã đặt không thể huỷ.',
-  'Đổi lịch tối đa 2 lần mỗi tuần: buổi muốn đổi còn ít nhất 24 giờ, khung mới còn ít nhất 12 giờ.', 'Đổi sang ngày khác, hoặc giờ khác trong cùng ngày, trong cùng tuần.',
+/* như máy chủ (LT.LEAD · LT.MIN · LT.MAX — test/ui_pace.js so hai bên): báo trước ≥ 12 giờ cho đặt muộn · thêm buổi · đổi lịch (buổi đang có
+   lẫn buổi mới) · mời — chủ studio 05/12 hạ mốc đổi lịch 24 → 12 giờ; mỗi tuần 2–4 buổi, mọi gói (05/12 nâng lên 5 → 06/12 về lại 4) */
+var LEAD = 12 * HR, WMIN = 2, WMAX = 4;
+var RULES = ['Mỗi tuần đặt ' + WMIN + '–' + WMAX + ' buổi, mỗi ngày tối đa 1 buổi.', 'Mỗi khung giờ, coach dạy một suất: 1 khách 1:1, hoặc 2 khách gói 1:2 của coach đó.', 'Lịch đã đặt không thể huỷ.',
+  'Đổi lịch tối đa 2 lần mỗi tuần: buổi muốn đổi và buổi mới đều phải cách hiện tại ít nhất 12 giờ.', 'Đổi sang ngày khác, hoặc giờ khác trong cùng ngày, trong cùng tuần.',
   'Không đến vẫn tính 1 buổi.', 'Lịch tuần sau mở lúc 06:00 Chủ Nhật.', 'Đặt hoặc thêm buổi trong tuần: trước buổi tập ít nhất 12 giờ.'];
 
 /* ============================== TIỆN ÍCH ============================== */
@@ -338,7 +338,7 @@ function call(action, body, tmo) {
   busy(1);
   var payload = JSON.stringify(Object.assign({ action: action, dev: S.dev }, body || {}));
   var init = { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: payload, credentials: 'omit', cache: 'no-store',
-               redirect: 'follow', referrerPolicy: 'no-referrer', signal: ctrl ? ctrl.signal : undefined };
+               redirect: 'follow', referrerPolicy: 'no-referrer', signal: ctrl ? ctrl.signal : undefined, keepalive: action === 'lt_story_seen' };   /* báo xong thì trang đã chuyển sang ke.html */
   return (QC ? window.QCB.fetch(API_URL, init) : fetch(API_URL, init))
     .then(function (res) { if (!res.ok) throw new NetErr('http'); return res.json().catch(function () { throw new NetErr('parse'); }); })
     .then(function (j) {
@@ -398,7 +398,7 @@ function bobSlot(page) { var slot = page && page.querySelector('.bob-slot'); if 
    Không chen vào logic đặt lịch: đọc trạng thái S 8 lần / giây + nghe sự kiện DOM ở cấp document. Lỗi ở đây không bao giờ lan ra trang. */
 var BB = { v: '', from: '', nres: -1, rkey: '', first: '', pin: -1, perr: '', picks: null, chg: '', ready: false, send: false, sec: -1, hov: null, hovT: 0, notice: '', toast: false, sheet: false, tk: '' };
 function bobEmit(type, data) {
-  if (BOB.fb || !window.B0B || typeof window.B0B.emit !== 'function') return;
+  if (WIN.on || BOB.fb || !window.B0B || typeof window.B0B.emit !== 'function') return;   /* cửa sổ nhịp tập đang mở: B0B của cửa sổ chỉ theo cửa sổ */
   try { window.B0B.emit(type, data || {}); } catch (e) { /* B0B không bao giờ được làm hỏng trang */ }
 }
 var BBC = null;
@@ -573,7 +573,7 @@ function hdBack() { return S.view === 'change' || (S.view === 'book' && !!S.addM
 function hdRight() {
   var el = $('#hdR'); if (!el) return;
   var back = hdBack(), chip = !back && !!KS.M && !!S.st && (S.view === 'book' || S.view === 'ticket' || S.view === 'closed');
-  var key = back ? 'back' : chip ? 'chip:' + keDone() + ':' + (keSeen() ? 1 : 0) : '';
+  var key = back ? 'back' : chip ? 'chip:' + keDone() + ':' + (keSeen() ? 1 : 0) + (keOpened() ? 1 : 0) : '';
   if (HDR.key === key) return;
   var prev = HDR.key; HDR.key = key;
   function apply() {
@@ -588,7 +588,10 @@ function hdRight() {
 function chipHTML() {
   var done = keDone(), seen = keSeen(), M = KS.M;
   var aria = done ? done + ': xem lại câu chuyện ' + M.W + ' tuần tập của bạn' : 'Để B0DY kể về bạn: ' + M.W + ' tuần tập của bạn' + (seen ? '' : '. Mới');
-  return '<button class="kchip" id="kchip" type="button" data-a="ke-open" aria-label="' + esc(aria) + '"><span class="kc-tab" aria-hidden="true"></span>' +
+  /* chưa mở hành trình lần nào: hai vòng sóng + quầng sáng từ nút toả ra (app.css · .kchip.goi). Đã mở một lần → nút đứng yên mãi về sau */
+  var goi = !keOpened();
+  return '<button class="kchip' + (goi ? ' goi' : '') + '" id="kchip" type="button" data-a="ke-open" aria-label="' + esc(aria) + '">' +
+    (goi ? '<span class="kc-w" aria-hidden="true"><b></b><i></i><i></i></span>' : '') + '<span class="kc-tab" aria-hidden="true"></span>' +
     '<span class="kc-t">' + esc(done || 'Để B0DY kể về bạn') + '</span>' + ico('right', 'kc-ar') + (seen ? '' : '<i class="kc-dot" aria-hidden="true"></i>') + '</button>';
 }
 
@@ -597,17 +600,28 @@ function chipHTML() {
    gói hết hạn trong tuần); khách đã hết gói: luôn (tìm tên + 4 số cuối → vào thẳng hành trình, mở ở "Khoe thành tích"). Không có → không thẻ.
    KE.derive (ke-core.js) quyết định có đủ để kể không (≥ 12 buổi, ≥ 4 tuần). Bấm thẻ → để câu chuyện + tuần sau vào sessionStorage
    ('ke_payload') rồi mở ke.html. Bộ nhớ máy theo hội viên + phiên bản câu chuyện (id:ver): ke_seen (đã mở → hết chấm Cam) ·
-   ke_done (đã tới biệt danh → nhãn thẻ = biệt danh; ke.js ghi) · ke_hint (đã hiện câu gợi ý lần đầu). */
-/* CHƯA BẬT CHO KHÁCH THẬT (chủ studio 09/11 20:42: "tạm thời cứ để nó ở QC" — chờ chốt thời điểm kể + cách kể theo gói). false → trang thật
-   không hỏi lt_story, không bao giờ hiện thẻ; chỉ chế độ QC (?qc) có hành trình. Bật: đổi thành true sau khi chủ studio chốt. */
-var KE_LIVE = false;
-var KS = { st: null, M: null, who: '', req: null, at: 0, for: '' };
+   ke_done (đã tới biệt danh → nhãn thẻ = biệt danh; ke.js ghi) · ke_hint (đã hiện câu gợi ý lần đầu). Theo hội viên (id): ke_open (đã
+   từng mở, dù câu chuyện nào → nút thôi toả sóng; máy chủ cũng nhớ bằng lt_story_seen → đổi máy vẫn đứng yên). */
+/* Trang đã sẵn sàng; công tắc thật nằm ở MÁY CHỦ: biến CUST_ID của Worker (file Customer database). Chưa có biến → lt_story trả story null,
+   không ai thấy thẻ; có biến → bật; bỏ biến → tắt, không phải đẩy lại trang. false ở đây = trang thật không hỏi lt_story (chỉ ?qc có). */
+var KE_LIVE = true;
+var KS = { st: null, M: null, who: '', req: null, at: 0, for: '', seen: null };
 function keSid() { return KS.st ? String(KS.st.id || '') + ':' + String(KS.st.ver || '') : ''; }
 function keSeen() { return !!KS.st && !!LS.get('ke_seen:' + keSid()); }
+/* đã từng mở hành trình: máy này nhớ (ke_open) hoặc máy chủ báo (KS.seen) */
+function keOpened() { return !!KS.st && (!!KS.seen || !!LS.get('ke_open:' + String(KS.st.id || ''))); }
+/* story sắp mở → nhớ trên máy + báo máy chủ (lỗi mạng thì lần hỏi lt_story sau báo lại: keFetch) */
+function keMark(story) {
+  LS.set('ke_seen:' + String(story.id || '') + ':' + String(story.ver || ''), '1'); LS.set('ke_open:' + String(story.id || ''), String(story.ver || '') || '1');
+  keTell(story.ver);
+}
+function keTell(ver) { var tok = TOK.get(); if (tok) call('lt_story_seen', { tok: tok, ver: String(ver || '') }).catch(function () { /* lần sau báo lại */ }); }
 function keDone() { var v = KS.st ? LS.get('ke_done:' + keSid()) : ''; return v ? String(v).slice(0, 40) : ''; }
-function keSet(story, who) {
+function keSet(story, who, seen) {
   var M = story && window.KE ? window.KE.derive(story) : null;
-  KS.st = M ? story : null; KS.M = M; KS.who = who;
+  KS.st = M ? story : null; KS.M = M; KS.who = who; KS.seen = seen || null;
+  /* máy khác đã mở đúng câu chuyện này → máy này cũng thôi báo "mới" */
+  if (M && seen && String(seen.ver || '') === String(story.ver || '')) LS.set('ke_seen:' + keSid(), '1');
   /* nhãn thẻ dùng Archivo XC (chỉ tải khi có câu chuyện): đợi phông (tối đa 1,5 s) để thẻ không nháy phông dự phòng */
   if (M && document.fonts && document.fonts.load) {
     var go2 = function () { if (KS.M === M) hdRight(); };
@@ -615,14 +629,14 @@ function keSet(story, who) {
   } else hdRight();
 }
 /* đăng xuất / hết phiên: bỏ câu chuyện, cả dữ liệu đã để sẵn cho ke.html (máy dùng chung: người sau không mở lại được), bỏ lượt hỏi đang bay */
-function keReset() { KS.st = null; KS.M = null; KS.who = ''; KS.at = 0; KS.for = ''; KS.req = null; SS.del('ke_story'); SS.del('ke_payload'); SS.del('ke_auto'); KE_END.story = null; KE_END.req = null; keHintOff(true); hdRight(); }
+function keReset() { KS.st = null; KS.M = null; KS.seen = null; KS.who = ''; KS.at = 0; KS.for = ''; KS.req = null; SS.del('ke_story'); SS.del('ke_payload'); SS.del('ke_auto'); KE_END.story = null; KE_END.req = null; keHintOff(true); hdRight(); }
 /* gọi khi đã vào màn của hội viên (routeAuthed): hiện ngay bản đã có trong phiên, hỏi lại máy chủ tối đa 10 phút một lần */
 /* hỏi lại ngay khi số buổi còn lại / số buổi đã đặt trong tuần đổi (vừa đặt đủ buổi cuối của gói → thẻ hiện liền, không đợi 10 phút) */
 function keSig() { var st = S.st; return st ? whoOf(st) + '|' + st.week.key + '|' + (st.me && st.me.left) + '|' + (st.me && st.me.exp) + '|' + (st.mine ? st.mine.sessions.length : 0) : ''; }
 function keFetch() {
   if (!QC && !KE_LIVE) return;
   var who = whoOf(S.st); if (!who || !window.KE) return;
-  if (KS.who !== who) { var c = jget(SS, 'ke_story'); keSet(c && c.who === who ? c.story : null, who); }
+  if (KS.who !== who) { var c = jget(SS, 'ke_story'); keSet(c && c.who === who ? c.story : null, who, c && c.who === who ? c.seen : null); }
   var sig = keSig();
   if ((KS.req && KS.req.who === who && KS.req.sig === sig) || (KS.for === sig && Date.now() - KS.at < 10 * 60e3)) return;
   var tok = TOK.get(); if (!tok) return;
@@ -634,8 +648,10 @@ function keFetch() {
     if (!r || !r.ok) return;                                         /* máy chủ chưa có lt_story (unknown_action) / lỗi: giữ như cũ */
     KS.at = Date.now(); KS.for = sig;
     var story = r.story && typeof r.story === 'object' ? r.story : null;
-    if (story) SS.set('ke_story', JSON.stringify({ who: who, story: story })); else SS.del('ke_story');
-    keSet(story, who);
+    if (story) SS.set('ke_story', JSON.stringify({ who: who, story: story, seen: r.seen || null })); else SS.del('ke_story');
+    keSet(story, who, r.seen);
+    var mine = story && r.seen === null ? LS.get('ke_open:' + String(story.id || '')) : '';
+    if (mine) keTell(mine === '1' ? '' : mine);                      /* đã mở trên máy này mà máy chủ chưa biết (rớt mạng lúc chuyển trang) */
   }, function () { if (KS.req === my) KS.req = null; });
 }
 /* tuần sau cho khoảnh khắc cuối: open (đang mở, chưa đặt) · booked (đã đặt, buổi đầu) · later (mở 06:00 CN) · none (không đặt được) */
@@ -656,7 +672,7 @@ function keNext() {
 function keOpen() {
   if (!KS.st || !KS.M || !S.st) return;
   if (S.sending) { toast('Đang gửi lịch. Chờ một chút rồi mở nhé.'); return; }
-  LS.set('ke_seen:' + keSid(), '1'); keHintOff(true);
+  keMark(KS.st); keHintOff(true);
   /* tk: đuôi mã nhớ máy — ke.html chỉ mở khi máy còn đúng phiên này */
   var ok = SS.set('ke_payload', JSON.stringify({ story: KS.st, next: keNext(), nav: true, tk: String(TOK.get()).slice(-16) }));
   if (!ok) { toast('Trình duyệt đang chặn bộ nhớ tạm. Chưa mở được câu chuyện.'); hdRight(); return; }
@@ -673,7 +689,7 @@ function keEndOpen() {
   var tok = TOK.get(), story = KE_END.story;
   if (!tok || !story) return false;
   if (!SS.set('ke_payload', JSON.stringify({ story: story, next: { state: 'ended' }, nav: true, tk: String(tok).slice(-16) }))) return false;
-  SS.set('ke_auto', String(tok).slice(-16));
+  SS.set('ke_auto', String(tok).slice(-16)); keMark(story);
   location.href = 'ke.html' + (QC ? '?qc' : '');
   return true;
 }
@@ -754,7 +770,6 @@ function pageEl(cls, html) {
   var p = document.createElement('section'); p.className = 'page ' + (cls || ''); p.innerHTML = html;
   /* CSP style-src 'self' chặn thuộc tính style trong markup → bố cục tính lúc chạy (bảng giờ gói 1:2) đặt qua CSSOM */
   $$('[data-gtr]', p).forEach(function (e) { e.style.gridTemplateRows = e.getAttribute('data-gtr'); });
-  $$('[data-gr]', p).forEach(function (e) { e.style.gridRow = e.getAttribute('data-gr'); });
   $$('[data-gc]', p).forEach(function (e) { e.style.gridColumn = e.getAttribute('data-gc'); });
   $$('.wk[data-n]', p).forEach(function (e) { e.style.setProperty('--n', e.getAttribute('data-n')); });
   return p;
@@ -785,6 +800,7 @@ function mbarSize() { var b = $('#mbar'); $('#app').style.setProperty('--mbh', (
 function go(view, dir, op) {
   op = op || {};
   closeSheet(true); closeDrawer(true);
+  if (WIN.on && (view !== S.view || (view !== 'book' && view !== 'ticket'))) winClose(true);   /* làm mới ngầm vẽ lại đúng màn cũ thì cửa sổ vẫn mở */
   if (op.morph && view === 'ticket' && S.view === 'ticket' && S.page && S.page.isConnected) { morphTicket(op); return; }
   var prev = S.view; S.view = view;
   var r = VIEWS[view](op);
@@ -818,6 +834,7 @@ function morphTicket(op) {
   if (any) { tkFit(true); tkPaper(); }
   if (cur) tk3dGo({ instant: true });
   setFloor(r.floor || '', r.floorAfter);
+  updatePairLine();   /* dòng nhịp gói chỉ có ở phiếu thường (home): vừa đặt xong → "Xong" thì hiện */
   setMbar(r.mbar || '', function () { if (S.view === 'ticket' && S.page === page) { tkFit(true); tkPaper(); } });
   $('#mbar').classList.toggle('mb-ke', !!r.mbarKe);
   headerFor();
@@ -878,13 +895,14 @@ function noticeHTML(n) {
   var acts = (n.sugs || []).map(function (s) { return '<button class="btn btn-s btn-phu" type="button" data-a="sug" data-d="' + esc(s.date) + '" data-h="' + esc(s.h) + '">' + esc(hm(s.h)) + '</button>'; }).join('') +
     /* sàn desktop: Acid dành cho nút chốt (Đặt lịch) ở cột trái → hành động chính của thông báo dùng nút Mực */
     (n.acts || []).map(function (x) { return '<button class="btn btn-s ' + (x.main ? 'btn-toi' : 'btn-phu') + '" type="button" data-a="' + esc(x.a) + '" data-d="' + esc(x.d) + '" data-h="' + esc(x.h) + '"><span>' + esc(x.label) + '</span></button>'; }).join('');
-  return '<div class="nt' + (n.tone === 'warn' ? ' warn' : '') + (n.type === 'inv' ? ' pair' : '') + '" role="status">' + sigIco(noteIco(n)) +
+  return '<div class="nt' + (n.tone === 'warn' ? ' warn' : '') + (n.type === 'inv' ? ' pair' : '') + (n.type === 'pace' ? ' pace' : '') + '" role="status">' + sigIco(noteIco(n)) +
     '<div class="nt-tx"><p class="nt-t">' + esc(n.title) + '</p>' + (n.body ? '<p class="nt-b">' + esc(n.body) + '</p>' : '') + '</div>' +
+    (n.type === 'pace' ? paceChart(n.pace, 'pc-d') : '') +
     (acts ? '<div class="nt-act">' + acts + '</div>' : '') + '</div>';
 }
 function sigIco(n) { return '<span class="nt-ic">' + ico(n) + '</span>'; }
 /* ô dấu thẻ thông báo: lời mời tập đôi = icon ghép (như dòng Tập đôi trên phiếu) · cảnh báo · thông tin */
-function noteIco(n) { return n.type === 'inv' ? 'pair' : n.tone === 'warn' ? 'warn' : 'info'; }
+function noteIco(n) { return n.icon || (n.type === 'inv' ? 'pair' : n.tone === 'warn' ? 'warn' : 'info'); }
 /* ruột chung của thẻ thông báo mobile (.mnt) và dòng Tập đôi (.prl): icon · tiêu đề (+ "khi nào") · nhãn hành động · chevron.
    Mobile, thẻ có "khi nào" (lớp .w): tiêu đề dòng 1 · khi nào + nhãn dòng 2 (mono) → không bao giờ cắt mất giờ. Desktop: một dòng "… · khi nào". */
 function pcIn(icon, cls, t, w, label) {
@@ -1348,6 +1366,10 @@ function beamInit() {
 }
 function mNoteHTML(n) {
   if (!n) return '';
+  /* nhịp gói (chủ studio 04/12 13:31: điện thoại không đặt biểu đồ đầy đủ ngay bên ngoài): thẻ bản mini — dòng tiêu đề + dải ô "tuần này"
+     (ô Mực = buổi đang chọn · ô Acid = còn thiếu tới "cần") + số "2 / 3 buổi". Biểu đồ đầy đủ + chú giải nằm trong cửa sổ chi tiết (chạm thẻ). */
+  if (n.type === 'pace') return '<button class="mnt pcm' + (n.tone === 'warn' ? ' warn' : '') + '" type="button" data-a="note">' + ico(noteIco(n)) +
+    '<span class="mnt-t">' + esc(n.mtitle || n.title) + '</span>' + ico('chev', 'chev') + paceMini(n.pace) + '</button>';
   return '<button class="mnt' + (n.tone === 'warn' ? ' warn' : '') + (n.mw ? ' w' : '') + '" type="button" data-a="note"' + (n.type === 'inv' ? BEAM : '') + '>' +
     pcIn(noteIco(n), 'mnt-t', n.mw ? n.mt : n.mtitle || n.title, n.mw, n.mw ? 'Xem' : '') + '</button>';
 }
@@ -1361,8 +1383,8 @@ function rulesOf() {
     'Chưa có bạn tập thì buổi vẫn diễn ra. Bạn có thể mời một bạn cùng coach; bạn ấy thấy lời mời khi mở trang đặt lịch.',
     'Dời buổi đang chờ ghép vào nhóm có sẵn sẽ không bị tính lượt đổi.']).concat(r.slice(2));
 }
-function rulesHTML() { return '<div class="rules"><p>Lịch đã đặt không thể huỷ.</p><p>Có thể đổi lịch tối đa 2 lần, trước 24 giờ.</p></div>'; }
-var MRULE = 'Không huỷ · đổi tối đa 2 lần, trước 24 giờ';
+function rulesHTML() { return '<div class="rules"><p>Lịch đã đặt không thể huỷ.</p><p>Có thể đổi lịch tối đa 2 lần, trước 12 giờ.</p></div>'; }
+var MRULE = 'Không huỷ · đổi tối đa 2 lần, trước 12 giờ';
 
 /* ============================== MÀN: ĐANG KẾT NỐI / LỖI ============================== */
 var VIEWS = {};
@@ -1694,7 +1716,7 @@ function verify() {
       TOK.set(r.tok, r.tokExp, remember);
       S.st = cleanSt(r); saveSt(); S.pin = ''; S.net = false; LS.del('lt_lock');
       bobReact('nod');
-      routeAuthed('fwd'); return;
+      routeAuthed('fwd'); WIN.fresh = true; winAsk(); return;
     }
     var e = r && r.error;
     if (e === 'sai_ma') { S.pin = ''; S.pinErr = 'Chưa đúng. Còn ' + r.left + ' lần thử.'; var i = $('#pin'); if (i) i.value = ''; renderPins(); shake($('#pins')); tempMood('doubt', 2.4); return; }
@@ -1849,7 +1871,7 @@ function bookHours() {
   return SLOTS.filter(function (h) { return (!d || d.duoHours.indexOf(h) >= 0) && (!o || o.hours.indexOf(h) >= 0); });
 }
 /* giờ hiện trên bảng: các khung gói đặt được (+ giờ của buổi đã đặt trước luật / trước khi đổi gói, để vẫn thấy buổi đó).
-   Đủ mọi khung → trả đúng SLOTS (bảng đủ 14 hàng) */
+   Đủ mọi khung → trả đúng SLOTS (bảng đủ 15 hàng) */
 function gridRows() {
   if (!duoSt() && !offSt()) return SLOTS;
   var on = {}; bookHours().forEach(function (h) { on[h] = 1; }); S.st.mine.sessions.forEach(function (s) { on[s.h] = 1; });
@@ -1890,19 +1912,16 @@ function closedLabel(reason) { var f = fold(reason); return /\ble\b|tet/.test(f)
 function gridHTML() {
   /* tuần 7 ngày (T2 → CN, từ 19/10): ngày coach nghỉ trọn ngày = khối "COACH NGHỈ" cả cột, không có ô. Máy chủ cũ gửi 6 ngày → cột CN cố định */
   var w = S.st.week, days = w.days, sun = days.length < 7 ? addD(days[0], 6) : '', off = offDays(), rows = gridRows(), sub = rows !== SLOTS;
-  var am = rows.filter(function (x) { return x < LUNCH; }).length, pm = rows.length - am;
   var h = '<div class="wk' + (sub ? ' sub' : '') + (!sub || rows.length >= 8 ? ' cmp' : '') + (sun ? ' d6' : '') + '" id="wk" data-rows="' + rows.join(',') + '" data-off="' + off.join(',') + '"' + (sub ? ' data-n="' + rows.length + '"' : '') + '><div class="wk-head" aria-hidden="true"><div></div>';
   days.forEach(function (d, i) { h += '<div class="dh" data-i="' + i + '"><span class="dh-d">' + DOW[dowOf(d)] + '</span><span class="dh-n"><span class="d">' + esc(ddmm(d)) + '</span><span class="m">' + esc(d.slice(8)) + '</span></span><i class="dh-bar"></i></div>'; });
   if (sun) h += '<div class="dh off"><span class="dh-d">CN</span><span class="dh-n"><span class="d">' + esc(ddmm(sun)) + '</span><span class="m">' + esc(sun.slice(8)) + '</span></span></div>';
   h += '</div>';
-  /* bảng con (gói ban ngày chỉ khung trong gói; máy chủ trước 01/11: gói 1:2 chỉ khung ghép): số hàng sáng / chiều theo giờ thật, dải nghỉ trưa nằm giữa */
-  var tpl = sub ? ' data-gtr="' + (am ? 'repeat(' + am + ',var(--rh)) ' : '') + 'var(--lh)' + (pm ? ' repeat(' + pm + ',var(--rh))' : '') + '"' : '';
-  h += '<div class="wk-body" id="wkb" role="group" aria-label="Bảng khung giờ tuần ' + esc(w.no) + '"' + tpl + '>' + (sun ? '<div class="cn" aria-hidden="true"><span>Coach<br>nghỉ</span></div>' : '') +
-       '<div class="lunch" aria-hidden="true"' + (sub ? ' data-gr="' + (am + 1) + '"' : '') + '>Nghỉ trưa · ' + hm(LUNCH) + '–' + hm(LUNCH + 1) + '</div>';
-  /* khối "COACH NGHỈ" đặt tường minh vào cột của ngày đó (sau dải nghỉ trưa → nằm trên dải): ô của các ngày khác tự xếp quanh */
+  /* bảng con (gói ban ngày chỉ khung trong gói; máy chủ trước 01/11: gói 1:2 chỉ khung ghép): đúng số hàng của bảng con */
+  var tpl = sub ? ' data-gtr="repeat(' + rows.length + ',var(--rh))"' : '';
+  h += '<div class="wk-body" id="wkb" role="group" aria-label="Bảng khung giờ tuần ' + esc(w.no) + '"' + tpl + '>' + (sun ? '<div class="cn" aria-hidden="true"><span>Coach<br>nghỉ</span></div>' : '');
+  /* khối "COACH NGHỈ" đặt tường minh vào cột của ngày đó: ô của các ngày khác tự xếp quanh */
   off.forEach(function (d) { h += '<div class="cn" aria-hidden="true" data-gc="' + (days.indexOf(d) + 2) + '"><span>Coach<br>nghỉ</span></div>'; });
-  rows.forEach(function (hr, i) {
-    if (hr > LUNCH && (i === 0 || rows[i - 1] < LUNCH)) h += '<div class="tl" aria-hidden="true"></div>';
+  rows.forEach(function (hr) {
     h += '<div class="tl" aria-hidden="true"><span class="d">' + hm(hr) + '</span><span class="m">' + pad2(hr) + '</span></div>';
     days.forEach(function (d) { if (off.indexOf(d) < 0) h += '<button class="c" type="button" data-d="' + esc(d) + '" data-h="' + hr + '" tabindex="-1"></button>'; });
   });
@@ -1919,7 +1938,7 @@ function cellModel(mode) {
   var st = S.st, w = st.week, out = {}, today = isoOf(now()), lead = mode === 'chg' ? LEAD : leadBook();
   var pickBy = {}; S.picks.forEach(function (p) { pickBy[p.date] = p.h; });
   var goneBy = {}; S.gone.forEach(function (g) { goneBy[g.date + '|' + g.h] = 1; });
-  var runLbl = {}, dayRun = {}, runDay = {};
+  var runLbl = {}, dayRun = {};
   var LBL = { duoi_12h: 'Dưới 12 giờ', het_han: 'Hết hạn', chua_bat_dau: 'Chưa bắt đầu', coach_nghi: 'Coach nghỉ' };
   /* đổi lịch: 'full' còn lượt · 'pair' hết lượt nhưng gói 1:2 còn dời được buổi đang lẻ vào cặp (không tính lượt) · 'none' */
   var cm = mode === 'chg' ? chgMode() : 'full', noChg = cm === 'none', pairOnly = cm === 'pair';
@@ -1942,7 +1961,7 @@ function cellModel(mode) {
           else if (mode === 'add') { m.cls = 'mine'; m.html = mineHTML(h, pn); m.aria = label + 'đã đặt' + (pn ? ', tập đôi cùng ' + pn : ''); }
           else if (from && from.date === d && from.h === h) { m.cls = 'moving'; m.html = '<span>' + hm(h) + '</span>'; m.can = true; m.aria = label + 'buổi đang đổi, chọn lại để bỏ'; }
           else if (noChg || (pairOnly && !single)) { m.cls = 'mine'; m.html = '<span class="d">Không thể đổi</span><span class="m">' + pad2(h) + '</span>'; m.aria = label + 'buổi của bạn, không thể đổi'; }
-          else if (slotMs(d, h) - now() < CHG_LEAD) { m.cls = 'mine'; m.html = ico('lock') + '<span class="d">Dưới 24 giờ</span>'; m.aria = label + 'buổi của bạn, dưới 24 giờ nên không đổi được'; }
+          else if (slotMs(d, h) - now() < LEAD) { m.cls = 'mine'; m.html = ico('lock') + '<span class="d">Dưới 12 giờ</span>'; m.aria = label + 'buổi của bạn, dưới 12 giờ nên không đổi được'; }
           else { m.cls = 'mine tm'; m.html = mineHTML(h, pn); m.can = true; m.aria = label + 'buổi của bạn' + (pn ? ', tập đôi cùng ' + pn : '') + ', chọn để ' + (pairOnly ? 'dời vào nhóm' : 'đổi'); }
         } else if (mode === 'chg' && to && to.date === d && to.h === h) {
           m.cls = 'sel pop0'; m.html = selHTML(at); m.can = true; m.aria = label + 'buổi mới, chọn lại để bỏ';
@@ -1983,9 +2002,7 @@ function cellModel(mode) {
           /* phòng nghỉ / coach nghỉ: nhãn ở đầu mỗi đoạn trong ngày · hết hạn / chưa bắt đầu: một nhãn cho cả khối nhiều ngày */
           var multi = wy !== 'duoi_12h', perDay = wy === 'nghi' || wy === 'coach_nghi';
           var first = prevWhy !== wy && (!multi || perDay || !dayRun[wy] || dayRun[wy] !== di - 1);
-          if (first && !(multi && runLbl[wy] && !perDay)) { m.html = '<span class="d">' + esc(txt) + '</span>'; if (multi) { runLbl[wy] = true; runDay[wy] = di; } }
-          /* khối khoá nhiều ngày (hết hạn / chưa bắt đầu): nghỉ trưa cắt khối làm hai → ghi nhãn lại ở hàng chiều đầu tiên của cột đầu (như Figma E06) */
-          else if (multi && !perDay && h > LUNCH && runDay[wy] === di && prevWhy === wy && gridRows().filter(function (x) { return x > LUNCH; })[0] === h) m.html = '<span class="d">' + esc(txt) + '</span>';
+          if (first && !(multi && runLbl[wy] && !perDay)) { m.html = '<span class="d">' + esc(txt) + '</span>'; if (multi) runLbl[wy] = true; }
           if (multi) dayRun[wy] = di;
         }
       }
@@ -2017,7 +2034,7 @@ function chgMode() {
   if (S.st.mine.changesLeft > 0) return 'full';
   return pairFroms().length ? 'pair' : 'none';
 }
-/* buổi đang lẻ (≥ 24 giờ) dời được vào ít nhất một cặp đang chờ */
+/* buổi đang lẻ (≥ 12 giờ) dời được vào ít nhất một cặp đang chờ */
 function pairFroms() {
   if (!duoSt()) return [];
   var w = S.st.week, hs = duoSt().duoHours;
@@ -2084,12 +2101,10 @@ function nowLine() {
   var p = parts(now()), today = isoP(p), w = S.st.week, rows = gridRows();
   if (w.days.indexOf(today) < 0) { el.hidden = true; return; }
   var col = $$('.c[data-d="' + today + '"]', wkb); if (!col.length) { el.hidden = true; return; }
-  /* các đoạn theo thứ tự trên bảng: mỗi hàng giờ [h, h + 1) + dải nghỉ trưa [13, 14). Giờ nằm trong một đoạn → theo phút ·
+  /* các đoạn theo thứ tự trên bảng: mỗi hàng giờ [h, h + 1). Giờ nằm trong một đoạn → theo phút ·
      nằm ở khe giữa hai đoạn (bảng con bỏ bớt hàng: gói 1:2 / ban ngày) → giữa khe · trước đoạn đầu / sau đoạn cuối → mép đoạn đó */
-  var r0 = col[0], lu = $('.lunch', wkb), seg = [], t = p.hh + p.mi / 60, y = null;
+  var r0 = col[0], seg = [], t = p.hh + p.mi / 60, y = null;
   rows.forEach(function (hr, k) { if (col[k]) seg.push({ a: hr, b: hr + 1, el: col[k] }); });
-  if (lu) seg.push({ a: LUNCH, b: LUNCH + 1, el: lu });
-  seg.sort(function (x1, x2) { return x1.a - x2.a; });
   for (var k = 0; k < seg.length && y === null; k++) {
     var g = seg[k], top = g.el.offsetTop;
     if (t < g.a) y = k ? (seg[k - 1].el.offsetTop + seg[k - 1].el.offsetHeight + top) / 2 : top;
@@ -2154,9 +2169,12 @@ function flipList(host, cards) {
 
 /* ============================== THÔNG BÁO THEO TÌNH HUỐNG ============================== */
 function bookNotice() {
+  if (S.notice && S.notice.type === 'paceq' && S.notice.k !== paceCount()) paceqDrop();
   if (S.notice) return S.notice;
   var st = S.st, w = st.week, me = st.me, l = st.limits;
   if (S.addMode) {
+    /* nhịp gói thắng thông báo Thêm buổi: khách thường tới đây từ dòng "Thêm N buổi để đúng nhịp" → thấy "2 / 3" rồi "đúng nhịp" ngay khi chọn */
+    var pa = paceNotice(); if (pa) return pa;
     var n = st.mine.sessions.length, nxt = n + Math.max(1, S.picks.length);
     return { tone: 'info', title: 'Thêm buổi không tính lượt đổi.', body: 'Bớt buổi đã đặt thì không được. Phiếu sẽ lên bản ' + (st.mine.ver + 1) + ' với ' + nxt + ' buổi.',
              mtitle: l.add > 1 ? 'Đã đặt ' + n + ' buổi · thêm được ' + l.add + ' buổi.' : 'Đã đặt ' + n + ' buổi · thêm được buổi thứ ' + (n + 1) + '.' };
@@ -2171,7 +2189,8 @@ function bookNotice() {
              body: 'Ngày nghỉ' + (hol ? ' lễ' : '') + ' đã khoá trên bảng. Chọn ngày khác trong tuần.', mtitle: dShort(d0) + ' phòng nghỉ · chọn ngày khác.' };
   }
   var last = w.days[w.days.length - 1];
-  if (me.exp && me.exp >= w.days[0] && me.exp < last) {
+  /* hạn rơi vào tuần đang đặt (máy chủ không gửi nhịp gói, nhường chỗ này) · hạn đúng ngày cuối tuần chỉ báo khi sẽ mất buổi */
+  if (expWeek(w, me, l)) {
     var lost = me.left - l.max;
     return { tone: 'warn', title: 'Gói hết hạn ' + dFull(me.exp) + '.',
              body: 'Còn ' + me.left + ' buổi, tuần này đặt tối đa ' + l.max + ' buổi trước hạn.' + (lost > 0 ? ' Gia hạn trước ' + ddmm(me.exp) + ' để không mất ' + lost + ' buổi còn lại.' : ''),
@@ -2187,6 +2206,7 @@ function bookNotice() {
     if (first) return { tone: 'info', title: 'Đặt muộn: khung cách bây giờ ít nhất 12 giờ.', body: 'Sớm nhất ' + dFull(first.date) + ' · ' + hm(first.h) + '. Còn ' + fd + ' ngày đặt được, mỗi ngày tối đa 1 buổi.',
                         mtitle: 'Đặt muộn · sớm nhất ' + dShort(first.date).split(' ')[0] + ' ' + hm(first.h) + '.' };
   }
+  var pn = paceNotice(); if (pn) return pn;
   /* gói 1:2: mọi khung (từ 01/11) — thông báo nói cách tập đôi · gói ban ngày: bảng chỉ có các khung trong gói (cả hai: gói 1:2 ban ngày) ·
      máy chủ trước 01/11: gói 1:2 chỉ khung ghép */
   var op = offSt();
@@ -2210,6 +2230,166 @@ function inviteNotice() {
            acts: [{ a: 'invok', label: 'Tập cùng', d: x.date, h: x.h, main: true }, { a: 'invno', label: 'Không, cảm ơn', d: x.date, h: x.h }],
            sheet: { title: x.from + ' mời bạn tập cùng.', body: at + '. Chọn “Tập cùng” để thêm khung này vào lịch bạn đang chọn, rồi đặt lịch như thường.' } };
 }
+/* ============================== NHỊP GÓI (chủ studio chốt 04/12) ==============================
+   Máy chủ (paceOf · ltPaceOf_) trả `pace` khi khách đang tập chậm hơn nhịp cần để dùng hết buổi trước hạn (dư dự kiến ≥ 2 buổi):
+   {rate: nhịp 28 ngày (Đã tập + Vắng) · days: số ngày tính nhịp (14–28) · need: buổi mỗi tuần ÍT NHẤT để dư dưới 2 (05/12;
+   trang tính lại thành ít nhất để KHÔNG dư — paceNeed) · over: buổi
+   dư nếu giữ nhịp · left · rest: còn bao nhiêu buổi / bao nhiêu ngày tới hạn · overMax: có = bậc 2 (tập tối đa WMAX buổi mỗi tuần vẫn dư ≥ 2)}. Trang nói một con số đúng lúc chọn lịch tuần: thẻ thông báo trên bảng đặt (sau lời
+   mời, ngày nghỉ, gói hết hạn, gói bắt đầu, đặt muộn) mang một hàng biểu đồ — chấm = nhịp, vạch = cần, vòng = số buổi đang chọn (chạy theo
+   từng lần chọn), khoảng Acid = phần còn thiếu. Chọn đủ → "Tuần này N buổi, đúng nhịp". Phiếu (bậc 1): "Thêm N buổi để đúng nhịp" →
+   luồng Thêm buổi. Bậc 2 chỉ nêu con số, không có nút. Không có lời khen, không "nhắn coach".
+   Bật cho khách thật 05/12 (chủ studio duyệt bản QC 1.10.2: "tiến hành cập nhật lên bản live"). PACE_LIVE false = chỉ chế độ QC (?qc). */
+var PACE_LIVE = true, PACE = { w: -1 };
+function paceSt() {
+  var p = (QC || PACE_LIVE) && S.st ? S.st.pace : null; if (!(p && p.need > 0 && S.st.me && S.st.me.exp)) return null;
+  if (p.rest > 0 && p.left > 0) p = Object.assign({}, p, { need: paceNeed(p) });
+  return p;
+}
+/* "cần" (27/12, cùng cách tính với cửa sổ nhịp tập): số buổi mỗi tuần ÍT NHẤT để hết hạn không dư buổi nào (máy chủ gửi "cần" theo dư dưới 2).
+   Tập WMAX buổi mỗi tuần mà còn dư đúng 1 thì cần = WMAX. Bậc 2 (vẫn dư ≥ 2) thì vượt WMAX, chỉ để vẽ thang biểu đồ. */
+function paceNeed(p) {
+  var k = WMIN, at = function (x) { return Math.round(p.left - x * p.rest / 7); };
+  while (at(k) > 0 && (k < WMAX || p.overMax !== undefined)) k++;
+  return k;
+}
+/* số buổi của tuần đang so với "cần": bảng đặt = đang chọn (+ đã đặt khi thêm buổi) · phiếu = đã đặt */
+function paceCount() { var st = S.st; if (!st) return 0; return S.view === 'book' ? (S.addMode ? st.mine.sessions.length : 0) + S.picks.length : st.mine.sessions.length; }
+/* nhịp hiện ra làm tròn XUỐNG 1 số lẻ: máy chủ bảo đảm nhịp < cần, làm tròn lên có thể ra đúng "cần" (2,95 → 3) — thẻ tự mâu thuẫn */
+function paceFl(v) { return Math.floor(v * 10 + 1e-9) / 10; }
+function paceNum(v) { return String(paceFl(v)).replace('.', ','); }
+function paceWk(p) { return Math.max(2, Math.min(4, Math.floor((p.days || 28) / 7))); }
+function paceNotice() {
+  /* câu chữ chủ studio 04/12 23:23: câu cảnh báo nói thẳng số buổi cần đặt + điều xảy ra nếu giữ nhịp cũ */
+  var p = paceSt(); if (!p) return null;
+  var me = S.st.me, k = paceCount(), d = ddmm(me.exp), r = paceFl(p.rate);
+  if (p.overMax !== undefined) {
+    var t2 = k >= WMAX ? 'Tuần này ' + k + ' buổi, mức tối đa' : 'Bạn cần đặt đủ ' + WMAX + ' buổi để bớt buổi dư';
+    return { type: 'pace', pace: p, tone: 'warn', title: t2 + '.', mtitle: t2,
+      body: 'Mỗi tuần đặt tối đa ' + WMAX + ' buổi. Kể cả tập đủ ' + WMAX + ' buổi mỗi tuần, đến ' + d + ' gói của bạn vẫn sẽ hết hạn với ' + p.overMax + ' buổi dư.' };
+  }
+  if (k >= p.need) return { type: 'pace', pace: p, tone: 'info', icon: 'check',
+    title: 'Tuần này ' + k + ' buổi, đúng nhịp.', mtitle: 'Tuần này ' + k + ' buổi, đúng nhịp',
+    body: 'Còn ' + me.left + ' buổi đến ' + d + ', duy trì mỗi tuần tối thiểu ' + p.need + ' buổi để dùng hết gói.' };
+  var t1 = 'Bạn cần đặt tối thiểu ' + p.need + ' buổi để tập đúng hạn';
+  return { type: 'pace', pace: p, tone: 'info', title: t1 + '.', mtitle: t1,
+    body: r > 0 ? paceIf(paceNum(r), d, p.over) : 'Còn ' + me.left + ' buổi đến ' + d + '. ' + paceWk(p) + ' tuần qua chưa có buổi nào.' };
+}
+/* "Nếu chỉ tập k buổi mỗi tuần, đến dd.mm gói của bạn sẽ hết hạn với x buổi dư." — thẻ nhịp gói và lời hỏi khi bấm Đặt dùng chung */
+function paceIf(k, d, x) { return 'Nếu chỉ tập ' + k + ' buổi mỗi tuần, đến ' + d + ' gói của bạn sẽ hết hạn với ' + x + ' buổi dư.'; }
+/* một hàng biểu đồ: phần tĩnh (thang, chấm, vạch, nhãn) nằm trong HTML; vòng + khoảng Acid đổi theo số buổi (paceSync) — HTML không đổi
+   khi chọn thêm buổi nên thẻ không vẽ lại, chỉ hai lớp chạy (transform). Thang 0 → WMAX (bậc 2: tới "cần", vạch "Tối đa" ở WMAX). */
+function paceChart(p, cls) {
+  /* vị trí ngang ghi ở data-x (%) — trang chặn thuộc tính style trong HTML (CSP style-src 'self'): paceSync đặt bằng CSSOM */
+  var M = Math.max(WMAX, p.need), r = Math.min(p.rate, M), P = function (v) { return (Math.min(v, M) / M * 100).toFixed(3); };
+  var h = '<i class="pc-ax"></i>', i;
+  for (i = 0; i <= M; i++) h += '<i class="pc-tk" data-x="' + P(i) + '"></i>';
+  if (M > WMAX) h += '<i class="pc-mx" data-x="' + P(WMAX) + '"></i>';
+  h += '<span class="pc-gw"><i class="pc-ac"></i></span><i class="pc-dt" data-x="' + P(r) + '"></i><span class="pc-rw"><i class="pc-rg"></i></span>' +
+    '<i class="pc-nd" data-x="' + P(p.need) + '"></i><span class="pc-lt' + (p.need >= M ? ' e1' : '') + '" data-x="' + P(p.need) + '">Cần ' + p.need + '</span>';
+  /* nhãn dưới: "N tuần qua" dưới chấm (sát 0 thì canh trái, bỏ nhãn 0) · 0 · đầu thang (WMAX) hoặc "Tối đa" (bậc 2) — nhãn quá gần nhau thì bỏ nhãn mốc */
+  /* cửa sổ chi tiết: có chú giải giải nghĩa chấm / vòng / vạch → dưới thang chỉ ghi số 0 … M (không lặp chữ của chú giải) */
+  if (cls === 'pc-s') {
+    /* "cần" rất lớn (hạn sát, còn nhiều buổi): nhãn mỗi 2 / 5 nấc để không chồng nhau ở màn 320 · luôn có 0 và đầu thang */
+    var stp = M <= 8 ? 1 : M <= 16 ? 2 : 5;
+    for (i = 0; i <= M; i++) if (i === M || (i % stp === 0 && M - i >= stp)) h += '<span class="pc-lb" data-x="' + P(i) + '">' + i + '</span>';
+  }
+  else {
+    var lo = r < .75, hiM = M > WMAX ? Math.abs(r - WMAX) >= 1.2 : r <= M - .75;
+    h += '<span class="pc-lb' + (lo ? ' e0' : '') + '" data-x="' + (lo ? '0' : P(r)) + '">' + paceWk(p) + ' tuần qua</span>' +
+      (lo ? '' : '<span class="pc-lb e0" data-x="0">0</span>') +
+      (!hiM ? '' : M > WMAX ? '<span class="pc-lb" data-x="' + P(WMAX) + '">Tối đa</span>' : '<span class="pc-lb e1" data-x="100">' + M + '</span>');
+  }
+  return '<span class="pc' + (cls ? ' ' + cls : '') + '" role="img" data-m="' + M + '" data-r="' + r + '" data-n="' + p.need + '" data-k="' + paceWk(p) + '"><span class="pc-t">' + h + '</span></span>';
+}
+/* dải ô bản mini (thẻ mobile): bậc 1 = WMAX ô (ô sau "cần" chỉ hiện khi đã chọn tới) · bậc 2 = WMAX ô + một ô tách riêng cho phần vượt tối đa
+   (luôn Acid). Trạng thái ô + số do paceSync đặt — HTML không đổi khi chọn thêm buổi nên thẻ không vẽ lại. */
+function paceMini(p) {
+  var h = '', N = WMAX + (p.need > WMAX ? 1 : 0), i;
+  for (i = 0; i < N; i++) h += '<i' + (i === WMAX ? ' class="pm-cap"' : '') + '></i>';
+  return '<span class="pm" data-n="' + p.need + '"><span class="pm-s" aria-hidden="true">' + h + '</span><span class="pm-l" aria-hidden="true"></span><span class="sr pm-sr"></span></span>';
+}
+/* chú giải dưới biểu đồ trong cửa sổ chi tiết (bậc 2 thêm vạch "Tối đa" ở WMAX) */
+function paceLegend(p) {
+  return '<p class="pc-lg"><span><i class="lg-dt"></i>' + paceWk(p) + ' tuần qua</span><span><i class="lg-rg"></i>Tuần này</span><span><i class="lg-nd"></i>Cần</span>' +
+    (p.need > WMAX ? '<span><i class="lg-mx"></i>Tối đa</span>' : '') + '<span><i class="lg-ac"></i>Còn thiếu</span></p>';
+}
+/* vòng (số buổi tuần này) + khoảng Acid (từ vòng — chưa chọn thì từ chấm — tới vạch "cần"). Biểu đồ mới (thẻ vừa vẽ lại khi đổi câu)
+   bắt đầu từ số buổi trước đó rồi chạy tới số mới — vòng chạm vạch thấy được cả khi câu đổi sang "đúng nhịp". */
+function paceSync() {
+  var els = $$('.pc'), mins = $$('.pm'); if (!els.length && !mins.length) { PACE.w = -1; return; }
+  var w = paceCount(), from = PACE.w < 0 ? w : PACE.w;
+  mins.forEach(function (e) {
+    var n = +e.dataset.n, segs = $$('.pm-s i', e), cap = Math.min(n, WMAX);
+    var set = function (x) {
+      segs.forEach(function (g, i) { g.className = i === WMAX ? 'pm-cap' : i < x ? 'pm-on' : i < cap ? '' : 'pm-x'; });
+    };
+    if (!e._pm) { e._pm = 1; set(from); void e.offsetWidth; e.classList.add('live'); }
+    set(w);
+    /* bậc 2: mẫu số là WMAX (tối đa mỗi tuần, cùng câu "đặt đủ 4 buổi"); ô tách riêng vẫn cho thấy phần vượt tối đa */
+    e.querySelector('.pm-l').textContent = w + ' / ' + cap + '\u00a0buổi';
+    e.querySelector('.pm-sr').textContent = '. Tuần này ' + (S.view === 'book' ? 'đang chọn ' : 'đã đặt ') + w + ' buổi, ' + (n > WMAX ? 'tối đa ' : 'cần ') + cap + ' buổi.';
+  });
+  els.forEach(function (e) {
+    var M = +e.dataset.m, r = +e.dataset.r, n = +e.dataset.n, rw = e.querySelector('.pc-rw'), gw = e.querySelector('.pc-gw'), ac = e.querySelector('.pc-ac');
+    var set = function (x) {
+      var a = x > 0 ? Math.min(x, M) : r;
+      rw.style.transform = 'translateX(' + (Math.min(x, M) / M * 100).toFixed(3) + '%)'; rw.style.opacity = x > 0 ? '1' : '0';
+      gw.style.transform = 'translateX(' + (a / M * 100).toFixed(3) + '%)'; ac.style.transform = 'scaleX(' + Math.max(0, (n - a) / M).toFixed(4) + ')';
+    };
+    if (!e._pc) { e._pc = 1; $$('[data-x]', e).forEach(function (x) { x.style.left = x.dataset.x + '%'; }); set(from); void e.offsetWidth; e.classList.add('live'); }
+    set(w);
+    e.setAttribute('aria-label', 'Nhịp ' + e.dataset.k + ' tuần qua ' + paceNum(r) + ' buổi mỗi tuần, cần ' + n + ' buổi, tuần này ' + (S.view === 'book' ? 'đang chọn ' : 'đã đặt ') + w + ' buổi.');
+  });
+  PACE.w = w;
+}
+/* dòng trên phiếu (bậc 1, mọi màn phiếu, cả ngay sau khi đặt xong): tuần này đã đặt ít hơn "cần" mà còn thêm được đủ → luồng Thêm buổi (không tính lượt đổi) */
+function paceLineHTML() {
+  var p = paceSt(); if (!p || p.overMax !== undefined) return '';
+  var k = p.need - S.st.mine.sessions.length;
+  if (k <= 0 || k > S.st.limits.add) return '';
+  return '<button class="prl" type="button" data-a="goadd">' + pcIn('plus', 'prl-t', 'Thêm ' + k + ' buổi để đúng nhịp', '', '') + '</button>';
+}
+/* lời nhắc lần 2 (chủ studio 04/12 14:39: khách vẫn chọn ít hơn "cần" thì không có gì nhắc lại): bấm Đặt / Thêm khi tuần này còn dưới
+   "cần" (bậc 2: dưới WMAX) mà còn chọn thêm được → hỏi trước khi gửi, nêu số buổi dư nếu giữ số buổi này mỗi tuần (máy chủ gửi left ·
+   rest): "Chọn thêm N buổi" (chính) · "Vẫn đặt k buổi". Hỏi MỖI LẦN bấm Đặt khi còn thiếu (chủ studio 04/12 23:23: đóng cửa sổ rồi bấm
+   Đặt lại mà gửi luôn là không hợp lý) — chỉ "Vẫn đặt k buổi" mới gửi. "Cần" (paceNeed) = ít nhất để không dư buổi nào → dưới "cần" thì
+   giữ số buổi này luôn dư ≥ 1 (PACE_ASK).
+   Desktop: ngăn kéo phải có màn che · mobile: cửa sổ chi tiết có biểu đồ. */
+var PACE_ASK = 1;
+LS.del('lt_pcq');   /* 1.10.1 nhớ "đã hỏi tuần này" trên máy — bỏ từ 1.10.2 */
+function paceAsk() {
+  var p = paceSt(); if (!p || !(p.rest > 0) || !(p.left > 0)) return null;
+  var st = S.st, k = paceCount(), t2 = p.overMax !== undefined, tgt = t2 ? WMAX : p.need;
+  if (k >= tgt) return null;
+  var skip = {}; S.picks.forEach(function (x) { skip[x.date] = 1; }); if (S.addMode) st.mine.sessions.forEach(function (x) { skip[x.date] = 1; });
+  var m = Math.min(tgt - k, maxPicks() - S.picks.length, freeDays(leadBook(), skip).length);
+  if (m <= 0) return null;
+  var x = Math.round(p.left - k * p.rest / 7); if (x < PACE_ASK) return null;
+  var d = ddmm(st.me.exp), j = S.addMode ? S.picks.length : k;
+  var title = t2 ? 'Bạn cần đặt đủ ' + WMAX + ' buổi để bớt buổi dư' : 'Bạn cần đặt tối thiểu ' + p.need + ' buổi để tập đúng hạn';
+  return { type: 'paceq', pace: p, tone: 'warn', title: title + '.', mtitle: title,
+           body: paceIf(k, d, x) + (t2 ? ' Tập đủ ' + WMAX + ' buổi mỗi tuần thì còn dư ' + p.overMax + ' buổi.' : ''),
+           k: k, acts: [{ a: 'pcmore', label: 'Chọn thêm ' + m + ' buổi', main: true }, { a: 'pcgo', label: (S.addMode ? 'Vẫn thêm ' : 'Vẫn đặt ') + j + ' buổi' }] };
+}
+/* lời hỏi là một khoảnh khắc chốt → cửa sổ có màn che (bấm Đặt lần nữa không lọt qua khi chưa đọc): mobile = cửa sổ chi tiết,
+   desktop = ngăn kéo phải (cùng chỗ Gói & luật / Tập đôi). Đóng mà không chọn → lời hỏi nằm lại trên sàn / thẻ, bảng giữ nguyên. */
+/* lời hỏi nằm lại trên sàn / thẻ sau khi đóng — bỏ khi số buổi đổi (chọn / bỏ ô, bỏ buổi ở cột trái, bảng làm mới gỡ ô) hoặc khi
+   "Chọn thêm": trả lại thông báo nó đã che (vd "… vừa có người đặt trước" kèm giờ gợi ý) */
+function paceqDrop() {
+  var n = S.notice; if (!n || n.type !== 'paceq') return;
+  var p = n.prev; S.notice = p && !(p.type === 'gone' && !S.gone.length) ? p : null;
+}
+function openPaceq(n) {
+  if (!desk()) { openSheet(n); return; }
+  var d = $('#drawer'); LASTF = document.activeElement;
+  d.innerHTML = '<div class="dr-h"><h2 id="drawerT">' + esc(n.title) + '</h2><button class="ib" type="button" data-a="closedrawer" aria-label="Đóng">' + ico('close') + '</button></div>' +
+    '<div class="dr-sec"><p class="sh-b">' + esc(n.body) + '</p></div>' +
+    '<div class="dr-sec sh-pc">' + paceChart(n.pace, 'pc-s') + paceLegend(n.pace) + '</div>' +
+    '<div class="dr-sec"><div class="sh-two">' + n.acts.map(function (x) { return '<button class="btn btn-m ' + (x.main ? 'btn-chinh' : 'btn-phu') + '" type="button" data-a="' + esc(x.a) + '"><span>' + esc(x.label) + '</span></button>'; }).join('') + '</div></div>';
+  d._pairs = false; d.classList.remove('rr'); d.classList.add('pq'); d.hidden = false; d.classList.remove('out'); void d.offsetWidth; d.classList.add('on'); scrimOn(true); appInert();
+  paceSync();
+  setTimeout(function () { var b = d.querySelector('[data-a="pcmore"]'); if (b) b.focus(); }, 40);
+}
 function noticeForErr(n) {
   /* chuẩn hoá thông báo ép (lỗi gửi …) thành {title, body, mtitle, tone, sugs} */
   if (n.type === 'net') return { tone: 'warn', title: 'Chưa gửi được. Mạng vừa ngắt.', body: 'Lịch bạn chọn vẫn còn trên máy này. Gửi lại không tạo lịch trùng · lần gửi ' + (n.tries || 1) + ' chưa được xác nhận.', mtitle: 'Chưa gửi được · mạng vừa ngắt.', resend: true };
@@ -2221,6 +2401,7 @@ function noticeForErr(n) {
 /* ============================== 03 · ĐẶT LỊCH (03 · E04 · E06 · E07 · E08 · E10 · E11 · E12) ============================== */
 VIEWS.book = function () {
   var st = S.st, me = st.me, add = S.addMode;
+  PACE.w = -1;
   var sub = add ? (st.limits.add > 1 ? 'Bạn đã đặt ' + st.mine.sessions.length + ' buổi · có thể thêm ' + st.limits.add + ' buổi' : 'Bạn đã đặt ' + st.mine.sessions.length + ' buổi · có thể thêm buổi thứ ' + (st.mine.sessions.length + 1))
     : bookSub();
   var info = me.coach + ' · còn ' + me.left + ' buổi' + (me.exp ? ' · ' + yy(me.exp) : '');
@@ -2238,9 +2419,13 @@ VIEWS.book = function () {
   return { page: page, mbar: mb, mood: 'observe', step: add ? 1 : 2, flow: add ? 'add' : 'book', back: add,
            floorAfter: function () { updateBook(true); }, mbarAfter: function () { updateBook(true); }, after: function () { updateBook(true); } };
 };
+function expWeek(w, me, l) {
+  var last = w.days[w.days.length - 1];
+  return !!me.exp && me.exp >= w.days[0] && (me.exp < last || (me.exp === last && me.left > l.max));
+}
 function bookSub() {
-  var st = S.st, w = st.week, me = st.me, l = st.limits, last = w.days[w.days.length - 1];
-  if (me.exp && me.exp >= w.days[0] && me.exp < last) return 'Gói hết hạn ' + dFull(me.exp) + ' · đặt tối đa ' + l.max + ' buổi';
+  var st = S.st, w = st.week, me = st.me, l = st.limits;
+  if (expWeek(w, me, l)) return 'Gói hết hạn ' + dFull(me.exp) + ' · đặt tối đa ' + l.max + ' buổi';
   if (w.phase === 'late') return 'Bạn chưa đặt lịch tuần này · đặt lịch muộn';
   return 'Chọn lịch bạn muốn đặt cho tuần tới';
 }
@@ -2285,7 +2470,7 @@ function legendHTML(kind) {
 }
 /* thanh đáy mobile · TUẦN CỦA BẠN: 7 ô thẳng hàng 7 cột ngày của bảng giờ ngay phía trên (cột giờ 22 px · khe 3 px như .wk), cùng ngôn ngữ ô
    với bảng: ngày chưa có buổi in thứ (T2…), buổi đang chọn = ô Mực có giờ, buổi đã đặt = viền Mực, buổi đang đổi = viền đứt, đã tập = Giấy 2.
-   Mỗi ngày tối đa 1 buổi (luật) → một ô một ngày, 4 buổi hay 6 ngày vẫn vừa một dòng ở mọi cỡ máy. Cột giờ: đếm đã chọn / tối đa */
+   Mỗi ngày tối đa 1 buổi (luật) → một ô một ngày, 4 buổi (bố cục chứa được 5) hay 7 ngày vẫn vừa một dòng ở mọi cỡ máy. Cột giờ: đếm đã chọn / tối đa */
 function mbWeekHTML() {
   var w = S.st.week, h = '<div class="mb-wk" id="mbW" aria-hidden="true"><span class="g"></span>';
   w.days.forEach(function (d) { h += '<span class="dc" data-d="' + esc(d) + '">' + DOW[dowOf(d)] + '</span>'; });
@@ -2315,8 +2500,10 @@ function updateBook(first) {
   S.picks.forEach(function (p) { var jn = coachAt(p.date, p.h) === 'join' ? waitName(p.date, p.h) : ''; cards.push({ key: 'p' + p.date, kind: 'sel', date: p.date, h: p.h, l: add ? 'Thêm · ' + dFull(p.date) : DOWF[dowOf(p.date)] + ' · ' + ddmm(p.date), t: hm(p.h), w: jn }); });
   S.gone.forEach(function (g) { if (!S.picks.some(function (p) { return p.date === g.date; })) cards.push({ key: 'g' + g.date, kind: 'add', need: true, l: 'Chọn lại · ' + dFull(g.date), t: hm(g.h) + ' vừa hết' }); });
   if (n < max && !S.gone.length) {
-    var idx = (add ? st.mine.sessions.length : 0) + n + 1;
-    cards.push({ key: 'add', kind: 'add', need: n < min, l: n < min ? 'Chọn buổi ' + idx : 'Tuỳ chọn', t: n < min ? (desk() ? 'Chọn một ô trống trên bảng' : 'Chạm một ô trống') : 'Thêm buổi ' + idx });
+    var idx = (add ? st.mine.sessions.length : 0) + n + 1, pp = paceSt();
+    /* nhịp gói: buổi tuỳ chọn còn nằm trong "cần" (bậc 2: trong WMAX buổi) thì nói lý do, không nói "tuỳ chọn" */
+    var opt = pp && idx <= Math.min(pp.need, WMAX) ? (pp.overMax !== undefined ? 'Để bớt dư' : 'Để đúng nhịp') : 'Tuỳ chọn';
+    cards.push({ key: 'add', kind: 'add', need: n < min, l: n < min ? 'Chọn buổi ' + idx : opt, t: n < min ? (desk() ? 'Chọn một ô trống trên bảng' : 'Chạm một ô trống') : 'Thêm buổi ' + idx });
   }
   cards.sort(function (a, b) { var da = a.date || (a.key.charAt(0) === 'g' ? a.key.slice(1) : a.key.charAt(0) === 'b' ? a.key.slice(1) : 'z'), db = b.date || (b.key.charAt(0) === 'g' ? b.key.slice(1) : b.key.charAt(0) === 'b' ? b.key.slice(1) : 'z'); return da < db ? -1 : da > db ? 1 : 0; });
   flipList($('#pkList'), cards);
@@ -2339,6 +2526,7 @@ function updateBook(first) {
   setWarn(note && note.title && note.tone === 'warn');
   var mn = $('#mNote'); if (mn) { var mh = note && note.title ? mNoteHTML(note) : ''; if (mn._h !== mh) { mn._h = mh; mn.innerHTML = mh; S.page.classList.toggle('has-note', !!mh); if (mh && !first) { presence(mn.firstElementChild, true, { force: true }); if (!desk()) announce(note.mtitle || note.title); } } }
   var mbn = $('#mbNote .ln'); if (mbn) line(mbn, resend ? 'Gửi lại không tạo lịch trùng · lần ' + (S.notice.tries || 1) + ' chưa xác nhận' : MRULE, 1, first);
+  paceSync();
   headerFor();
 }
 /* đọc to một thông báo (mobile: dòng thông báo là nút, không tự đọc) */
@@ -2348,7 +2536,7 @@ function floorBook(n) {
   var html = n ? (n.type === 'inv' ? FLB : '') + '<div class="fl">' + noticeHTML(n) + '</div>' + infoBtn()
     : '<div class="fl">' + specHTML(me.coach, 'Coach của bạn') + '<i class="spec-sep"></i>' + specHTML('Còn ' + me.left + ' buổi', 'Gói ' + (me.pkg ? me.pkg + ' · ' : '') + me.kind) +
       (me.exp ? '<i class="spec-sep"></i>' + specHTML(yy(me.exp), 'Ngày hết hạn') : '') + '</div>' + infoBtn();
-  setFloor(html);
+  setFloor(html, paceSync);
 }
 function ctaSet(sels, label, ok, sending) {
   sels.forEach(function (s) {
@@ -2382,6 +2570,7 @@ function onBookCell(b) {
   }
   S.picks.sort(byDate);
   S.gone = S.gone.filter(function (g) { return g.date !== d; });
+  paceqDrop();
   if (S.notice && S.notice.type === 'gone' && !S.gone.length) S.notice = null;
   /* sửa lựa chọn sau một lần gửi chưa rõ kết quả: bỏ thông báo "Gửi lại" nhưng GIỮ lệnh cũ — lệnh mới sẽ mang nó theo (prev)
      để nhận ra nếu chính nó đã vào sổ; máy chủ kiểm bản phiếu nên hai lệnh không thể cùng ghi */
@@ -2390,11 +2579,21 @@ function onBookCell(b) {
   updateBook();
   bobGlance(b);
 }
-function submitBook() {
+function submitBook(sure) {
   if (S.sending || !S.st) return;
   var picks = S.picks.slice().sort(byDate).map(function (p) { return { date: p.date, h: p.h }; });
   var p = S.pending, resend = !!(p && p.action === 'lt_book' && samePicks(p.body.picks, picks));
   if (!resend && (picks.length < minPicks() || picks.length > maxPicks())) { shake($('#cta')); shake($('#ctaM')); return; }
+  /* nhịp gói: tuần này còn dưới "cần" → hỏi trước khi gửi, mỗi lần bấm (paceAsk); chỉ "Vẫn đặt k buổi" (sure) mới gửi */
+  if (!resend && !sure) {
+    var q = paceAsk();
+    if (q) {
+      var pv = S.notice && S.notice.type === 'paceq' ? S.notice.prev : S.notice;
+      q.prev = pv && !noticeForErr(pv).resend ? pv : null;
+      S.notice = q; updateBook(); openPaceq(q); return;
+    }
+  }
+  if (S.notice && S.notice.type === 'paceq') S.notice = null;
   if (!resend) S.pending = newPending('lt_book', { picks: picks }, p);
   savePend();
   sendPending('book');
@@ -2474,19 +2673,18 @@ function onWrite(r, kind, p) {
 function whyText(w, d, h) {
   var at = d ? dFull(d) + (h != null ? ' ' + hm(+h) : '') : 'Khung này';
   var M = {
-    so_buoi: ['Số buổi chưa hợp lệ.', 'Tuần này đặt ' + (S.st ? S.st.limits.min + '–' + S.st.limits.max : '2–4') + ' buổi.'],
+    so_buoi: ['Số buổi chưa hợp lệ.', 'Tuần này đặt ' + (S.st ? S.st.limits.min + '–' + S.st.limits.max : WMIN + '–' + WMAX) + ' buổi.'],
     qua_so_buoi: ['Vượt số buổi đặt được.', 'Bớt một buổi rồi gửi lại.'],
     it_hon_toi_thieu: ['Chưa đủ số buổi tối thiểu.', 'Chọn thêm buổi rồi gửi lại.'],
     mot_ngay_mot_buoi: ['Mỗi ngày tối đa 1 buổi.', 'Chọn ngày khác cho buổi còn lại.'],
     qua: [at + ' đã qua.', 'Chọn khung khác trên bảng.'],
     duoi_12h: [at + ' chỉ còn dưới 12 giờ.', 'Đặt lịch phải trước buổi tập ít nhất 12 giờ.'],
-    duoi_24h: [at + ' chỉ còn dưới 24 giờ.', 'Đặt muộn phải trước buổi tập ít nhất 24 giờ.'],     /* máy chủ dự phòng Apps Script V36 còn luật cũ */
     dong_dat: ['Lịch tuần này đã đóng.', 'Lịch tuần sau mở lúc 06:00 Chủ Nhật.'],
     nghi: [at + ' phòng nghỉ.', 'Chọn ngày khác trong tuần.'],
     het_han: ['Gói không dùng được ngày ' + (d ? ddmm(d) : 'đó') + '.', 'Gói của bạn hết hạn trước ngày này.'],
     chua_bat_dau: ['Gói chưa bắt đầu vào ngày ' + (d ? ddmm(d) : 'đó') + '.', 'Chọn ngày từ khi gói bắt đầu.'],
     gio_ghep: ['Gói 1:2 đặt ở khung ghép.', 'Chọn ' + (hoursTxt() || '09:00, 11:00, 15:00, 17:00 hoặc 19:00') + '.'],
-    thap_diem: ['Gói ban ngày đặt trong ' + (offRange() || '06:00–17:00') + '.', 'Chọn ' + (hoursTxt() || '06:00, 07:00, 08:00, 09:00, 10:00, 11:00, 12:00, 14:00, 15:00 hoặc 16:00') + '.'],
+    thap_diem: ['Gói ban ngày đặt trong ' + (offRange() || '06:00–17:00') + '.', 'Chọn ' + (hoursTxt() || '06:00, 07:00, 08:00, 09:00, 10:00, 11:00, 12:00, 13:00, 14:00, 15:00 hoặc 16:00') + '.'],
     coach_nghi: [at + ' coach nghỉ.', 'Chọn một ô trống khác trên bảng.']
   };
   var x = M[w] || ['Lịch chọn chưa hợp lệ.', 'Bảng vừa được cập nhật. Chọn lại rồi gửi.'];
@@ -2561,7 +2759,7 @@ function toOk(f, t) {
   if (t.date !== f.date && sessOn(t.date)) return false;
   return S.st.mine.changesLeft > 0 || pm;
 }
-function changeable() { return upcoming().filter(function (s) { return slotMs(s.date, s.h) - now() >= CHG_LEAD; }); }
+function changeable() { return upcoming().filter(function (s) { return slotMs(s.date, s.h) - now() >= LEAD; }); }
 function trailOf(s) {
   var mv = (S.st.mine.moves || []), chain = [{ date: s.date, h: s.h }], guard = 0, cur = { date: s.date, h: s.h };
   for (var i = mv.length - 1; i >= 0 && guard < 6; i--) {
@@ -2614,7 +2812,7 @@ function updateChange(first) {
     var up = upcoming();
     n = no ? { tone: 'warn', title: 'Hết lượt đổi tuần này.', body: (up.length === 1 ? 'Buổi ' + dFull(up[0].date).split(' ').slice(0, 2).join(' ') + ' ' + hm(up[0].h) + ' vẫn giữ.' : 'Các buổi còn lại vẫn giữ.') + ' Không đến vẫn tính 1 buổi.',
              mtitle: 'Hết lượt đổi' + (up.length === 1 ? ' · ' + dShort(up[0].date).split(' ')[0] + ' ' + hm(up[0].h) + ' vẫn giữ.' : '.') }
-      : { tone: 'warn', title: 'Không còn buổi nào đổi được.', body: 'Đổi lịch phải trước buổi tập 24 giờ. Các buổi còn lại vẫn giữ.', mtitle: 'Không còn buổi nào đổi được.' };
+      : { tone: 'warn', title: 'Không còn buổi nào đổi được.', body: 'Đổi lịch phải trước buổi tập 12 giờ. Các buổi còn lại vẫn giữ.', mtitle: 'Không còn buổi nào đổi được.' };
   }
   if (!n && pm) n = { tone: 'info', title: 'Dời vào nhóm không tính lượt đổi.', body: 'Bạn sẽ tập đôi cùng ' + toName + ' · ' + dFull(to.date) + ' ' + hm(to.h) + '.', mtitle: 'Tập đôi cùng ' + toName + ' · không tính lượt đổi.' };
   if (!n && po) n = { tone: 'info', title: 'Hết lượt đổi · vẫn ghép được.', body: 'Dời một buổi đang chờ Ghép vào buổi Ghép khác sẽ không bị tính lượt đổi.', mtitle: 'Hết lượt đổi · có thể dời sang buổi Ghép.' };
@@ -2681,9 +2879,10 @@ function chgError(r) {
     S.notice = { tone: 'warn', title: (t ? dFull(t.date).split(' ').slice(0, 2).join(' ') + ' ' + hm(+t.h) : 'Khung này') + ' vừa hết chỗ.', body: 'Có người xác nhận trước bạn vài giây. Chọn buổi khác trên bảng.', mtitle: (t ? dShort(t.date).split(' ')[0] + ' ' + hm(+t.h) : 'Khung này') + ' vừa hết chỗ.' };
     S.chg.to = null;
   } else {
-    var M = { buoi_duoi_24h: ['Buổi này đã cách hiện tại dưới 24 giờ.', 'Bạn chỉ có thể đổi lịch trước buổi tập ít nhất 24 giờ.'],
+    var M = { buoi_duoi_12h: ['Buổi này đã cách hiện tại dưới 12 giờ.', 'Bạn chỉ có thể đổi lịch trước buổi tập ít nhất 12 giờ.'],
+              /* máy chủ cũ còn luật đổi lịch 24 giờ (Worker ≤ 14ce371 · Apps Script V45) trong lúc chuyển giao 05/12 — không nêu số giờ */
+              buoi_duoi_24h: ['Buổi này đã quá gần giờ tập để đổi.', 'Chọn một buổi khác cần đổi.'],
               duoi_12h: ['Buổi mới chỉ còn cách hiện tại dưới 12 giờ.', 'Buổi mới phải cách hiện tại ít nhất 12 giờ. Vui lòng chọn buổi khác.'],
-              duoi_24h: ['Buổi mới chỉ còn cách hiện tại dưới 24 giờ.', 'Chọn buổi cách hiện tại ít nhất 24 giờ.'],     /* Apps Script V36 dự phòng còn luật cũ */
               cung_ngay: duoSt() ? ['Trong ngày chỉ dời được sang buổi đang chờ ghép.', 'Chọn buổi đang chờ Ghép trong ngày, hoặc một buổi ở ngày khác.'] : ['Chỉ có thể đổi sang ngày khác.', 'Chọn một buổi ở ngày khác trong tuần.'],
               khong_co_buoi: ['Buổi này không còn trong phiếu.', 'Bảng vừa được cập nhật. Chọn lại buổi cần đổi.'], mot_ngay_mot_buoi: ['Ngày bạn chọn đã có buổi.', 'Đăng ký tối đa 1 buổi mỗi ngày.'] };
     var x = M[r.why] || [whyText(r.why).title, whyText(r.why).body];
@@ -2718,7 +2917,7 @@ VIEWS.ticket = function (op) {
     : v === 'paired' ? 'Không tính lượt đổi · bản ' + (mine.ver - 1) + ' hết hiệu lực' : sub2;
   var page = pageEl('pg-tk', '<div class="tkp st">' +
     '<div class="tkp-top">' + helloHTML({ title: title, sub: sub, notYou: true }).replace('</p>', '</p>' + (sub2 ? '<p class="sub2 d">' + esc(sub2) + '</p>' : '') + (subM2 ? '<p class="sub2 m">' + esc(subM2) + '</p>' : '')) + '</div>' +
-    '<div class="prl-w rs r1" id="prLine">' + pairLineHTML() + '</div>' +
+    '<div class="prl-w rs r1" id="prLine">' + prLineHTML() + '</div>' +
     '<div class="tk-stage"><div class="tk-fit" id="tkfit">' + tkW + tkT + '</div></div>' +
   '</div>');
   page._tkW = tkW; page._tkT = tkT;   /* để "Xong" (phiếu → phiếu) biết vé nào thật sự khác */
@@ -2765,7 +2964,6 @@ function ticketWide() {
   w.days.forEach(function (d) { g += '<span class="hd7' + (od.indexOf(d) >= 0 ? ' off' : '') + '">' + DOW[dowOf(d)] + '</span>'; });
   if (d6) g += '<span class="hd7 off">CN</span>';
   SLOTS.forEach(function (h) {
-    if (h === 14) g += '<span class="gap"></span>';
     g += '<span class="hr">' + pad2(h) + '</span>';
     w.days.forEach(function (d) {
       var s = by[d + '|' + h];
@@ -2785,7 +2983,7 @@ function ticketWide() {
       '<div class="tk-ppl"><div class="row"><div class="kv"><span class="k">Coach</span><span class="v">' + esc(me.coach) + '</span></div><div class="kv"><span class="k">Hội viên</span><span class="v">' + esc(me.short) + '</span></div></div>' +
       '<span class="tk-pkg">GÓI ' + esc((me.pkg ? me.pkg + ' · ' : '') + me.kind) + '</span></div></div>' +
       '<i class="tk-dash"></i><div class="tk-r">' + g + '<div class="tk-list">' + list + '</div></div></div>' +
-    '<div class="tk-stub"><div class="tk-stat"><div class="kv"><span class="k">Lượt đổi còn</span><span class="v big">' + esc(st.mine.changesLeft) + '</span></div><div class="kv"><span class="k">Báo trước khi đổi</span><span class="v mid">24H</span></div></div>' +
+    '<div class="tk-stub"><div class="tk-stat"><div class="kv"><span class="k">Lượt đổi còn</span><span class="v big">' + esc(st.mine.changesLeft) + '</span></div><div class="kv"><span class="k">Báo trước khi đổi</span><span class="v mid">' + LEAD / HR + 'H</span></div></div>' +
       '<div class="tk-code">' + barcodeSVG(code.bar) + '<span class="lbl">' + esc(code.lbl.toUpperCase()) + '</span></div></div></div>';
 }
 function ticketTall() {
@@ -2802,7 +3000,7 @@ function ticketTall() {
       '<div class="tk-big"><span class="num" data-n="' + esc(ss.length) + '">' + esc(ss.length) + '</span><span class="unit">BUỔI</span></div>' + row +
       '<div class="tk-ppl"><div class="row"><div class="kv"><span class="k">Coach</span><span class="v">' + esc(me.coach) + '</span></div><div class="kv"><span class="k">Hội viên</span><span class="v">' + esc(me.short) + '</span></div>' +
       '<div class="kv"><span class="k">Gói</span><span class="v">' + esc((me.pkg ? me.pkg + ' · ' : '') + me.kind) + '</span></div></div></div></div>' +
-    '<div class="tkm-stub"><div class="tk-stat"><div class="kv"><span class="k">Lượt đổi còn</span><span class="v big">' + esc(st.mine.changesLeft) + '</span></div><div class="kv"><span class="k">Báo trước khi đổi</span><span class="v mid">24H</span></div></div>' +
+    '<div class="tkm-stub"><div class="tk-stat"><div class="kv"><span class="k">Lượt đổi còn</span><span class="v big">' + esc(st.mine.changesLeft) + '</span></div><div class="kv"><span class="k">Báo trước khi đổi</span><span class="v mid">' + LEAD / HR + 'H</span></div></div>' +
       barcodeSVG(code.bar) + '<span class="lbl">' + esc(code.lbl.toUpperCase()) + '</span></div></div>';
 }
 /** 7 ngày của phiếu dọc / ảnh: tuần máy chủ gửi (T2–CN); máy chủ cũ gửi 6 ngày → thêm CN (luôn tắt) */
@@ -3130,7 +3328,7 @@ function icsTicket() {
     var t = slotMs(s.date, +s.h);
     L.push('BEGIN:VEVENT', 'UID:' + m.code + '-' + s.date + '-' + pad2(+s.h) + '@booking.b0dy.studio', 'DTSTAMP:' + stamp, 'SEQUENCE:' + m.ver,
       'DTSTART:' + icsDate(t), 'DTEND:' + icsDate(t + HR), 'SUMMARY:' + icsEsc('B0DY · Buổi tập với coach ' + me.coach), 'LOCATION:B0DY Studio',
-      'DESCRIPTION:' + icsEsc('Phiếu ' + code.lbl + '. Đổi lịch trước 24 giờ tại booking.b0dy.studio'), 'URL:https://booking.b0dy.studio/', 'STATUS:' + (cancel ? 'CANCELLED' : 'CONFIRMED'));
+      'DESCRIPTION:' + icsEsc('Phiếu ' + code.lbl + '. Đổi lịch trước 12 giờ tại booking.b0dy.studio'), 'URL:https://booking.b0dy.studio/', 'STATUS:' + (cancel ? 'CANCELLED' : 'CONFIRMED'));
     if (!cancel) L.push('BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + icsEsc('B0DY · Buổi tập lúc ' + hm(+s.h)), 'TRIGGER:-PT2H', 'END:VALARM');
     L.push('END:VEVENT');
   }
@@ -3233,7 +3431,7 @@ function drawTicket() {
   txt('LƯỢT ĐỔI CÒN', L + 1, sy + 9, MO, 9, '#737373', 0.5);
   txt(String(st.mine.changesLeft), L, sy + 50, MO, 44, '#0A0A0A', -1.3);
   txt('BÁO TRƯỚC KHI ĐỔI', L + 104, sy + 9, MO, 9, '#737373', 0.5);
-  txt('24H', L + 104, sy + 38, MO, 24, '#0A0A0A', -0.7);
+  txt(LEAD / HR + 'H', L + 104, sy + 38, MO, 24, '#0A0A0A', -0.7);
   var bc = code128B(code.bar), bw = R - L, unit = bw / bc.width, by1 = sy + 71;
   c.fillStyle = '#0A0A0A'; bc.bars.forEach(function (b) { c.fillRect(L + b[0] * unit, by1, b[1] * unit, 40); });
   txt(code.lbl.toUpperCase(), L, by1 + 54, MO, 9, '#4A4A4A', 0.5);
@@ -3302,9 +3500,11 @@ function pairLineHTML() {
   var ask = wait.some(canInvite);
   return '<button class="prl' + (sub ? ' w' : '') + '" type="button" data-a="pairs"' + (ask ? BEAM : '') + '>' + pcIn('pair', 'prl-t', txt, sub, ask ? 'Mời bạn' : '') + '</button>';
 }
+/* dòng dưới tiêu đề phiếu: Tập đôi (gói 1:2) + nhịp gói */
+function prLineHTML() { return pairLineHTML() + paceLineHTML(); }
 function updatePairLine() {
   var el = S.view === 'ticket' && S.page ? S.page.querySelector('#prLine') : null; if (!el) return;
-  var t = document.createElement('div'), c = el.cloneNode(true); t.innerHTML = pairLineHTML();
+  var t = document.createElement('div'), c = el.cloneNode(true); t.innerHTML = prLineHTML();
   $$('.hq', c).forEach(function (x) { x.remove(); });      /* lớp hào quang + lớp chạy (swap · bm-now) do trang thêm lúc chạy — không tính khi so */
   $$('.swap, .bm-now', c).forEach(function (x) { x.classList.remove('swap', 'bm-now'); });
   if (t.innerHTML === c.innerHTML) return;                  /* so qua cùng bộ tuần tự hoá của trình duyệt — cùng nội dung: giữ nguyên thẻ, tia chạy tiếp */
@@ -3368,7 +3568,7 @@ function openPairs(pick) {
   S.invPick = pick || null;
   if (!desk()) { openSheet({ pairs: true }); return; }
   var dr = $('#drawer'); LASTF = document.activeElement;
-  dr.innerHTML = pairsHTML(false); dr._pairs = true; dr.classList.remove('rr'); dr.hidden = false; dr.classList.remove('out'); void dr.offsetWidth; dr.classList.add('on'); scrimOn(true); appInert();
+  dr.innerHTML = pairsHTML(false); dr._pairs = true; dr.classList.remove('rr', 'pq'); dr.hidden = false; dr.classList.remove('out'); void dr.offsetWidth; dr.classList.add('on'); scrimOn(true); appInert();
   setTimeout(function () { var b = dr.querySelector('[data-a="closedrawer"]'); if (b) b.focus(); }, 40);
 }
 /* vẽ lại bảng Tập đôi đang mở (sau khi đổi lựa chọn / máy chủ trả state mới); giữ tiêu điểm ở nút cùng loại nếu có */
@@ -3400,7 +3600,7 @@ function duoErr(r) {
   if (e === 'he_thong_ban' || e === 'loi_he_thong') return 'Hệ thống đang bận. Thử lại sau vài giây.';
   if (e === 'unknown_action') return 'Máy chủ chưa nhận lời mời. Thử lại sau.';
   if (w === 'nguoi_moi') return 'Không mời được người này.';
-  if (w === 'duoi_12h' || w === 'duoi_24h' || w === 'qua') return 'Buổi này đã quá gần giờ tập.';
+  if (w === 'duoi_12h' || w === 'qua') return 'Buổi này đã quá gần giờ tập.';
   if (w === 'dong_dat') return 'Lịch tuần này đã đóng. Lịch tuần sau mở lúc 06:00 Chủ Nhật.';
   if (w === 'khong_co_buoi') return 'Buổi này không còn trong phiếu.';
   return 'Chưa gửi được. Thử lại.';
@@ -3447,7 +3647,7 @@ function declineInvite(d, h) {
 }
 /* "Tập cùng":
    · chưa có phiếu (hoặc đang thêm buổi / còn thêm được buổi mà ngày đó trống) → chọn khung đó ở bảng đặt lịch (thay lựa chọn cùng ngày)
-   · ngày đó đã có buổi đang chờ, còn ≥ 24 giờ → đổi lịch, chọn sẵn buổi đó → khung mời (Ghép, không tính lượt)
+   · ngày đó đã có buổi đang chờ, còn ≥ 12 giờ → đổi lịch, chọn sẵn buổi đó → khung mời (Ghép, không tính lượt)
    · còn lại → đổi lịch với khung mời chọn sẵn; chỉ một buổi dời được tới đó thì chọn sẵn luôn */
 function acceptInvite(d, h) {
   var st = S.st; if (!st) return;
@@ -3471,10 +3671,10 @@ function acceptInvite(d, h) {
     return;
   }
   if (same) {
-    var free = same.st === 'on' && slotMs(same.date, same.h) - now() >= CHG_LEAD;
+    var free = same.st === 'on' && slotMs(same.date, same.h) - now() >= LEAD;
     if (free && toOk(same, slot)) { S.chg = { from: { date: same.date, h: same.h }, to: slot, keep: true }; S.notice = null; go('change', 'fwd', { push: true }); return; }
     toast(pairName(same.date, same.h) ? day + ' bạn đã tập đôi lúc ' + hm(same.h) + ' · mỗi ngày tối đa 1 buổi.'
-      : same.st === 'on' && !free ? 'Buổi ' + day + ' ' + hm(same.h) + ' đã dưới 24 giờ nên không dời được.'
+      : same.st === 'on' && !free ? 'Buổi ' + day + ' ' + hm(same.h) + ' đã dưới 12 giờ nên không dời được.'
       : day + ' bạn đã có buổi ' + hm(same.h) + ' · mỗi ngày tối đa 1 buổi.');
     return;
   }
@@ -3499,19 +3699,19 @@ function infoHTML(isSheet) {
 }
 function scrimOn(on) {
   var s = $('#scrim');
-  if (on) { s.hidden = false; void s.offsetWidth; s.classList.add('on'); }
+  if (on) { s.classList.toggle('toi', WIN.on); s.hidden = false; void s.offsetWidth; s.classList.add('on'); }   /* cửa sổ nhịp tập: nền tối */
   else { s.classList.remove('on'); setTimeout(function () { if (!s.classList.contains('on')) s.hidden = true; }, 330); }
 }
 /* ngăn kéo / cửa sổ đang mở: trang phía sau inert (Tab không ra khỏi cửa sổ, trình đọc màn hình không đọc trang sau) */
 function appInert() {
   var sh = $('#sheet'), d = $('#drawer');
-  $('#app').inert = !!((!sh.hidden && sh.classList.contains('on')) || (!d.hidden && d.classList.contains('on')));
+  $('#app').inert = !!(WIN.on || (!sh.hidden && sh.classList.contains('on')) || (!d.hidden && d.classList.contains('on')));
   try { beamHold($('#app').inert); } catch (e) { /* hào quang là trang trí: không bao giờ chặn mở / đóng cửa sổ */ }
 }
 function openDrawer() {
   if (!desk()) { openSheet({ info: true }); return; }
   var d = $('#drawer'); LASTF = document.activeElement;
-  d.innerHTML = infoHTML(false); d._pairs = false; d.classList.remove('rr'); d.hidden = false; d.classList.remove('out'); void d.offsetWidth; d.classList.add('on'); scrimOn(true); appInert();
+  d.innerHTML = infoHTML(false); d._pairs = false; d.classList.remove('rr', 'pq'); d.hidden = false; d.classList.remove('out'); void d.offsetWidth; d.classList.add('on'); scrimOn(true); appInert();
   setTimeout(function () { var b = d.querySelector('[data-a="closedrawer"]'); if (b) b.focus(); }, 40);
 }
 function closeDrawer(instant) {
@@ -3530,21 +3730,23 @@ function sheetHTML(n) {
     : '<button class="btn btn-chu cm" type="button" data-a="info">' + ico('info') + '<span class="bt">Gói & luật đặt lịch</span></button>';
   return '<div class="sh-grip" data-a="closesheet"><i></i></div><div class="sh-h"><h2 id="sheetT">' + esc(sx.title) + '</h2><button class="ib ib-32" type="button" data-a="closesheet" aria-label="Đóng">' + ico('close') + '</button></div>' +
     (sx.body ? '<p class="sh-b">' + esc(sx.body) + '</p>' : '') +
+    (n.type === 'pace' || n.type === 'paceq' ? '<div class="sh-pc">' + paceChart(n.pace, 'pc-s') + paceLegend(n.pace) + '</div>' : '') +
     (n.sugs && n.sugs.length ? '<div class="sh-act"><span class="lbl">' + esc(sx.label || '') + '</span><div class="row">' + n.sugs.map(function (s) { return '<button class="btn btn-m btn-phu" type="button" data-a="sug" data-d="' + esc(s.date) + '" data-h="' + esc(s.h) + '">' + esc(hm(s.h)) + '</button>'; }).join('') + '</div></div>' : '') +
     (n.resend ? '<button class="btn btn-m btn-chinh" type="button" data-a="resend"><span>Gửi lại</span>' + ico('right') + '</button>' : '') +
     (n.acts && n.acts.length ? '<div class="sh-two">' + n.acts.map(function (x) { return '<button class="btn btn-m ' + (x.main ? 'btn-chinh' : 'btn-phu') + '" type="button" data-a="' + esc(x.a) + '" data-d="' + esc(x.d) + '" data-h="' + esc(x.h) + '"><span>' + esc(x.label) + '</span></button>'; }).join('') + '</div>' : '') +
-    '<div>' + tail + '</div>';
+    (n.type === 'paceq' ? '' : '<div>' + tail + '</div>');
 }
 function sheetFocus(sh) { var b = sh.querySelector('.sh-h [data-a="closesheet"]'); if (b) try { b.focus({ preventScroll: true }); } catch (e) { b.focus(); } }
 function openSheet(n) {
   var sh = $('#sheet'), open = !sh.hidden && sh.classList.contains('on');
   S.sheetN = n;
   if (open) {   /* đang mở: đổi nội dung tại chỗ (mờ chéo), giữ màn che */
-    fadeSwap(sh, function () { sh.innerHTML = sheetHTML(n); sheetFocus(sh); }, 'sheet');
+    fadeSwap(sh, function () { sh.innerHTML = sheetHTML(n); paceSync(); sheetFocus(sh); }, 'sheet');
     return;
   }
   LASTF = document.activeElement;
   sh.innerHTML = sheetHTML(n);
+  paceSync();
   sh.hidden = false; sh.classList.remove('out', 'drag'); sh.style.transform = ''; void sh.offsetWidth; sh.classList.add('on'); scrimOn(true); appInert();
   setTimeout(function () { sheetFocus(sh); }, 40);
 }
@@ -3563,6 +3765,327 @@ function closeSheet(instant) {
   function end() { if (!drag) return; drag = false; sh.classList.remove('drag'); var v = dy / Math.max(1, performance.now() - t0); if (dy > 90 || v > .6) closeSheet(); else sh.style.transform = ''; }
   sh.addEventListener('pointerup', end); sh.addEventListener('pointercancel', end);
 })();
+
+/* ============================== CỬA SỔ NHỊP TẬP (chủ studio duyệt bản mẫu + câu chữ 27/12) ==============================
+   Khách đang tập chậm mở trang → cửa sổ "mực dâng": khung = số buổi còn lại, phần Mực = số buổi dư nếu giữ nhịp cũ, B0B đứng trên mặt mực.
+   Máy chủ (lt_pace · worker/src/core.js · paceWin) quyết định có mở không và so với lần xem trước; trang tính mức độ, câu chữ, hình.
+     · mức: Hơi chậm (dư dưới 25 % số buổi còn lại) · Chậm (25–60 %) · Quá chậm (trên 60 %) · Không kịp nữa (tập WMAX buổi mỗi tuần vẫn dư ≥ 2)
+     · kind: first · worse · same · better · ok (hết dư, hiện một lần) · still: hôm nay đã mở rồi → đứng yên ở kết quả, không diễn lại
+   Mở mỗi lần vào trang (đăng nhập, mở lại, quay lại tab sau ≥ WIN_AWAY), chỉ trên bảng đặt chưa chọn gì hoặc phiếu thường, không che việc
+   đang làm (lệnh chờ gửi, ngăn kéo đang mở). Đã đặt đủ số buổi cần của tuần → không mở, trừ tin vui chưa báo.
+   Không có dữ liệu (mất mạng, Apps Script, máy chủ cũ trả unknown_action) → không có cửa sổ, trang như trước. Lỗi ở đây không chạm tới đặt lịch. */
+var WIN_LATE = 6000, WIN_AWAY = 30 * 60e3, WIN_IN = 420, NBSP = '\u00a0';
+var WIN = { on: false, d: null, q: 0, t0: 0, fresh: false, away: 0, openT: 0, m: null, k: 0, pv: false, y: 0, H: 0, lim: 0, tagA: 0, tagB: 0, raf: 0, end: null, tm: [], bob: null, back: null };
+var WIN_KIND = { first: 1, worse: 1, same: 1, better: 1, ok: 1 };
+/* hỏi máy chủ; trả lời muộn / của phiên khác thì bỏ */
+function winAsk() {
+  var tok = TOK.get(), q = ++WIN.q;
+  WIN.d = null; WIN.t0 = Date.now();
+  if (API_SLOW || !tok) return;
+  call('lt_pace', { tok: tok }).then(function (r) {
+    if (q !== WIN.q || tok !== TOK.get()) return;
+    WIN.d = r && r.ok ? r.win || null : null;
+    winTry();
+  }, function () { /* không có dữ liệu thì không có cửa sổ */ });
+}
+/* đủ hai thứ: dữ liệu cửa sổ + state vừa lấy từ máy chủ (không mở theo bản lưu trên máy, có thể đã cũ) */
+function winTry() {
+  var d = WIN.d;
+  if (!d || !WIN.fresh || WIN.on) return;
+  if (document.visibilityState !== 'visible') return;                     /* tab đang ẩn: giữ lại, hiện ra rồi mới mở */
+  var m = Date.now() - WIN.t0 > WIN_LATE || !winOk() ? null : winModel(d);
+  if (!m) { WIN.d = null; return; }
+  clearTimeout(WIN.openT);
+  WIN.openT = setTimeout(function () {                                    /* chờ màn dưới vào xong */
+    if (WIN.d !== d || WIN.on) return;
+    WIN.d = null;
+    m = winOk() && winModel(d);                                           /* tính lại: khách có thể vừa chọn buổi / state vừa đổi */
+    if (m) try { winOpen(m); } catch (e) { winClose(true); }
+  }, WIN_IN);
+}
+function winOk() {
+  if (!S.st || !S.st.me || !S.st.me.exp || S.sending || S.pending || S.st.week.phase === 'before' || openModal()) return false;
+  return S.view === 'book' ? !S.addMode && !S.picks.length : S.view === 'ticket' && S.tkVariant === 'home';
+}
+/** Số liệu + câu chữ của cửa sổ; null = không mở. */
+function winModel(d) {
+  /* L = số buổi còn từ đầu tuần đang đặt (gồm buổi tuần này đã tập), chỉ để tính · T = số buổi còn đúng như mọi chỗ khác trên trang, để hiện */
+  var L = +d.left, R = +d.rest, T = Math.min(L, +S.st.me.left > 0 ? +S.st.me.left : L), over = Math.min(T, Math.round(+d.over)), ks = [], k;
+  if (!WIN_KIND[d.kind] || !(L > 0) || !(R > 0) || !(over >= 0) || !(d.wk >= 2) || !(d.n >= 0)) return null;
+  if (d.kind !== 'first' && (!(d.prev >= 0) || !/^\d{4}-\d\d-\d\d$/.test(d.since) || !(d.did >= 0))) return null;
+  var at = function (x) { return Math.max(0, Math.min(T, Math.round(L - x * R / 7))); };
+  for (k = WMIN; k <= WMAX; k++) ks.push(k);
+  var hit = ks.filter(function (x) { return at(x) === 0; })[0];           /* chọn sẵn: ít buổi nhất mỗi tuần để số buổi dư bằng 0 */
+  var m = { c: d.kind, left: T, calc: L, wk: R / 7, over: over, at: at, ks: ks, pick: hit || WMAX, late: !hit, still: !!d.still, exp: S.st.me.exp, prev: null };
+  if (m.c === 'ok' && (m.late || over)) return null;
+  var have = S.view === 'ticket' ? S.st.mine.sessions.length : 0;
+  if (have >= m.pick && (m.still || (m.c !== 'better' && m.c !== 'ok'))) return null;
+  var r = over / T;
+  m.lv = at(WMAX) >= 2 ? 3 : r > .6 ? 2 : r >= .25 ? 1 : 0;
+  winText(m, d);
+  m.dark = m.c !== 'ok' && (m.lv >= 2 || (m.c === 'worse' && m.lv === 1)) && !(m.c === 'better' && m.lv === 2);   /* tiến bộ: chân màn sáng lại trước khi hết chậm */
+  return m;
+}
+/* "_" giữ một cụm nghĩa trên cùng một dòng */
+function giu(t) { return t.replace(/_/g, NBSP); }
+function winB(n) { return n + NBSP + 'buổi'; }
+function winLoss(v) {
+  var f = Math.floor(v), d = v - f;
+  return d < .15 ? winB(f) : d <= .6 ? 'hơn ' + winB(f) : d < .85 ? 'gần ' + winB(f + 1) : winB(f + 1);
+}
+/* câu chữ chủ studio duyệt 27/12. Buổi chưa mất thật thì không viết như đã bị trừ: "sẽ mất", "hụt mất", "không kịp tập", "giữ lại được";
+   số buổi gọi là "buổi dư". Tiêu đề = chuyện đang xảy ra · số lớn = dư bao nhiêu · câu dưới = vì sao, còn cách nào. Mỗi ý nói một lần. */
+function winText(m, d) {
+  var c = m.c, lv = m.lv, n = d.n, x = Math.abs(m.over - d.prev), save = m.over - m.at(WMAX);
+  var keep = giu((lv ? 'Nhưng_nếu' : 'Nếu') + '_tập dày_lên từ_tuần_này, bạn_vẫn giữ_lại_được ') + winB(save) + '.';
+  if (c === 'first') {
+    var none = n === 0, wk = d.wk + NBSP + 'tuần qua bạn ';
+    m.h = giu(none && d.wk > 2 ? 'Lâu_rồi chưa_thấy_bạn đi_tập.' : ['Dạo này bạn tập hơi thưa.', 'Cứ_đà_này, bạn_không_kịp tập_hết_gói.',
+      'Cứ_đà_này, bạn_sẽ_mất ' + (m.over / m.left >= .85 ? 'gần_hết.' : 'quá_nửa.'), 'Bạn_không_kịp tập_hết_gói nữa_rồi.'][lv]);
+    if (lv === 0 && !m.at(WMAX)) m.s = wk + 'tập được ' + winB(n) + ', ' + giu('thêm_chút_nữa là_kịp.');
+    else {
+      var v = m.over / m.wk, w = 1; while (v * w < .75 && w < 9) w++;
+      m.s = wk + (none ? giu('chưa_tập_buổi_nào') : (lv ? 'mới ' : '') + 'tập được ' + winB(n)) + '. ' +
+        (lv === 3 || lv === 0 ? keep : giu(w > 1 ? 'Tính_ra_cứ ' + w + '_tuần bạn hụt_mất ' : 'Tính_ra_mỗi_tuần bạn hụt_mất ') + winLoss(v * w) + '.');
+    }
+    m.mood = ['curious', 'doubt', 'worry', 'alert'][lv];
+    return;
+  }
+  var since = 'Từ hôm ' + ddmm(d.since) + ' đến giờ bạn ';
+  m.prev = Math.round(d.prev);
+  if (c === 'worse') {
+    m.h = lv > 1 ? 'Càng để lâu, càng mất nhiều.' : 'Lại thêm ' + winB(x) + ' không kịp tập.';
+    m.s = since + (d.did ? 'mới tập được ' + winB(d.did) : giu('chưa_tập_buổi_nào')) + (lv > 1 ? ', lại thêm ' + winB(x) + ' không kịp tập.' : '.');
+    m.mood = lv > 1 ? 'alert' : 'worry';
+  } else if (c === 'same') {
+    m.h = giu('Vẫn_y_như lần_trước.');
+    m.s = since + 'tập được ' + winB(d.did) + ', chỉ vừa đủ để không mất thêm.'; m.mood = 'doubt';
+  } else if (c === 'better') {
+    /* giữ nhịp từ lần trước tới hạn thì còn dư mấy buổi (ít nhất tính trên một tuần, không vượt mức tối đa mỗi tuần) */
+    var days = Math.max(7, Math.round((dayMs(isoOf(now())) - dayMs(d.since)) / DAY)), end = m.at(Math.min(WMAX, d.did * 7 / days));
+    m.h = 'Bạn vừa giữ lại được ' + winB(x) + '.';
+    m.s = since + 'đã tập được ' + winB(d.did) + '. ' + (end <= 0 ? giu('Cứ chăm thế này là không_mất buổi_nào_nữa.') : m.late ? giu('Cứ chăm thế này thì còn giữ_được_thêm.') : 'Thêm chút nữa là kịp.');
+    m.mood = 'proud';
+  } else {
+    m.h = 'Giờ thì kịp rồi.';
+    m.s = since + 'đã tập được ' + winB(d.did) + '. Cứ giữ mỗi tuần ' + winB(m.pick) + ' là được.'; m.mood = 'done';
+  }
+}
+/* câu trả lời khi khách chạm thử một nhịp khác */
+function winTrial(m, k) {
+  var n = m.at(k), early = Math.floor(m.wk - m.calc / k), each = 'Mỗi tuần tập ' + winB(k);
+  if (n === 0) return ['Thế này là kịp.', k > m.pick && early > 0 ? each + ' thì tập hết gói trước hạn ' + early + NBSP + 'tuần.' : each + giu(' là không_mất_buổi_nào.')];
+  if (n > m.over) return ['Thế này càng không kịp.', each + ' thì dư tới ' + winB(n) + '.'];
+  if (k === WMAX) return ['Thế này là mất ít nhất.', each + ' thì chỉ còn dư ' + winB(n) + '.'];
+  return ['Thế này vẫn không kịp.', each + ' thì vẫn dư ' + winB(n) + '.'];
+}
+/* nút chính theo việc làm được ngay trên màn dưới: bảng đặt → chọn lịch · phiếu còn thiếu → Thêm buổi · không thêm được nữa → xem lịch */
+function winAct(k) {
+  var st = S.st, n, can;
+  if (S.view === 'book') { can = Math.min(st.limits.max, freeDays(leadBook()).length); return { go: '', t: k <= can ? 'Đặt lịch ' + winB(k) : 'Đặt lịch tuần này' }; }
+  var skip = {}; st.mine.sessions.forEach(function (x) { skip[x.date] = 1; });
+  n = k - st.mine.sessions.length; can = Math.min(st.limits.add, freeDays(leadBook(), skip).length);
+  return n > 0 && can > 0 ? { go: 'goadd', t: 'Thêm ' + winB(Math.min(n, can)) } : { go: '', t: 'Xem lịch tuần này' };
+}
+function winLay(m, id) {
+  return '<span class="nw-top">Còn ' + m.left + ' buổi</span><h2 class="nw-hd"' + (id ? ' id="nwT" tabindex="-1"' : '') + '>' + esc(m.h) + '</h2>' +
+    '<div class="nw-num" aria-hidden="true"><b>0</b><span></span></div>';
+}
+function winOpen(m) {
+  var w = $('#nw'), book = S.view === 'book';
+  clearTimeout(w._t); winStop();
+  WIN.m = m; WIN.k = m.pick; WIN.pv = false; WIN.on = true; WIN.back = document.activeElement;
+  w.className = 'nw'; w.style.clipPath = '';
+  w.innerHTML = '<div class="nw-ves" data-a="winskip"><i class="nw-band"></i><div class="nw-la">' + winLay(m, 1) + '</div><div class="nw-la nw-lb" aria-hidden="true">' + winLay(m, 0) + '</div>' +
+      '<i class="nw-prev"></i><span class="nw-mk"></span><span class="nw-plus" aria-hidden="true"></span><div class="nw-bob" aria-hidden="true"></div>' +
+      '<button class="nw-x" type="button" data-a="winx" aria-label="Đóng">' + ico('close') + '</button></div>' +
+    '<div class="nw-pan"><p class="sr" id="nwN">' + esc(m.over + ' buổi dư khi hết hạn ' + ddmm(m.exp) + '.') + '</p><p class="nw-say" id="nwS">' + esc(m.s) + '</p>' +
+      (m.c === 'ok' ? '' : '<div class="nw-ask"><span id="nwQ"></span><div class="nw-seg" role="group" aria-labelledby="nwQ">' +
+        m.ks.map(function (k) { return '<button type="button" data-a="wink" data-k="' + k + '" aria-pressed="false">' + winB(k) + '</button>'; }).join('') + '</div></div>') +
+      '<button class="nw-cta" type="button" data-a="wingo"><span></span>' + ico('right') + '</button><p class="sr" id="nwV" aria-live="polite"></p></div>';
+  w.hidden = false; w._book = book;
+  scrimOn(true); appInert(); winCta(); winBob(true);
+  winTag(false); winFit();
+  if (m.still || rm()) winRest();
+  else { winPut(m.prev === null ? 0 : m.prev); if (m.prev === null) winTag(isoOf(now())); winMood('observe'); }
+  void w.offsetWidth; w.classList.add('on');
+  var h = $('#nwT'); setTimeout(function () { if (WIN.m === m && WIN.on) try { h.focus({ preventScroll: true }); } catch (e) { h.focus(); } }, 40);
+  if (!m.still && !rm()) winPlay(m);
+  var tok = TOK.get(); if (tok) call('lt_pace_seen', { tok: tok }).catch(function () { /* lần mở sau coi như chưa xem */ });
+}
+/* hình ở kết quả cuối, không chuyển động (mở lại trong ngày · giảm chuyển động · chạm để bỏ qua) */
+function winRest() {
+  var m = WIN.m; winTag(false); winPut(m.over);
+  if (m.prev !== null) winMark(m.prev, 'lần trước ' + m.prev);
+  winDone();
+}
+function winDone() {
+  var m = WIN.m, w = $('#nw'); if (!m) return;
+  winMood(m.mood); w.classList.toggle('dark', m.dark);
+  if (m.prev !== null && m.prev > m.over) w.classList.add('band');
+  if (winPlus()) { w.querySelector('.nw-plus').textContent = '+' + (m.over - m.prev); w.classList.add('plus'); }
+}
+/* "+N" nằm trong phần Mực ngay dưới mặt; mực quá thấp thì thôi (tiêu đề đã nói con số đó) */
+function winPlus() { return WIN.m.c === 'worse' && !WIN.pv && WIN.H - winTop(WIN.m.over) >= 36; }
+function winLater(f, ms) { WIN.tm.push(setTimeout(f, ms)); }
+function winPlay(m) {
+  var w = $('#nw'), t0 = dayMs(isoOf(now())), t1 = dayMs(m.exp);
+  if (m.prev === null) {
+    /* lần đầu: tua thời gian từ hôm nay tới ngày hết hạn, mỗi tuần mực dâng một nấc */
+    var W = Math.max(1, Math.round(m.wk)), mid = false;
+    winLater(function () {
+      winRun([1300, 1900, 2600, 2400][m.lv], function (p) {
+        var x = p * W, i = Math.floor(x), q = p >= 1 ? 1 : (i + 1 - Math.pow(1 - (x - i), 3)) / W;
+        winPut(m.over * q); winTag(p >= 1 ? false : isoOf(t0 + (t1 - t0) * p));
+        if (p > .45 && m.lv > 0 && !mid) { mid = true; winMood('curious'); }
+      }, winDone);
+    }, 580);
+    return;
+  }
+  winLater(function () { winMark(m.prev, 'lần trước ' + m.prev); }, 380);
+  if (m.c === 'same') { winLater(function () { winRun(1500, function (p) { winPut(m.over - Math.sin(p * Math.PI) * .9); }, winDone); }, 880); return; }
+  winLater(function () {
+    var d = Math.abs(m.over - m.prev), up = m.c === 'worse', n = Math.min(d, 8);
+    if (!up) w.classList.add('band');
+    winRun(500 + n * 260, function (p) {
+      var x = p * n, i = Math.floor(x), q = !up ? EIO(p) : p >= 1 ? 1 : (i + 1 - Math.pow(1 - (x - i), 3)) / n;
+      winPut(m.prev + (m.over - m.prev) * q);
+    }, winDone);
+  }, 1080);
+}
+/* một vòng rAF riêng; WIN.end() = nhảy ngay tới kết quả */
+function winRun(ms, f, done) {
+  cancelAnimationFrame(WIN.raf);
+  WIN.end = function () { cancelAnimationFrame(WIN.raf); WIN.end = null; f(1); if (done) done(); };
+  if (rm()) { WIN.end(); return; }
+  var t0 = performance.now();
+  var step = function (t) { var p = clamp((t - t0) / ms, 0, 1); if (!WIN.end) return; if (p >= 1) { WIN.end(); return; } f(p); WIN.raf = requestAnimationFrame(step); };
+  WIN.raf = requestAnimationFrame(step);
+}
+function winStop() { WIN.tm.forEach(clearTimeout); WIN.tm = []; cancelAnimationFrame(WIN.raf); WIN.end = null; }
+/* ---- hình: v = số buổi dư đang hiện, mặt mực = v / số buổi còn lại. Mặt mực không bao giờ chạm tiêu đề: màn thấp thì co cả thang ---- */
+function winFit() {
+  var w = $('#nw'), v = w.querySelector('.nw-ves'), h = w.querySelector('.nw-hd'), x = w.querySelector('.nw-x'), b = w.querySelector('.nw-bob');
+  WIN.H = v.clientHeight; WIN.W = v.clientWidth;
+  WIN.lim = Math.max(h.offsetTop + h.offsetHeight + 14, x.offsetTop + x.offsetHeight + b.offsetHeight);
+  if (WIN.lim > WIN.H * .8) WIN.lim = WIN.H * .8;
+  var n = w.querySelector('.nw-num'), t = n.querySelector('span');
+  WIN.tagA = n.offsetTop + t.offsetTop - 4; WIN.tagB = WIN.tagA + t.offsetHeight + 5;   /* dải của dòng chữ dưới số lớn */
+}
+function winTop(v) {
+  var m = WIN.m, H = WIN.H, max = Math.max(m.over, m.prev || 0, WIN.pv ? m.at(WIN.k) : 0, 1);
+  if (v <= 0) return H;
+  var at = function (x) { return x <= 0 ? H : Math.max(WIN.lim, H * (1 - Math.max(.05, x / m.left * Math.min(1, (H - WIN.lim) / (H * max / m.left))))); };
+  /* mực dừng ở số nguyên: không dừng cắt ngang dòng chữ dưới số lớn, lệch lên / xuống mép gần hơn (vài px). Giữa hai số nguyên thì nội suy, mực chạy vẫn liền */
+  var off = function (x) { var y = at(x); return y > WIN.tagA && y < WIN.tagB ? (y - WIN.tagA < WIN.tagB - y ? WIN.tagA : WIN.tagB) - y : 0; };
+  var a = Math.floor(v), f = v - a;
+  return at(v) + (f ? off(a) * (1 - f) + off(a + 1) * f : off(a));
+}
+function winPut(v) {
+  WIN.y = v;
+  var w = $('#nw'), m = WIN.m, y = winTop(v), n = String(Math.round(v)), px = y.toFixed(1) + 'px';
+  w.querySelector('.nw-lb').style.clipPath = 'inset(' + px + ' 0 0 0)';
+  w.querySelector('.nw-bob').style.transform = 'translateY(' + px + ')';
+  w.querySelector('.nw-plus').style.transform = 'translateY(' + px + ')';
+  $$('.nw-num b', w).forEach(function (e) { if (e.textContent !== n) e.textContent = n; });
+  if (m.prev !== null && m.prev > m.over && !WIN.pv) { var p = winTop(m.prev); w.querySelector('.nw-band').style.transform = 'translateY(' + p.toFixed(1) + 'px) scaleY(' + (Math.max(0, y - p) / 100).toFixed(4) + ')'; }
+}
+/* dòng dưới số lớn: đang tua ngày thì ghi ngày đang tua, tới nơi thì ghi ngày hết hạn */
+function winTag(iso) {
+  var t = iso ? 'buổi dư đến ' + ddmm(iso) : 'buổi dư khi hết hạn ' + ddmm(WIN.m.exp);
+  $$('.nw-num span', $('#nw')).forEach(function (e) { if (e.textContent !== t) e.textContent = t; });
+}
+/* vạch "lần trước" / "hiện tại": đặt chữ ở chỗ không đè số lớn, tiêu đề, B0B, nút đóng */
+function winMark(v, txt) {
+  var w = $('#nw'), m = WIN.m, y = winTop(v), goal = WIN.pv ? m.at(WIN.k) : m.over, yo = winTop(goal), eq = v === goal;
+  var ln = w.querySelector('.nw-prev'), mk = w.querySelector('.nw-mk'), o = w.querySelector('.nw-ves').getBoundingClientRect();
+  mk.textContent = txt;
+  var b = w.querySelector('.nw-la .nw-num b'), was = b.textContent; b.textContent = String(goal);
+  var box = function (e) { var r = e.getBoundingClientRect(); return { l: r.left - o.left, t: r.top - o.top, r: r.right - o.left, b: r.bottom - o.top }; };
+  var nb = box(b), W = WIN.W, bw = w.querySelector('.nw-bob').offsetWidth, br = W - parseFloat(getComputedStyle(w.querySelector('.nw-bob')).right);
+  var obs = [nb, box(w.querySelector('.nw-la .nw-num span')), box(w.querySelector('.nw-la .nw-hd')), box(w.querySelector('.nw-x')), { l: br - bw - 6, r: br + 6, t: yo - bw, b: yo }];
+  b.textContent = was;
+  if (winPlus()) obs.push({ l: W - 70, r: W, t: yo + 8, b: yo + 36 });
+  /* thử lần lượt: cạnh B0B, sát mép phải, cạnh số lớn × ngay trên / dưới vạch, trên / dưới cả vạch lẫn mặt mực, trên dòng chữ dưới số lớn;
+     lấy chỗ ít đè nhất, gần vạch nhất */
+  var mw = mk.offsetWidth, mh = mk.offsetHeight, up = y - 6 - mh, best = null;
+  [W - 24 - mw, br - bw - 14 - mw, nb.r + 12].forEach(function (l, i) {
+    (eq ? [up, y + 6] : [y + 6, up]).concat([Math.min(y, yo) - 6 - mh, Math.max(y, yo) + 6, obs[1].t - 4 - mh]).forEach(function (tp, j) {
+      var q = { l: l, r: l + mw, t: tp, b: tp + mh }, bad = [.2, 0, .4][i] + j * .1 + Math.max(0, Math.abs(tp + mh / 2 - y) - 14) * .5;
+      obs.forEach(function (x) { bad += Math.max(0, Math.min(q.r, x.r) - Math.max(q.l, x.l)) * Math.max(0, Math.min(q.b, x.b) - Math.max(q.t, x.t)); });
+      if (q.t < 0 || q.b > WIN.H || q.l < 0 || q.r > W) bad += 4000;
+      if (yo > q.t - 2 && yo < q.b + 2) bad += 1000;                      /* chữ nằm vắt qua mặt mực: nửa đen nửa trắng */
+      if (!best || bad < best.bad) best = { q: q, bad: bad };
+    });
+  });
+  mk.style.transform = 'translate(' + best.q.l.toFixed(1) + 'px,' + best.q.t.toFixed(1) + 'px)';
+  mk.classList.toggle('neg', best.q.t >= yo - 1);
+  ln.classList.toggle('neg', y > yo + 1);
+  /* vạch chạy ngang cả khung, trừ khi cắt ngang số lớn */
+  ln.style.left = y > nb.t - 4 && y < nb.b + 34 ? Math.max(nb.r, obs[1].r) + 12 + 'px' : '0px';
+  ln.style.right = winPlus() && y > yo + 8 && y < yo + 36 ? '64px' : '0px';   /* sát mặt mực: chừa chỗ cho "+N" */
+  ln.style.transform = 'translateY(' + y.toFixed(1) + 'px)';
+  WIN.mk = [v, txt]; w.classList.add('mark'); w.classList.toggle('eq', eq);
+}
+function winMood(id) {
+  if (WIN.bob) try { WIN.bob.mood(id); } catch (e) { /* trang trí */ }
+  var i = $('#nw img'); if (i) i.src = 'img/' + ({ proud: 'b0b-chao', done: 'b0b-chao', doubt: 'b0b-nghi', worry: 'b0b-nghi', alert: 'b0b-nghi' }[id] || 'b0b-quan-sat') + '.webp';
+}
+/* B0B riêng của cửa sổ; B0B nền nghỉ vẽ trong lúc cửa sổ mở */
+function winBob(on) {
+  [BOB.d, BOB.m].forEach(function (b) { if (b) try { if (on) b.pause(); else b.resume(); } catch (e) { /* trang trí */ } });
+  if (WIN.bob) { try { WIN.bob.destroy(); } catch (e) { /* trang trí */ } WIN.bob = null; }
+  if (!on) return;
+  var h = $('#nw .nw-bob');
+  if (!BOB.fb && window.B0B && typeof window.B0B.mount === 'function') try { WIN.bob = window.B0B.mount(h, { mood: 'observe', track: true, floor: false, markSide: 'left' }); } catch (e) { WIN.bob = null; }
+  if (!WIN.bob) h.innerHTML = '<img alt="" src="img/b0b-quan-sat.webp" decoding="async">';
+}
+function winCta() {
+  var w = $('#nw'), q = $('#nwQ');
+  w.querySelector('.nw-cta span').textContent = winAct(WIN.k).t;
+  if (q) q.textContent = WIN.pv ? 'Nếu mỗi tuần tập' : WIN.m.late ? 'Để mất ít nhất, mỗi tuần cần tập' : 'Để không mất buổi nào, mỗi tuần cần tập';
+  $$('.nw-seg button', w).forEach(function (b) { b.setAttribute('aria-pressed', String(+b.dataset.k === WIN.k)); });
+}
+/* chọn sẵn chỉ là lời khuyên: số lớn vẫn là số buổi dư theo nhịp hiện tại. Chạm một nhịp thì mực chạy theo nhịp đó, chạm lại thì trở về */
+function winPick(k) {
+  var m = WIN.m, w = $('#nw'); if (!m || !WIN.on) return;
+  if (WIN.end) WIN.end();
+  winStop(); winTag(false);
+  if (WIN.pv && WIN.k === k) { WIN.pv = false; WIN.k = m.pick; } else { WIN.pv = true; WIN.k = k; }
+  winCta(); w.classList.remove('band', 'plus', 'mark');
+  var t = WIN.pv ? winTrial(m, k) : [m.h, m.s], from = WIN.y, to = WIN.pv ? m.at(k) : m.over, s = $('#nwS');
+  $$('.nw-hd', w).forEach(function (e) { e.textContent = t[0]; });
+  if (s.textContent !== t[1]) { s.textContent = t[1]; s.classList.remove('nw-sw'); void s.offsetWidth; s.classList.add('nw-sw'); }
+  $('#nwV').textContent = t[0] + ' ' + t[1];
+  winFit();
+  if (WIN.pv && to !== m.over) winMark(m.over, 'hiện tại ' + m.over); else if (!WIN.pv && m.prev !== null) winMark(m.prev, 'lần trước ' + m.prev);
+  winRun(620, function (p) { winPut(from + (to - from) * EIO(p)); }, function () { if (WIN.pv) winMood(to === 0 ? 'proud' : 'doubt'); else winDone(); });
+}
+/* cho test/ui_win.js: dựng cửa sổ từ dữ liệu bịa ngay trên màn đang mở */
+WIN.show = function (d) { var m; winClose(true); m = winModel(d); if (m) winOpen(m); return m; };
+function winSize() { if (!WIN.on) return; winFit(); winPut(WIN.y); if ($('#nw').classList.contains('mark') && WIN.mk) winMark(WIN.mk[0], WIN.mk[1]); }
+/* đóng: thu về đúng thẻ nhịp gói trên màn dưới (có thì thu, không thì mờ đi) — khách thấy con số nằm lại ở đâu.
+   now = true: gỡ ngay (đổi màn, đăng xuất) */
+function winClose(now) {
+  var w = $('#nw'); if (!WIN.on) return;
+  winStop(); WIN.on = false; WIN.m = null;
+  var tg = now ? null : $$('#mNote .pcm,#floor .nt,#prLine .prl').filter(function (e) { return e.getClientRects().length && (!e.matches('.nt') || e.querySelector('.pc')); })[0], r = tg && tg.getBoundingClientRect(), o = w.getBoundingClientRect();
+  w.classList.remove('on');
+  if (r && r.width && r.bottom > 0 && r.top < window.innerHeight && !rm()) {
+    var c = function (v) { return v.toFixed(1) + 'px'; };
+    w.classList.add('off');
+    /* cửa sổ desktop nhỏ hơn màn: thẻ nằm ngoài khung thì thu về mép gần nhất */
+    var t = clamp(r.top - o.top, 0, o.height), b = clamp(o.bottom - r.bottom, 0, o.height - t), l = clamp(r.left - o.left, 0, o.width), rr = clamp(o.right - r.right, 0, o.width - l);
+    w.style.clipPath = 'inset(' + c(t) + ' ' + c(rr) + ' ' + c(b) + ' ' + c(l) + ' round 4px)';
+  } else w.classList.add('far');
+  scrimOn(false); appInert();
+  var end = function () { if (WIN.on) return; winBob(false); w.hidden = true; w.innerHTML = ''; w.className = 'nw'; w.style.clipPath = ''; };
+  clearTimeout(w._t); if (now || rm()) end(); else w._t = setTimeout(end, 500);
+  if (now) return;
+  var f = WIN.back; WIN.back = null;
+  if (!f || f === document.body || !f.isConnected || f.closest('#nw')) f = S.page && S.page.querySelector('h1[tabindex]');
+  if (f) try { f.focus({ preventScroll: true }); } catch (e) { /* bỏ qua */ }
+}
 
 /* ============================== TOAST ============================== */
 var TOASTT = 0;
@@ -3598,6 +4121,14 @@ var ACT = {
   verify: verify,
   /* nút chốt luôn đi qua submit…: lựa chọn trên màn đúng y lệnh chờ → gửi lại cùng mã; khác → lệnh mới (mang lệnh cũ theo) */
   book: function () { submitBook(); },
+  pcmore: function () { if (S.sending) return; paceqDrop(); closeSheet(); closeDrawer(); updateBook(); },
+  pcgo: function () {
+    if (S.sending) return;
+    var n = S.notice; closeSheet(true); closeDrawer(true);
+    /* số buổi đã đổi từ lúc hỏi (bỏ buổi ở cột trái, bảng làm mới gỡ ô): không gửi theo câu cũ — hỏi lại theo số mới (đủ "cần" thì gửi) */
+    if (!n || n.type !== 'paceq' || n.k !== paceCount()) { paceqDrop(); submitBook(); return; }
+    submitBook(true);
+  },
   resend: function () { closeSheet(); if (S.view === 'change') submitChange(); else submitBook(); },
   unpick: function (b) {
     if (S.sending) return;                         /* đang gửi: không sửa lựa chọn (lệnh đang bay là lựa chọn cũ) */
@@ -3628,13 +4159,18 @@ var ACT = {
   invsend: function () { if (S.invPick && S.invPick.sel) sendInvite(S.invPick.sel); },
   invcancel: function () { if (S.invPick) sendInvite(''); },
   invok: function (b) { if (DUO.busy || S.sending) return; acceptInvite(b.dataset.d, +b.dataset.h); },
-  invno: function (b) { if (DUO.busy || S.sending) return; closeSheet(true); declineInvite(b.dataset.d, +b.dataset.h); }
+  invno: function (b) { if (DUO.busy || S.sending) return; closeSheet(true); declineInvite(b.dataset.d, +b.dataset.h); },
+  /* cửa sổ nhịp tập */
+  winx: function () { winClose(); },
+  wink: function (b) { winPick(+b.dataset.k); },
+  winskip: function () { if (WIN.pv) { if (WIN.end) WIN.end(); } else if (WIN.on && (WIN.end || WIN.tm.length)) { winStop(); winRest(); } },
+  wingo: function () { if (!WIN.on) return; var a = winAct(WIN.k).go; winClose(); if (a) ACT[a](); }
 };
 function currentChgNotice() {
   if (S.notice) return noticeForErr(S.notice);
   var no = S.st.mine.changesLeft <= 0, up = upcoming();
   return no ? { tone: 'warn', title: 'Hết lượt đổi tuần này.', body: (up.length === 1 ? 'Buổi ' + dFull(up[0].date).split(' ').slice(0, 2).join(' ') + ' ' + hm(up[0].h) + ' vẫn giữ.' : 'Các buổi còn lại vẫn giữ.') + ' Không đến vẫn tính 1 buổi.' }
-    : { tone: 'warn', title: 'Không còn buổi nào đổi được.', body: 'Đổi lịch phải trước buổi tập 24 giờ. Các buổi còn lại vẫn giữ.' };
+    : { tone: 'warn', title: 'Không còn buổi nào đổi được.', body: 'Đổi lịch phải trước buổi tập 12 giờ. Các buổi còn lại vẫn giữ.' };
 }
 document.addEventListener('click', function (e) {
   var c = e.target.closest && e.target.closest('#wkb .c');
@@ -3646,16 +4182,18 @@ document.addEventListener('click', function (e) {
 /* cửa sổ (aria-modal) đang mở: Tab / Shift+Tab xoay vòng trong cửa sổ, không ra trang sau */
 function openModal() {
   var sh = $('#sheet'), d = $('#drawer');
+  if (WIN.on) return $('#nw');
   return !sh.hidden && sh.classList.contains('on') ? sh : !d.hidden && d.classList.contains('on') ? d : null;
 }
 function trapTab(e, m) {
   var f = $$('button:not([disabled]),[href],input:not([disabled]),[tabindex]:not([tabindex="-1"])', m).filter(function (x) { return x.offsetParent !== null; });
   if (!f.length) { e.preventDefault(); return; }
   var a = document.activeElement, first = f[0], last = f[f.length - 1];
-  if (e.shiftKey ? (a === first || !m.contains(a)) : (a === last || !m.contains(a))) { e.preventDefault(); (e.shiftKey ? last : first).focus(); }
+  if (e.shiftKey ? (a === first || f.indexOf(a) < 0) : (a === last || !m.contains(a))) { e.preventDefault(); (e.shiftKey ? last : first).focus(); }
 }
 document.addEventListener('keydown', function (e) {
   if (e.key === 'Tab') { var md = openModal(); if (md) { trapTab(e, md); return; } }
+  if (WIN.on) { if (e.key === 'Escape') winClose(); return; }
   if (e.key === 'Escape') {
     if (!$('#sheet').hidden) { closeSheet(); return; }
     if (!$('#drawer').hidden) { closeDrawer(); return; }
@@ -3668,7 +4206,7 @@ document.addEventListener('keydown', function (e) {
   }
   gridKey(e);
 });
-$('#scrim').addEventListener('click', function () { closeSheet(); closeDrawer(); });
+$('#scrim').addEventListener('click', function () { closeSheet(); closeDrawer(); winClose(); });
 
 /* ============================== LÀM MỚI · KHỞI ĐỘNG ============================== */
 function applyPublic(r) {
@@ -3741,7 +4279,7 @@ function refresh(quiet) {
     if (g !== S.gen || tok !== TOK.get()) { if (S.view === 'loading') setTimeout(function () { refresh(true); }, 0); return; }
     S.lastFetch = Date.now(); S.net = false;
     if (!r || !r.ok) { if (S.view === 'loading') go('fail'); return; }
-    if (r.auth) { applyAuthed(r, quiet); return; }
+    if (r.auth) { applyAuthed(r, quiet); WIN.fresh = true; if (WIN.on) winCta(); else winTry(); return; }
     if (tok || S.st) {
       var keepWho = r.why === 'het_phien' || r.why === 'het_goi';
       bumpGen(); TOK.clear(); S.st = null; S.picks = []; S.addMode = false; S.pending = null; S.notice = null; keReset();
@@ -3848,12 +4386,15 @@ function boot() {
     if (ctx.phase === 'before' || !anyOpen(ctx, now())) go('closed', 'fwd', { instant: true });
     else go('find', 'fwd', { instant: true, noFocus: !desk() });
   } else go('loading', 'fwd', { instant: true });
-  refresh(true);
+  winAsk(); refresh(true);
   liveStart();
   /* làm mới khi quay lại trang · mỗi 2 phút khi đang mở bảng (kênh live thông thì đây chỉ còn là lưới an toàn) */
   document.addEventListener('visibilitychange', function () {
-    if (document.visibilityState !== 'visible') return;
+    if (document.visibilityState !== 'visible') { WIN.away = Date.now(); return; }
     clockTick();
+    /* cửa sổ nhịp tập: rời trang đủ lâu rồi quay lại = một lần vào mới; tải trang lúc tab đang ẩn → giờ mới mở */
+    if (S.st && !WIN.on && WIN.away && Date.now() - WIN.away >= WIN_AWAY) { WIN.fresh = false; winAsk(); }
+    else if (WIN.d) { WIN.t0 = Date.now(); winTry(); }
     if (Date.now() - S.lastFetch > 45000 && !S.sending) refresh(true);
   });
   setInterval(function () {
@@ -3863,7 +4404,7 @@ function boot() {
   }, 30000);
   setInterval(sigWatch, 80);
   try { beamInit(); } catch (e) { /* hào quang là trang trí: lỗi của nó không chặn khởi động trang */ }
-  window.addEventListener('resize', function () { tkFit(); nowLine(); if (S.view === 'ticket') tkPaper(); mbarSize(); });
+  window.addEventListener('resize', function () { winSize(); tkFit(); nowLine(); if (S.view === 'ticket') tkPaper(); mbarSize(); });
   if (window.ResizeObserver) new ResizeObserver(mbarSize).observe($('#mbar'));
   MQ_DESK.addEventListener && MQ_DESK.addEventListener('change', function () { if (S.view === 'ticket') { tkFit(); tkPaper(); } bobSlot(S.page); });
   /* chuẩn bị sẵn ảnh phiếu khi rảnh để nút "Lưu về máy" mở bảng chia sẻ ngay trong cú chạm.
@@ -3873,7 +4414,7 @@ function boot() {
     if (el && !TWS.length && !tkMoving(el) && !TILT.raf && !TILT.drag && PNGC.key !== pngKey()) makePng().catch(function () {});
   }, 4000);
 }
-window.__lt = { S: S, ver: VER, keNext: function () { return keNext(); }, code128B: code128B, why: function (d, h, l) { return why(d, h, l); }, weekCtx: weekCtx, tilt: TILT, tiltKick: function () { tiltKick(); } };
+window.__lt = { S: S, ver: VER, keNext: function () { return keNext(); }, code128B: code128B, why: function (d, h, l) { return why(d, h, l); }, weekCtx: weekCtx, win: WIN, tilt: TILT, tiltKick: function () { tiltKick(); } };
 /* QC: nạp máy chủ giả (qc.js — module) + bảng QC rồi mới khởi động; đặt đồng hồ trang theo đồng hồ giả trước khi vẽ màn đầu.
    Không nạp được thì báo lỗi, KHÔNG bao giờ lui về máy chủ thật. */
 function qcStart() {

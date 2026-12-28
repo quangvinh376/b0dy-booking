@@ -9,7 +9,7 @@ Máy chủ của trang **booking.b0dy.studio**, thay cho Apps Script để mọi
 | 30 người bấm cùng lúc lúc 06:00 | xếp hàng từng người | trả lời tức thì, gom thành 1–2 lệnh ghi, không bao giờ quá sức chứa (4 suất coach/khung), không coach nào hai suất một khung |
 | Google chậm / lỗi khi ghi | báo lỗi, hội viên bấm lại | vẫn nhận đặt lịch; nhật ký tự ghi lên sổ khi Google ổn lại |
 
-**Hợp đồng API giống hệt `backend/LichTuan.gs`** (`lt_ping` · `lt_boot` · `lt_find` · `lt_verify` · `lt_book` · `lt_change` · `lt_invite` · `lt_decline`, cùng trường, cùng mã lỗi; riêng `lt_ping` có thêm 4 trường tình trạng, xem dưới). Riêng Worker: `lt_story` ("Để B0DY kể về bạn", 1.9.0 · 1.10.0). Trang web chỉ đổi một hằng số URL. Sổ **"Sổ đặt lịch"** trên Google Sheets vẫn là nguồn sự thật: anh sửa tay vẫn được, và Apps Script vẫn dùng lại được làm đường lùi (dòng ghi ra giống hệt từng ô).
+**Hợp đồng API giống hệt `backend/LichTuan.gs`** (`lt_ping` · `lt_boot` · `lt_find` · `lt_verify` · `lt_book` · `lt_change` · `lt_invite` · `lt_decline`, cùng trường, cùng mã lỗi; riêng `lt_ping` có thêm 4 trường tình trạng, xem dưới). Riêng Worker: `lt_story` ("Để B0DY kể về bạn", 1.9.0), `lt_pace` · `lt_pace_seen` (cửa sổ nhịp tập, 1.15.0). Trang web chỉ đổi một hằng số URL. Sổ **"Sổ đặt lịch"** trên Google Sheets vẫn là nguồn sự thật: anh sửa tay vẫn được, và Apps Script vẫn dùng lại được làm đường lùi (dòng ghi ra giống hệt từng ô).
 
 ## Cách chạy
 
@@ -33,9 +33,10 @@ Máy chủ của trang **booking.b0dy.studio**, thay cho Apps Script để mọi
   Trang 1.1.0 vẫn chạy với máy chủ cũ (tuần 6 ngày → cột CN cố định như cũ); trang cũ gặp máy chủ mới thì vẽ thừa cột → **đưa trang lên
   trước, deploy Worker sau**.
 - **Ca 12:00 + gói ban ngày** (1.7.0 "Thấp điểm" 09–15, chủ studio 31/10 → 1.8.0 "Ban ngày" 06–17, 01/11; `core.js` · `isOffPeak` / `hourOk` = `LichTuan.gs` · `ltIsOffPeak_` /
-  `ltHourOk_`, parity so từng phản hồi): `LT.SLOTS` thêm 12 (nghỉ trưa còn 13:00–14:00). MEMBERS cột **"Khung giờ"** (đọc theo tên tiêu
+  `ltHourOk_`, parity so từng phản hồi): `LT.SLOTS` thêm 12 (nghỉ trưa còn 13:00–14:00 → 1.14.0, 07/12: thêm 13, bỏ nghỉ trưa — 15 khung
+  06…20, coach nhận giờ nào theo tab "Lịch coach"). MEMBERS cột **"Khung giờ"** (đọc theo tên tiêu
   đề, hiện ở cột Y): "Ban ngày" hoặc tên cũ "Thấp điểm" (bỏ dấu / hoa thường) → hội viên `off` → chỉ đặt / đổi / được mời vào
-  `LT.OFF_HOURS` = 06 · 07 · 08 · 09 · 10 · 11 · 12 · 14 · 15 · 16 (chủ studio 01/11 11:42: tới hết khung 16:00, buổi cuối 16:00–17:00 — cùng cách hiểu với giờ mở cửa
+  `LT.OFF_HOURS` = 06 · 07 · 08 · 09 · 10 · 11 · 12 · 13 · 14 · 15 · 16 (chủ studio 01/11 11:42: tới hết khung 16:00, buổi cuối 16:00–17:00 — cùng cách hiểu với giờ mở cửa
   06:00–21:00 ↔ khung 06…20); giá trị khác hoặc trống = toàn thời gian. Khoá nội bộ giữ tên cũ (`thap_diem`, `offpeak`) để trang cũ
   còn trong bộ nhớ đệm vẫn hiểu. Nhiều dòng gói: lấy theo dòng chọn gói / loại / coach (bắt đầu muộn nhất ≤ hôm nay). `why` → `thap_diem` (gói 1:2 ban ngày:
   cùng các khung như 1:1); mời bạn ban ngày vào khung ngoài gói → `khong_hop_le` / `nguoi_moi` (lời mời không bao giờ nhận được
@@ -63,8 +64,15 @@ Máy chủ của trang **booking.b0dy.studio**, thay cho Apps Script để mọi
     Tối đa 20 dòng mời + từ chối / hội viên / tuần (`qua_luot_moi`). Bảng lịch tập lọc "Đã đặt" nên không hiện các dòng này.
   - State của khách 1:2 thêm `duo: {duoHours, wait, pairs, invOut, invIn, peers}` — chỉ **tên gọi** của khách 1:2 cùng coach, `peers`
     mang id (HMAC), không bao giờ có Mã KH / SĐT. Khách 1:1 không có `duo`.
+- **Cửa sổ nhịp tập** (1.15.0, 27/12; chỉ Worker, Apps Script dự phòng trả `unknown_action` → trang không mở cửa sổ; `core.js` · `paceWin` / `paceSeen`):
+  `lt_pace {tok, dev}` → `{ok: true, win: null | {kind, over, left, rest, wk, n, still, since?, prev?, did?}}`, `win: null` = không mở. Mở khi dư dự
+  kiến ≥ 2 buổi (cùng phép tính với thẻ nhịp gói, `paceCalc`). `lt_pace_seen` gọi khi cửa sổ đã hiện: máy chủ tự tính lại rồi ghi mốc, không nhận số
+  nào từ trình duyệt. Mốc `p:<id băm>` = `{exp, cur: {d, over, left}, prev, last}` nằm trong storage của DO, không chạm Google Sheets; gia hạn / đổi gói
+  (đổi ngày hết hạn hoặc số buổi còn lại tăng) → coi như lần đầu; quá `LT.WIN_KEEP` 120 ngày thì `purge` xoá. `kind`: `first` · `worse` / `same` chỉ so
+  với lần xem cách ≥ `LT.WIN_GAP` 5 ngày · `better` báo ngay từ hôm sau · `ok` (hết dư) hiện một lần. `worse` / `better` phải cùng chiều với nhịp tập từ
+  lần trước, để tuần cũ trượt khỏi cửa sổ 28 ngày không làm đảo kết luận. Tập tối đa 4 buổi mỗi tuần cũng không bớt được buổi dư nào → không mở.
 - **"Để B0DY kể về bạn"** (1.9.0 → 1.10.0 17/11 — chỉ Worker; Apps Script trả `unknown_action` → trang không hiện thẻ / màn "gói đã kết thúc".
-  Trang chỉ gọi ở chế độ QC — `KE_LIVE = false`, chưa lên bản thật):
+  Từ 1.16.0 trang thật cũng gọi; bật / tắt bằng biến `CUST_ID` của Worker):
   - **Tìm tên ra MỌI khách** (chủ studio 17/11): `C.persons(...)` có thêm danh sách riêng `.ended` (người không còn dòng nào hiệu lực — cùng
     cách nối dòng, khoá Mã KH của chính họ / `#tên`, không trùng khoá người đang tập; mọi phép tính đặt lịch dùng danh sách cũ). `lt_find`
     xếp chung một thứ hạng; `lt_verify` (4 số cuối điện thoại như mọi khách) / `lt_boot` của khách đã hết gói → `{ok, auth: true, ended: true,
@@ -73,10 +81,19 @@ Máy chủ của trang **booking.b0dy.studio**, thay cho Apps Script để mọi
   - `lt_story {tok, dev}` → `{ok: true, story: null | {...}, ended, why?}`. Khách đang tập: chỉ ở **tuần cuối của gói** (`C.lastWeek`: các buổi
     đã đặt trong tuần, từ hôm nay, ≥ số buổi còn lại · hoặc gói hết hạn trong tuần) — chưa tới → `story: null, why: 'chua_toi'`. Khách đã
     hết gói: luôn (bỏ `asOf` → kể tới buổi cuối). Dữ liệu từ **nguồn câu chuyện** `deps.stories(person, {ended, ctx}) → {ver, data} | null`
-    (chủ studio 17/11 bỏ tab "Kể về bạn" — dữ liệu Google Sheets đang phân mảnh, chờ chọn kho; **bản thật chưa có nguồn → story null**; QC /
-    test truyền nguồn giả; bản mẫu đọc thẳng các bảng gốc: `tools/ke_facts.mjs`). Nguồn lỗi → `story: null` (không lỗi hệ thống). Chỉ các
+    (bản thật = `storyFromSheets`, dưới; QC / test truyền nguồn giả). Nguồn lỗi → `story: null` (không lỗi hệ thống). Có câu chuyện thì kèm
+    `seen: {at, ver} | null` = lần mở hành trình gần nhất của người này trên mọi máy (null → nút trên trang toả sóng). Chỉ các
     trường của dạng v2 ra trình duyệt (`C.STORY_KEYS`); tên từ MEMBERS, coach từ dữ liệu hoặc MEMBERS; `ver` = nguồn ghi, không thì ngày bắt
     đầu gói (một chương / hợp đồng); `id` (HMAC như `lt_find`); `code` (Mã KH của chính mình).
+  - **Nguồn của bản thật** (chủ studio 28/12: không tạo thêm nơi lưu, đọc thẳng các file sẵn có) — `src/story.js` (hàm thuần) + `storyFromSheets`:
+    SESSION LOG (buổi "Đã tập", khung giờ, giờ ký app) · Customer database `CUST_ID`: mọi tab `Khách của …` + `Tổng hợp bài` (set, số đo, mục tiêu) ·
+    sổ đặt lịch đang giữ (lấp giờ). Hai lượt `batchGet`, chỉ khi có khách thật sự cần; chỉ mục cả phòng giữ trong bộ nhớ `TTL_STORY` 10 phút.
+    Google lỗi → bản đã đọc nếu chưa quá `STORY_STALE` 6 giờ, rồi mới `story: null`. Người chưa có trong chỉ mục (vừa gia hạn, đổi mã) → đọc lại, tối
+    đa một lần / phút. Tìm cột theo TÊN: thiếu cột → bỏ bảng đó + nhật ký `story_bang_doi_cot`, không đoán. Không ghi gì vào Sheets.
+    Bộ lọc số gõ nhầm: tạ > 500 kg · bài có hai buổi liền nhau lệch > 2 lần · số đo có hai lần liền nhau lệch > 20 %. Ghi chú nội bộ của coach
+    (cột Form, Ghi chú) không được đọc vào câu chuyện.
+  - Kiểm sau khi bật: `lt_ping {story: true}` → `story: {on, ok, sessionLog: %, logbook: %, bad: [bảng hỏng]}` (% dòng nối được với một hội viên).
+  - `lt_story_seen {tok, dev, ver}` → `{ok}`: trang báo khách vừa mở hành trình. Mốc `k:<id băm>` = `{at, ver}` trong storage của DO.
   - Dạng dữ liệu **v2** (ke-core.js · `KE.derive`; dữ liệu mẫu: `qc-ke.js`):
     `{v: 2, asOf?: 'YYYY-MM-DD', sessions: [['YYYY-MM-DD', giờ | null], …], load: {'YYYY-MM-DD': kg × rep cả buổi, …}, lifts: [{name, from, to,
     n?: số buổi có ghi bài}], pullup: {first, reps}, body: [{d, kg, fat, muscle, waist, hip, chest, thigh}], goals: [{t, done, lift?, target?}],
@@ -122,7 +139,7 @@ Máy chủ của trang **booking.b0dy.studio**, thay cho Apps Script để mọi
 
 | Tệp | Vai trò |
 |---|---|
-| `src/core.js` | Lõi nghiệp vụ, chép 1:1 từ LichTuan.gs (tuần, báo trước 12 / 24 giờ, giới hạn buổi, đổi lịch, tên, state) + đọc ô Sheets API |
+| `src/core.js` | Lõi nghiệp vụ, chép 1:1 từ LichTuan.gs (tuần, báo trước 12 giờ, giới hạn 2–4 buổi, đổi lịch, tên, state) + đọc ô Sheets API |
 | `src/booking.js` | Durable Object: bộ nhớ đệm, hàng đợi kiểm, nhật ký ghi sau + flush, các lệnh API, alarm, cron |
 | `src/sheets.js` | Google Sheets API (JWT service account bằng WebCrypto, timeout, luật thử lại) |
 | `src/crypto.js` | Mã nhớ máy + mã hội viên (HMAC, giống hệt Apps Script) |
@@ -165,6 +182,7 @@ Share file **"[B0DY Studio] Lịch tập tuần"** cho `b0dy-kiosk-api@b0dy-chec
 |---|---|
 | `BA_ID` | `1QCsIqBHYqqyVYohs9syWt3jT8_wb1JQRbWZp6YF1V14` |
 | `OUT_ID` | `16Ccj-W5aigVzC3mSKM8YUFkW--jPV4Sva0hspdDcq30` |
+| `CUST_ID` | `19iWnTT5eWFKCJ9Mnzuv_pcF1MMH4XGnx60Uc0OXMmeM` (Customer database; bỏ biến = tắt "Để B0DY kể về bạn") |
 | `ALLOW_ORIGINS` | `https://booking.b0dy.studio` (thêm origin khác, ngăn bằng dấu phẩy) |
 
 Binding: `BOOK` → Durable Object `Booking`. Cron: `* * * * *`. Alarm của DO không cần cấu hình gì thêm.

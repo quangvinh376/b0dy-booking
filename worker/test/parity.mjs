@@ -39,7 +39,7 @@ const SA = fakeServiceAccount();
 /** extra: hội viên bịa thêm [số, họ tên, coach, SĐT, Mã KH, loại (mặc định 1:1), khung giờ (mặc định trống = toàn thời gian), hết hạn, bắt đầu,
     _kh (mặc định tính như công thức cột X thật), còn lại (mặc định 20)]
     (gói 48 buổi còn 20, hạn 2027) — dùng cho ma trận tìm tên */
-function baSheets(extra, trials) {
+function baSheets(extra, trials, marks) {
   const H = ['', '#', 'Tên', 'Gói', 'Số buổi', 'Loại', 'Đơn giá buổi', 'Coach', 'SĐT', 'Người bán gói', 'Ngày ký', 'Ghi chú', 'Đã tập', 'Còn lại', 'Trạng thái', 'Ngày bắt đầu', 'Ngày kết thúc', 'Ngày hết hạn', 'Mã KH', '_key', 'Khung giờ', '_kh'];
   /* tier: cột "Khung giờ" (31/10) — "Thấp điểm" / "Toàn thời gian" / trống (= toàn thời gian).
      kh: cột "_kh" (BA 30/10: Mã KH dòng đầu cùng SĐT = một NGƯỜI) — bỏ trống (undefined) thì tự tính như công thức của sheet */
@@ -74,7 +74,7 @@ function baSheets(extra, trials) {
   const LH = ['', '#', 'Ngày', 'Thứ', 'Khung giờ', 'Coach', 'Mã coach', 'Học viên', 'Mã HV', 'Loại', 'Khung', 'Trạng thái', '_h', '_tuần', 'Ký điện tử', '_mrow'];
   const log = [['', '— SESSION LOG'], ['', 'test'], [], LH,
     ['', '0001', d('2026-10-19'), 'T2', '', 'Quyết Hán', '', 'Hoàng Đức Nam', '901', '1:1', '', 'Đã tập', '', '', 'app 06:02 · ký: Quyết Hán', 1],
-    ['', '0002', d('2026-10-19'), 'T2', '', 'Quyết Hán', '', 'Thử Ngọc Nam', '902', '1:2', '', 'Vắng', '', '', '', 2]];
+    ['', '0002', d('2026-10-19'), 'T2', '', 'Quyết Hán', '', 'Thử Ngọc Nam', '902', '1:2', '', 'Vắng', '', '', '', 2]].concat(marks || []);   /* marks: dòng điểm danh bịa thêm (nhịp gói, mục 25) */
   const TH = ['', '#', 'Ngày hẹn', 'Giờ hẹn', 'Họ & tên / Username', 'Số điện thoại', 'Ghi chú (không bắt buộc)', 'Trạng thái', 'Coach tiếp nhận'];
   const trial = [['', '— TRIAL'], ['', 'test'], [], TH,
     ['', '01', d('2026-10-20'), '18:00', 'Khách tập thử', '0911111111', '', 'Chờ xác nhận', ''],
@@ -100,10 +100,10 @@ function setup(nowMs, opts) {
   opts = opts || {};
   const clock = { now: nowMs };
   const secret = (opts.props && opts.props.LT_SECRET) || SECRET;
-  const files = { BA: new Spreadsheet('BA', LA, baSheets(opts.members, opts.trials)), OUT: new Spreadsheet('OUT', 'Asia/Saigon', outSheets(opts.log, opts.sched)) };
+  const files = { BA: new Spreadsheet('BA', LA, baSheets(opts.members, opts.trials, opts.marks)), OUT: new Spreadsheet('OUT', 'Asia/Saigon', outSheets(opts.log, opts.sched)) };
   files.OUT.title = '[B0DY Studio] Lịch tập tuần';
   const env = makeEnv(files, clock, Object.assign({}, opts, { props: Object.assign({ BA_ID: 'BA', LT_OUT_ID: 'OUT', LT_SECRET: secret }, opts.props || {}) }));
-  const wfiles = { BA: new Spreadsheet('BA', LA, baSheets(opts.members, opts.trials)), OUT: new Spreadsheet('OUT', 'Asia/Saigon', outSheets(opts.log, opts.sched)) };
+  const wfiles = { BA: new Spreadsheet('BA', LA, baSheets(opts.members, opts.trials, opts.marks)), OUT: new Spreadsheet('OUT', 'Asia/Saigon', outSheets(opts.log, opts.sched)) };
   const fg = new FakeGoogle(wfiles, { publicKey: SA.publicKey });
   const storage = new FakeStorage();
   const wk = new BookingCore({ storage, env: { BA_ID: 'BA', OUT_ID: 'OUT', SA_JSON: SA.saJson, LT_SECRET: secret },
@@ -294,7 +294,7 @@ console.log('\n== 5. Đặt lịch Chủ Nhật (tuần 43) ==');
   const t = setup(vn('2026-10-18', '07:00'));
   const st = await login(t, 'duc nam', '0001');
   const tok = st.tok;
-  ok('Trước khi đặt: mode book, giới hạn 2–4', st.mode === 'book' && st.limits.min === 2 && st.limits.max === 4, st.limits);
+  ok('Trước khi đặt: mode book, giới hạn 2–4 (06/12: về lại tối đa 4; T2–T6 đặt được)', st.mode === 'book' && st.limits.min === 2 && st.limits.max === 4, st.limits);
   ok('Ngày lễ T7 24.10 (B0B) khoá', st.week.closed['2026-10-24'] === 'Nghỉ lễ thử', st.week.closed);
   ok('Khách tập thử (không huỷ) chiếm chỗ T3 18:00', st.taken['2026-10-20|18'] === 1, st.taken);
   let r = await call(t, { action: 'lt_book', tok, rid: rid(), week: '2026-W43', picks: [{ date: '2026-10-19', h: 6 }] });
@@ -302,8 +302,11 @@ console.log('\n== 5. Đặt lịch Chủ Nhật (tuần 43) ==');
   ok('… sổ vẫn trống', logRows(t).length === 0);
   r = await call(t, { action: 'lt_book', tok, rid: rid(), week: '2026-W43', picks: [{ date: '2026-10-19', h: 6 }, { date: '2026-10-19', h: 18 }] });
   ok('Hai buổi cùng ngày → mot_ngay_mot_buoi', r.why === 'mot_ngay_mot_buoi', r.why);
-  r = await call(t, { action: 'lt_book', tok, rid: rid(), week: '2026-W43', picks: [{ date: '2026-10-19', h: 13 }, { date: '2026-10-21', h: 18 }] });
-  ok('Khung 13:00 (nghỉ trưa của coach từ 31/10) → khung', r.why === 'khung', r.why);
+  r = await call(t, { action: 'lt_book', tok, rid: rid(), week: '2026-W43', picks: [{ date: '2026-10-19', h: 21 }, { date: '2026-10-21', h: 18 }] });
+  ok('Khung 21:00 (ngoài giờ mở cửa 06:00–21:00) → khung', r.why === 'khung', r.why);
+  r = await call(t, { action: 'lt_book', tok, rid: rid(), week: '2026-W43', picks: [{ date: '2026-10-19', h: 13.5 }, { date: '2026-10-21', h: 18 }] });
+  ok('Giờ lẻ 13:30 → khong_hop_le · khung (13:00 là khung thường từ 07/12)', r.error === 'khong_hop_le' && r.why === 'khung', [r.error, r.why]);
+  ok('… sổ vẫn trống', logRows(t).length === 0);
   r = await call(t, { action: 'lt_book', tok, rid: rid(), week: '2026-W43', picks: [{ date: '2026-10-25', h: 8 }, { date: '2026-10-21', h: 18 }] });
   ok('Chủ Nhật, coach chưa có Lịch coach (mặc định CN nghỉ) → coach_nghi', r.why === 'coach_nghi', r.why);
   r = await call(t, { action: 'lt_book', tok, rid: rid(), week: '2026-W43', picks: [{ date: '2026-10-24', h: 8 }, { date: '2026-10-21', h: 18 }] });
@@ -322,13 +325,17 @@ console.log('\n== 5. Đặt lịch Chủ Nhật (tuần 43) ==');
   ok('Phiếu bản 1, còn 2 lượt đổi, buổi T2 06:00 chưa tập (on)', r.mine.ver === 1 && r.mine.changesLeft === 2 && r.mine.sessions[0].st === 'on', r.mine);
   r = await call(t, { action: 'lt_book', tok, rid: R1, week: '2026-W43', picks: [{ date: '2026-10-23', h: 19 }, { date: '2026-10-19', h: 6 }, { date: '2026-10-21', h: 18 }] });
   ok('Gửi lại cùng mã yêu cầu → dup, không tạo dòng trùng', r.ok && r.dup === true && logRows(t).length === 3, r);
+  r = await call(t, { action: 'lt_book', tok, rid: rid(), week: '2026-W43', picks: ['2026-10-19', '2026-10-20', '2026-10-21', '2026-10-22', '2026-10-23'].map(d => ({ date: d, h: 7 })) });
+  ok('Gửi 5 buổi một lượt → so_buoi (tối đa 4 buổi / tuần), không ghi', r.why === 'so_buoi' && logRows(t).length === 3, r.why);
   r = await call(t, { action: 'lt_book', tok, rid: rid(), week: '2026-W43', picks: [{ date: '2026-10-20', h: 7 }, { date: '2026-10-22', h: 7 }] });
-  ok('Đã có 3 buổi, thêm 2 → quá 4 (qua_so_buoi)', r.why === 'qua_so_buoi', r.why);
+  ok('Đã có 3 buổi, thêm 2 → quá 4 (qua_so_buoi), không ghi', r.why === 'qua_so_buoi' && logRows(t).length === 3, r.why);
   r = await call(t, { action: 'lt_book', tok, rid: rid(), week: '2026-W43', picks: [{ date: '2026-10-21', h: 7 }] });
   ok('Thêm vào ngày đã có buổi → mot_ngay_mot_buoi', r.why === 'mot_ngay_mot_buoi', r.why);
   r = await call(t, { action: 'lt_book', tok, rid: rid(), week: '2026-W43', picks: [{ date: '2026-10-22', h: 7 }] });
   ok('Thêm buổi thứ 4 → ok, bản 2, thao tác Thêm, không tính lượt đổi', r.ok && r.mine.sessions.length === 4 && r.mine.ver === 2 && r.mine.changesLeft === 2 && logRows(t)[3][12] === 'Thêm', r.error || r.why);
   ok('Đủ 4 buổi → limits.add = 0', r.limits.add === 0, r.limits);
+  r = await call(t, { action: 'lt_book', tok, rid: rid(), week: '2026-W43', picks: [{ date: '2026-10-20', h: 7 }] });
+  ok('Thêm buổi thứ 5 (T3 07:00, ngày trống) → qua_so_buoi, không ghi, vẫn 4 buổi', r.why === 'qua_so_buoi' && logRows(t).length === 4, r.why);
 }
 
 console.log('\n== 6. Sức chứa 4/khung (hội viên + tập thử) · nguyên tắc tất cả hoặc không ==');
@@ -382,7 +389,7 @@ console.log('\n== 8. Đặt muộn (T2–T7): khung phải cách ≥ 12 giờ (c
   ok('Điểm danh SESSION LOG: T2 19.10 "Vắng" không nằm trong phiếu nên không hiện', r.mine.sessions.every(x => x.date !== '2026-10-19'));
 }
 
-console.log('\n== 9. Đổi lịch: tối đa 2 lần, ngày khác hoặc giờ khác trong ngày, buổi đang có ≥ 24 giờ, khung mới ≥ 12 giờ (chốt 22/10) ==');
+console.log('\n== 9. Đổi lịch: tối đa 2 lần, ngày khác hoặc giờ khác trong ngày, buổi đang có và khung mới ≥ 12 giờ (05/12; 22/10 buổi đang có ≥ 24 giờ) ==');
 {
   const t = setup(vn('2026-10-18', '07:00'));
   let s = await login(t, 'duc nam', '0001');
@@ -421,11 +428,11 @@ console.log('\n== 9. Đổi lịch: tối đa 2 lần, ngày khác hoặc giờ 
   let r = await call(t, { action: 'lt_book', tok: s.tok, rid: rid(), week: '2026-W43', picks: [{ date: '2026-10-19', h: 6 }, { date: '2026-10-21', h: 18 }, { date: '2026-10-23', h: 19 }] });
   t.clock.now = vn('2026-10-21', '20:00');
   r = await call(t, { action: 'lt_change', tok: s.tok, rid: rid(), week: '2026-W43', from: { date: '2026-10-21', h: 18 }, to: { date: '2026-10-22', h: 20 } });
-  ok('Buổi đã qua (T4 18:00 lúc T4 20:00) → buoi_duoi_24h', r.why === 'buoi_duoi_24h', r.why);
+  ok('Buổi đã qua (T4 18:00 lúc T4 20:00) → buoi_duoi_12h', r.why === 'buoi_duoi_12h', r.why);
   r = await call(t, { action: 'lt_change', tok: s.tok, rid: rid(), week: '2026-W43', from: { date: '2026-10-23', h: 19 }, to: { date: '2026-10-22', h: 7 } });
   ok('Khung mới chỉ còn 11 giờ (T5 07:00) → duoi_12h', r.why === 'duoi_12h', r.why);
   r = await call(t, { action: 'lt_change', tok: s.tok, rid: rid(), week: '2026-W43', from: { date: '2026-10-23', h: 19 }, to: { date: '2026-10-22', h: 8 } });
-  ok('Khung mới đúng 12 giờ (T5 08:00) → ok (luật cũ 24 giờ chặn)', r.ok, r.error || r.why);
+  ok('Khung mới đúng 12 giờ (T5 08:00) → ok', r.ok, r.error || r.why);
 }
 {
   const t = setup(vn('2026-10-18', '07:00'));

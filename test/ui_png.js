@@ -6,7 +6,7 @@
    · so ảnh tải về với ảnh chụp vé DOM CÙNG TỶ LỆ (đổi trang sang DPR 3 qua CDP, chụp đúng vùng ảnh, rồi trả lại DPR cũ):
      sai khác trung bình trên vé / trên vùng bóng, phân vị 99,9, sai khác sau làm mờ nhẹ (cấu trúc: thiếu / lệch chi tiết sẽ lộ ra),
      màu ô Acid, độ lệch dưới điểm ảnh từng vùng chữ / ô / mã vạch (Lucas–Kanade) → sai số vị trí chữ lớn nhất
-   · các dạng phiếu: vừa đặt 3 buổi · thêm buổi (4 buổi) · đã đổi ("· MỚI") · 2 buổi + tên coach / hội viên rất dài
+   · các dạng phiếu: vừa đặt 3 buổi · thêm buổi (4 buổi = tối đa) · đã đổi ("· MỚI") · 2 buổi + tên coach / hội viên rất dài
    · đổi desktop ↔ mobile rồi lưu → đúng loại vé (khoá ảnh có loại vé); quay lại → lại vé ngang
    · chụp lỗi → bản vẽ tay cũ (dự phòng); toBlob hỏng → toast lỗi cũ; 0 lỗi console / pageerror
    Ảnh so sánh (ảnh tải về | vé DOM | hiệu ×8 · phóng to các vùng) → PNG_CMP (mặc định SHOTS/png_cmp).
@@ -290,6 +290,7 @@ async function deskFlow() {
   await R.tap(page, '[data-a="goadd"]');
   await book(page, [['2026-10-24', 10]]);
   await settled(page, 'thêm');
+  ok('desktop: phiếu 4 buổi (tối đa) · "Báo trước khi đổi 12H" (05/12: đổi lịch trước 12 giờ)', await page.evaluate(() => window.__lt.S.st.mine.sessions.length === 4 && window.__lt.S.st.limits.add === 0 && document.querySelector('#tkW .tk-stat .v.mid').textContent === '12H'));
   await checkSave(page, 'd-added-4', { via: 'download' });
   /* giữa tuần: đổi T6 19:00 → T5 19:00 → phiếu "đã đổi" có "· MỚI" */
   t.clock.now = vn('2026-10-21', '09:30');
@@ -328,6 +329,7 @@ async function mobFlow() {
   await R.tap(page, '[data-a="goadd"]');
   await book(page, [['2026-10-24', 10]]);
   await settled(page, 'thêm');
+  ok('mobile: phiếu 4 buổi (tối đa) · "Báo trước khi đổi 12H"', await page.evaluate(() => window.__lt.S.st.mine.sessions.length === 4 && window.__lt.S.st.limits.add === 0 && document.querySelector('#tkT .tk-stat .v.mid').textContent === '12H'));
   await checkSave(page, 'm-added-4', { via: 'share' });
   t.clock.now = vn('2026-10-21', '09:30');
   await page.reload();
