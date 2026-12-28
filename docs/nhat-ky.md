@@ -7,7 +7,7 @@ Mỗi lần phát hành, thêm một mục ở đầu danh sách gồm: số b�
 kết quả test · commit, etag Worker, version Apps Script. Viết câu đủ ý, để người đọc sau một tháng vẫn hiểu.
 Repo công khai: luật 1 của `CLAUDE.md` áp dụng cho cả tệp này.
 
-- **1.16.0 · BẬT "ĐỂ B0DY KỂ VỀ BẠN" · CHƯA LÊN, chờ chủ studio cho phép** (28/12 13:00: "viết lại khung theo hướng này … chỉ thay đổi ở cấu trúc … thẩm mỹ và
+- **1.16.0 · BẬT "ĐỂ B0DY KỂ VỀ BẠN" · LIVE 28/12 21:17** (28/12 13:00: "viết lại khung theo hướng này … chỉ thay đổi ở cấu trúc … thẩm mỹ và
   trải nghiệm phải được giữ"; 28/12 15:28: "không cần phải tạo thêm nơi để lưu dữ liệu mà có thể pull trực tiếp data từ các file sẵn có" · "animation cho
   nút … tỏa ra sóng hoặc phát sáng kiểu pulsing … chỉ xuất hiện khi người dùng chưa bấm vào xem journey bao giờ").
   Khung: 5 màn chính (giờ, ngày, nhịp tuần, số tạ, mức tạ tiến bộ); số đo, mục tiêu, lời coach là phần thêm, có dữ liệu mới hiện. Design và animation giữ
@@ -22,6 +22,9 @@ Repo công khai: luật 1 của `CLAUDE.md` áp dụng cho cả tệp này.
   Test 28/12 (đủ bộ, một lần): ke_core 3789 · gas_lt 472 · parity 524 · concurrency 37 · robust 86 · http 13 · live 25 · story 50 · pace_win 58 · realdata 18 ·
   ui_ke 173 · ui_states 121 · ui_qc 84 · ui_win 135 · ui_pace 140 · ui_peak 75 · ui_notice 110 · ui_live 28 · ui_duo 48 · ui_png 95 · ui_tk3d 81 · ui_smoke 24 ·
   ui_sw 8 · rv_* 23 bộ PASS. `b0b_check` 29/31, hai ca nhiễu đã biết.
+  Deploy (chủ studio chọn "Bật luôn hôm nay" 28/12 21:14): `main` `9b15cf9`, Pages success 21:15:41, 12 tệp SHA-256 khớp. Worker 21:17, etag `ad88587a27`, thêm
+  biến `CUST_ID`; bản trước là version `e9facd6f`. `lt_ping {story: true}` trên bản thật: đọc được cả ba file, SESSION LOG 100 %, logbook 100 %, lượt đầu
+  2,4 giây, lượt sau dưới 0,2 giây. Nhật ký Worker 25 phút quanh lúc deploy không có lỗi. Apps Script chưa đổi (V48).
 - **1.15.1 · CỬA SỔ NHỊP TẬP TÁCH KHỎI NỀN · LIVE 27/12 13:20** (chủ studio 27/12 12:50: "tương phản với nền đang hơi yếu nên khi cửa sổ bật lên, mặc dù
   nền đã được blur, nhưng trông nó vẫn đang khá lẫn vào nhau … khiến cho cửa sổ thực sự nổi lên tách ra khỏi nền").
   Chỉ trang, máy chủ không đổi. Màn che sau cửa sổ (`.scrim.toi`, bật trong `scrimOn` khi `WIN.on`) đổi từ giấy 60 % sang mực 55 %, mờ 6 px lên 14 px, bóng

@@ -45,12 +45,11 @@ Mục này chỉ giữ trạng thái hiện tại: sửa tại chỗ, không ch�
 
 | Thành phần | Đang chạy |
 |---|---|
-| Trang (`main`) | **1.15.1**, mã `bbd1e59`, live 27/12 13:20 |
-| Worker `b0dy-booking-api` | `worker/src` của `1fc18b9` |
-| Apps Script dự phòng | **V48** = `backend/LichTuan.gs` của `c849bd9`, deployment ID `AKfycbxyoH2Ipok…qGYnqdA`. Số version tính chung cả project |
+| Trang (`main`) | **1.16.0**, mã `9b15cf9`, live 28/12 21:15 |
+| Worker `b0dy-booking-api` | `worker/src` của `9b15cf9`, live 28/12 21:17, có biến `CUST_ID`. Bản trước để lùi: version `e9facd6f` |
+| Apps Script dự phòng | **V48** = `backend/LichTuan.gs` của `c849bd9`, deployment ID `AKfycbxyoH2Ipok…qGYnqdA`. Số version tính chung cả project. Chưa có phần khách đã hết gói của 1.16.0: dán bản mới trước khi cần dùng tới đường dự phòng |
 | Deployment tập thử (`AKfycbxiZL…`) | Của trang tập thử, không đụng |
-| Chế độ QC | `WORLD_V` 12 |
-| **Chờ chủ studio cho lên** | **1.16.0** trên nhánh `claude/ke-ve-ban-3`: bật hành trình "Để B0DY kể về bạn". Thứ tự lên: trang → Worker (thêm biến `CUST_ID`) → Apps Script. QC `WORLD_V` 13 |
+| Chế độ QC | `WORLD_V` 13 |
 
 **Luật đặt lịch đang áp dụng** (hằng số `LT` ở `worker/src/core.js`, giống hệt trong `LichTuan.gs`):
 
@@ -68,7 +67,7 @@ Mục này chỉ giữ trạng thái hiện tại: sửa tại chỗ, không ch�
 - Không bao giờ có chức năng "nhắn coach" trong trang đặt lịch.
 - Hành trình "Để B0DY kể về bạn": **không tạo thêm nơi lưu dữ liệu**, máy chủ đọc thẳng SESSION LOG (BA), các tab `Khách của …` + `Tổng hợp bài`
   (Customer database) và `Sổ đặt lịch` (chủ studio 28/12). Công tắc là biến `CUST_ID` của Worker: có thì bật, bỏ thì tắt, không phải đẩy lại trang.
-  Lên bản thật chỉ khi chủ studio nói rõ.
+  Đã bật cho khách thật 28/12 21:17 (chủ studio chọn "Bật luôn hôm nay"). Kiểm nguồn: `lt_ping {story: true}`.
 - Nút mở hành trình toả sóng tới khi khách mở lần đầu, sau đó đứng yên mãi (chủ studio 28/12). Nhớ theo người, ở máy chủ (`k:<id băm>` trong DO).
 - 5 màn chính của hành trình: giờ hay tập, ngày hay tập, nhịp tuần, số tạ, mức tạ tiến bộ. Số đo, mục tiêu, lời coach chỉ là phần thêm (28/12).
 - "Giờ A–B" theo cách nói của chủ studio nghĩa là khung bắt đầu B vẫn đặt được, không phải buổi phải kết thúc trước B.
