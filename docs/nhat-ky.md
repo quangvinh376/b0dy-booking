@@ -19,6 +19,9 @@ Repo công khai: luật 1 của `CLAUDE.md` áp dụng cho cả tệp này.
   theo người (`lt_story_seen`) nên đổi máy vẫn tắt. Sang hợp đồng mới chỉ có chấm Cam. Tạm dừng khi có cửa sổ che trang, khi rê chuột, khi giảm chuyển động.
   Khách đã hết gói (từ nhánh 1.10.x): tìm tên + 4 số cuối thì vào thẳng hành trình. Phần này cần cả Worker lẫn Apps Script lên cùng đợt.
   Gộp `main` 1.15.1 vào nhánh: khách QC hết gói đổi số thành B816DY, B817DY; `WORLD_V` 13.
+  Test 28/12 (đủ bộ, một lần): ke_core 3789 · gas_lt 472 · parity 524 · concurrency 37 · robust 86 · http 13 · live 25 · story 50 · pace_win 58 · realdata 18 ·
+  ui_ke 173 · ui_states 121 · ui_qc 84 · ui_win 135 · ui_pace 140 · ui_peak 75 · ui_notice 110 · ui_live 28 · ui_duo 48 · ui_png 95 · ui_tk3d 81 · ui_smoke 24 ·
+  ui_sw 8 · rv_* 23 bộ PASS. `b0b_check` 29/31, hai ca nhiễu đã biết.
 - **1.15.1 · CỬA SỔ NHỊP TẬP TÁCH KHỎI NỀN · LIVE 27/12 13:20** (chủ studio 27/12 12:50: "tương phản với nền đang hơi yếu nên khi cửa sổ bật lên, mặc dù
   nền đã được blur, nhưng trông nó vẫn đang khá lẫn vào nhau … khiến cho cửa sổ thực sự nổi lên tách ra khỏi nền").
   Chỉ trang, máy chủ không đổi. Màn che sau cửa sổ (`.scrim.toi`, bật trong `scrimOn` khi `WIN.on`) đổi từ giấy 60 % sang mực 55 %, mờ 6 px lên 14 px, bóng
