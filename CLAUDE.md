@@ -35,6 +35,12 @@ ID hai file Google Sheets: `BA_ID` (file BA: MEMBERS · SESSION LOG · TRIAL · 
 
 ## Đang ở đâu (17/11/2026)
 
+- **1.10.1 · NHÁNH `claude/ke-ve-ban-3` (từ `ke-ve-ban-2`) — CHƯA LIVE** (chủ studio 28/12: "viết lại khung theo hướng này … chỉ thay đổi
+  ở cấu trúc", design / animation / trải nghiệm giữ nguyên). Khung mới: **5 màn chính** — buổi hay tập · ngày hay tập · nhịp tuần · số tạ ·
+  mức tạ tiến bộ (`M.core`); mỗi màn xét mức cũ của artifact trước, không đạt mới kể mức rộng (buổi trong ngày ≥ nửa số buổi rõ giờ · 2–3 ngày
+  bằng nhau · chuỗi ≥ 4 tuần, mỗi tuần từ 2 buổi). Số đo, mục tiêu, lời coach, hít xà, tuần vắng = phần thêm, có mới hiện. `ke.css`,
+  `ke-b0b.js` không đổi; bộ số mẫu ra y hệt 22 màn cũ (so DOM + từng điểm ảnh). Dữ liệu 28/12: 30 / 43 khách đang tập đủ 5 màn, 40 / 43 từ
+  4 màn (`node tools/ke_real.mjs 2026-12-28`). Chờ chủ studio duyệt bản xem thử + câu chữ mới.
 - **1.10.0 · NHÁNH `claude/ke-ve-ban-2` — CHƯA LIVE** (chủ studio 17/11 13:12: "chúng ta cứ tiếp tục xây dựng based on this chứ chưa
   đưa lên bản live. Vẫn còn những vấn đề chưa được giải quyết, Châu Khang chỉ là ví dụ"). `main` vẫn 1.9.1 (`889260d`), Worker thật
   `1ce87d6`, Apps Script V44 — **không deploy gì từ nhánh này tới khi chủ studio nói** (luật 3 không áp dụng cho nhánh). Khi lên: trang

@@ -37,7 +37,7 @@ const pct = (a, b) => b ? Math.round(a / b * 100) + ' %' : '—';
 const cnt = () => ({});
 const inc = (o, k, n) => { o[k] = (o[k] || 0) + (n || 1); };
 function report(label, people, isEnded) {
-  const R = { n: people.length, told: 0, under: 0, ses: 0, sesH: 0, sesLB: 0, sesSince: 0, lbOff: 0, mom: cnt(), nick: cnt(), noData: 0, weeks: [], moments: [], qs: [], unmatched: 0 };
+  const R = { n: people.length, told: 0, under: 0, ses: 0, sesH: 0, sesLB: 0, sesSince: 0, lbOff: 0, mom: cnt(), nick: cnt(), noData: 0, weeks: [], moments: [], qs: [], unmatched: 0, core: cnt(), coreN: cnt() };
   for (const p of people) {
     const f = factsFor(p, src, { today: TODAY, ended: isEnded });
     if (!f) { R.noData++; continue; }
@@ -54,6 +54,7 @@ function report(label, people, isEnded) {
     const L = KE.script(M, isEnded ? { state: 'ended' } : { no: ctx.no, mon: ctx.mon, state: 'open', coach: p.coach, left: p.left, exp: p.exp });
     const ids = new Set(L.map(x => x.g || x.id)); ids.forEach(k => inc(R.mom, k));
     R.moments.push(L.length); R.qs.push(L.filter(x => x.g).length);
+    M.core.forEach(k => inc(R.core, k)); inc(R.coreN, M.core.length);
     inc(R.nick, M.nick.name);
   }
   const avg = a => a.length ? (a.reduce((s, x) => s + x, 0) / a.length).toFixed(1) : '—';
@@ -65,6 +66,8 @@ function report(label, people, isEnded) {
   const order = ['cover', 'g1', 'a1', 'clock', 'g2', 'days', 'gap', 'room', 'streak', 'g4', 'mtn', 'lift', 'g5', 'body', 'pull', 'coach', 'nick', 'bands', 'card', 'next', 'end'];
   console.log('  khoảnh khắc (số người có / ' + R.told + '): ' + order.filter(k => R.mom[k]).map(k => k + ' ' + R.mom[k]).join(' · ') +
               (order.filter(k => !R.mom[k] && k !== (isEnded ? 'next' : 'end')).length ? ' · KHÔNG AI: ' + order.filter(k => !R.mom[k] && k !== (isEnded ? 'next' : 'end')).join(' ') : ''));
+  console.log('  5 màn chính: ' + ['clock', 'days', 'streak', 'mtn', 'lift'].map(k => k + ' ' + (R.core[k] || 0)).join(' · ') + ' · số người có đủ 5 / 4 / 3 / ≤ 2 màn: ' +
+              [5, 4, 3].map(k => R.coreN[k] || 0).join(' / ') + ' / ' + [0, 1, 2].reduce((a, k) => a + (R.coreN[k] || 0), 0));
   console.log('  biệt danh: ' + Object.keys(R.nick).map(k => k + ' ' + R.nick[k]).join(' · '));
 }
 

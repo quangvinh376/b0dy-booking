@@ -141,18 +141,21 @@ B.a1 = m => {
   return [h('p', 'lb a', m.lb), REF.r1, grow(), h('p', 'lb a', m.lb2, { '--d0': '.3s', 'margin-bottom': 'var(--s16)' }),
     add(h('div', 'spill'), nu('rise big', num(String(m.value), { count: m.value, from: 'g1' }), null, fz('min(94cqi,46cqb)')))];
 };
-B.clock = m => [h('p', 'lb a', m.lb), nu('rise mt24 acidt', num(m.value), null, fz('min(30cqi,14cqb)')), h('p', 'say lg a mt24', m.say, { '--d0': '.25s' }),
+/* m.tops (28/12): buổi trong ngày — nhiều nan cùng màu Acid; "Tối", "Chiều" là chữ có dấu nên dùng đúng kiểu chữ lớn của màn "Thứ Sáu" */
+B.clock = m => [h('p', 'lb a', m.lb), m.tops ? h('h2', 'word rise mt24 acidt', m.value, fz('min(25cqi,12cqb)')) : nu('rise mt24 acidt', num(m.value), null, fz('min(30cqi,14cqb)')), h('p', 'say lg a mt24', m.say, { '--d0': '.25s' }),
   add(h('div', 'fill mt24'), dial(m)), h('p', 'say a dim mt24', m.dim, { '--d0': '.9s' })];
 B.days = m => {
   REF.r2t = h('p', 'lb a', 'Đáp án');
-  const bars = h('div', 'bars'), bax = h('div', 'bax lb');
+  const bars = h('div', 'bars'), bax = h('div', 'bax lb'), hi = i => m.tops ? m.tops.includes(i) : i === m.top;
   m.bars.forEach((b, i) => {
-    const col = h('div', i === m.top ? 'hi' : '');
+    const col = h('div', hi(i) ? 'hi' : '');
     add(col, add(h('span', 'c'), num(String(b.n))), h('b', '', null, { '--r': String(b.r), '--i': String(i) }));
-    bars.appendChild(col); bax.appendChild(h('span', i === m.top ? 'hi' : '', b.k));
+    bars.appendChild(col); bax.appendChild(h('span', hi(i) ? 'hi' : '', b.k));
   });
   bars.setAttribute('role', 'img'); bars.setAttribute('aria-label', 'Số buổi theo thứ: ' + m.bars.map(b => b.k + ' ' + b.n).join(', '));
-  return [REF.r2t, h('h2', 'word rise mt24', m.word, fz('min(25cqi,12cqb)')), h('p', 'say lg a mt24', m.say, { '--d0': '.7s' }), grow('var(--s24)'), bars, bax];
+  /* nhiều ngày ("T3 · T5 · T7"): giữ trên một dòng, ba ngày thì hạ cỡ cho vừa */
+  const w = m.tops ? m.word.replace(/ /g, '\u00a0') : m.word, sz = m.tops && m.tops.length > 2 ? 'min(18.5cqi,12cqb)' : 'min(25cqi,12cqb)';
+  return [REF.r2t, h('h2', 'word rise mt24', w, fz(sz)), h('p', 'say lg a mt24', m.say, { '--d0': '.7s' }), grow('var(--s24)'), bars, bax];
 };
 B.gap = m => {
   const at = (m.at * 100).toFixed(2) + '%', tl = h('div', 'tl');
@@ -171,10 +174,11 @@ B.room = m => {
 };
 B.streak = m => {
   const row = h('div', 'row streak');
-  for (let i = 0; i <= m.cells; i++) row.appendChild(h('i', 'a' + (i === m.cells ? ' nx' : ''), null, { '--d0': (.35 + i * .07).toFixed(2) + 's' }));
-  row.setAttribute('role', 'img'); row.setAttribute('aria-label', m.value + ' tuần liên tiếp tập đủ 3 buổi, ô cuối là ' + (m.nx || 'Tuần sau').toLowerCase());
+  const n = m.d1 ? m.cells - 1 : m.cells;                         /* chuỗi đã đứt (có d1 = ngày cuối chuỗi): không có ô viền "Tuần sau" */
+  for (let i = 0; i <= n; i++) row.appendChild(h('i', 'a' + (i === m.cells ? ' nx' : ''), null, { '--d0': (.35 + i * .07).toFixed(2) + 's' }));
+  row.setAttribute('role', 'img'); row.setAttribute('aria-label', m.value + ' tuần liên tiếp tập ' + (m.min ? 'từ ' + m.min : 'đủ 3') + ' buổi' + (m.d1 ? '' : ', ô cuối là ' + (m.nx || 'Tuần sau').toLowerCase()));
   return [h('p', 'lb a', m.lb), nu('rise mt24', num(String(m.value)), null, fz('min(84cqi,36cqb)')), h('h2', 'word stmt a mt24', m.stmt, { '--d0': '.25s' }), grow('var(--s24)'),
-    row, add(h('div', 'row lb mt12 between'), h('span', '', m.d0), h('span', '', m.nx || 'Tuần sau')), h('p', 'say lg a mt24', m.say, { '--d0': '.6s' }), h('p', 'say a dim mt12', m.dim, { '--d0': '.75s' })];
+    row, add(h('div', 'row lb mt12 between'), h('span', '', m.d0), h('span', '', m.d1 || m.nx || 'Tuần sau')), h('p', 'say lg a mt24', m.say, { '--d0': '.6s' }), h('p', 'say a dim mt12', m.dim, { '--d0': '.75s' })];
 };
 B.mtn = m => {
   REF.r4 = h('p', 'say a dim mt12', '', { '--d0': '1.6s' });
@@ -187,8 +191,8 @@ B.lift = m => [h('p', 'lb a', m.lb), nu('rise mt24', num(KE.num(m.to), { count: 
 B.body = m => {
   REF.r5t = h('p', 'lb a', 'Đáp án');
   const panel = add(h('div', 'panel night up', null, { '--d0': '1.5s' }), h('p', 'lb acid', m.plb), h('h2', 'word stmt mt24 acidt', m.pword),
-    nu('mt12 acidt', num(KE.num(m.pvalue)), 'kg', fz('min(34cqi,13cqb)')), m.pdet ? h('p', 'lb mt24', m.pdet) : null, grow(), h('p', 'say lg', m.psay));
-  return [REF.r5t, h('h2', 'word stmt a mt24', m.word), nu('rise mt12', num(KE.num(m.value)), 'kg', fz('min(34cqi,13cqb)')), basis(m), h('p', 'say lg a mt24', m.say, { '--d0': '.5s' }), panel];
+    nu('mt12 acidt', num(KE.num(m.pvalue)), m.punit || 'kg', fz('min(34cqi,13cqb)')), m.pdet ? h('p', 'lb mt24', m.pdet) : null, grow(), h('p', 'say lg', m.psay));
+  return [REF.r5t, h('h2', 'word stmt a mt24', m.word), nu('rise mt12', num(KE.num(m.value)), m.unit || 'kg', fz('min(34cqi,13cqb)')), basis(m), h('p', 'say lg a mt24', m.say, { '--d0': '.5s' }), panel];
 };
 B.pull = m => {
   const cal = add(h('div', 'cal'), add(h('div', 'ct'), h('p', 'lb', m.mlb)), add(h('div', 'cb'), nu('', num(String(m.day))), h('p', 'say mt16', m.dname)));
@@ -250,17 +254,17 @@ function svg(cls, vb, label) {
 }
 /** đồng hồ 24 giờ: mỗi giờ có buổi một nan, dài theo số buổi, giờ quen màu Acid */
 function dial(m) {
-  const s = svg('dial', '-170 -160 340 320', m.aria), R = 112, r0 = 26, P = a => [Math.sin(a), -Math.cos(a)], top = m.top, mx = m.hours[0][1];
+  const s = svg('dial', '-170 -160 340 320', m.aria), R = 112, r0 = 26, P = a => [Math.sin(a), -Math.cos(a)], top = m.top, on = hr => m.tops ? m.tops.includes(hr) : hr === top, mx = m.hours[0][1];
   const arc = (hr, len) => {
     const a0 = (hr / 24) * 2 * Math.PI + .012, a1 = ((hr + 1) / 24) * 2 * Math.PI - .012, r1 = r0 + len;
     const [s0x, s0y] = P(a0), [s1x, s1y] = P(a1), f = v => v.toFixed(2);
     return `M${f(s0x * r0)} ${f(s0y * r0)} L${f(s0x * r1)} ${f(s0y * r1)} A${r1} ${r1} 0 0 1 ${f(s1x * r1)} ${f(s1y * r1)} L${f(s1x * r0)} ${f(s1y * r0)} A${r0} ${r0} 0 0 0 ${f(s0x * r0)} ${f(s0y * r0)}Z`;
   };
   let x = '';
-  m.hours.slice().sort((a, b) => a[0] - b[0]).forEach(([hr, n]) => { x += `<path class="w" d="${arc(hr, n / mx * (R - r0))}" fill="${hr === top ? '#D4FF00' : '#FAFAFA'}" fill-opacity="${hr === top ? 1 : .4}"/>`; });
+  m.hours.slice().sort((a, b) => a[0] - b[0]).forEach(([hr, n]) => { x += `<path class="w" d="${arc(hr, n / mx * (R - r0))}" fill="${on(hr) ? '#D4FF00' : '#FAFAFA'}" fill-opacity="${on(hr) ? 1 : .4}"/>`; });
   x += `<circle r="${R}" fill="none" stroke="#FAFAFA" stroke-opacity=".22" stroke-width="1"/><circle r="${r0}" fill="none" stroke="#FAFAFA" stroke-opacity=".22" stroke-width="1"/>`;
   for (let k = 0; k < 24; k++) {
-    if (k === top) continue;
+    if (on(k)) continue;
     const [px, py] = P(k / 24 * 2 * Math.PI), a = k % 6 === 0;
     x += `<line x1="${(px * (R - (a ? 8 : 4))).toFixed(1)}" y1="${(py * (R - (a ? 8 : 4))).toFixed(1)}" x2="${(px * R).toFixed(1)}" y2="${(py * R).toFixed(1)}" stroke="#FAFAFA" stroke-opacity="${a ? .6 : .3}" stroke-width="1"/>`;
   }

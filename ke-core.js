@@ -12,6 +12,11 @@
    · v2 (17/11, chạy thử dữ liệu thật): buổi không rõ giờ vẫn đếm (chỉ không dùng cho giờ quen) · số tạ theo NGÀY → mọi con số từ logbook
      ghi kèm cơ sở ("214,6 tấn · từ 86 buổi tập", mức tạ "qua N buổi tập", số đo "đo dd.mm → dd.mm") — chủ studio 17/11 · khách đã hết
      gói (next.state 'ended'): không có "tuần sau", màn cuối là câu kết coach tự ghi (closing), chưa ghi thì thẻ khoe thành tích là màn cuối.
+   · Khung 28/12 (chủ studio: journey đòi quá nhiều so với dữ liệu thật → đổi CẤU TRÚC, giữ nguyên thiết kế và chuyển động):
+     5 màn chính ai tập đều cũng có — buổi hay tập (clock) · ngày hay tập (days) · nhịp tuần (streak) · số tạ (mtn) · mức tạ tiến bộ
+     (lift); M.core = các màn chính người này có. Còn lại là phần thêm, có dữ liệu mới hiện: tuần vắng · số đo · hít xà · lời coach + mục
+     tiêu · bảng màu. Mỗi màn chính có hai mức: mức cũ của artifact (đúng một giờ / một ngày / 3 buổi mỗi tuần) được xét trước, không đạt
+     thì kể mức rộng hơn (buổi trong ngày / 2–3 ngày bằng nhau / chuỗi ≥ 4 tuần, mỗi tuần từ 2 buổi). Bộ số mẫu ra y như trước.
    ===================================================================== */
 (function (root) {
 'use strict';
@@ -19,6 +24,7 @@
 var V = 2;                                   /* dạng dữ liệu câu chuyện (v1 09/11 chưa từng lên bản thật — không nhận nữa) */
 var MIN_SESSIONS = 12, MIN_WEEKS = 4;        /* dưới mức này không kể */
 var FULL = 3;                                /* tuần "đủ" = từ 3 buổi (KPI nhịp của phòng) */
+var PACE = 2, RUN = 4;                       /* nhịp tuần mức rộng: ≥ 4 tuần liền, mỗi tuần từ 2 buổi (khách thật trung bình 2,4 buổi / tuần) */
 var DAY = 864e5;
 var DOWS = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
 var DOWF = ['Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy', 'Chủ Nhật'];
@@ -138,7 +144,9 @@ function derive(story) {
   var hc = {}; S.forEach(function (x) { if (x.h !== null) hc[x.h] = (hc[x.h] || 0) + 1; });
   M.hours = Object.keys(hc).map(function (h) { return [+h, hc[h]]; }).sort(function (a, b) { return b[1] - a[1] || a[0] - b[0]; });
   M.topH = M.hours.length ? M.hours[0][0] : null; M.topHn = M.hours.length ? M.hours[0][1] : 0; M.share = M.topHn / M.n;
-  M.habit = M.hours.length > 0 && M.share >= 0.4 && (M.hours.length < 2 || M.hours[1][1] < M.topHn);
+  /* đúng một giờ: ≥ nửa số buổi (giờ ký app thử ngược 17/11: ngưỡng 50 % đúng 19 / 20 người); không đạt → buổi trong ngày */
+  M.habit = M.hours.length > 0 && M.share >= 0.5 && (M.hours.length < 2 || M.hours[1][1] < M.topHn);
+  M.part = M.habit ? null : partOf(M.hours, M.n);
 
   /* thứ trong tuần (0 = T2 … 6 = CN) */
   var dc = [0, 0, 0, 0, 0, 0, 0]; S.forEach(function (x) { dc[dow(x.d)]++; });
@@ -147,6 +155,11 @@ function derive(story) {
   M.topDow = order[0]; M.topDown = dc[order[0]];
   M.dowOk = dc[order[0]] > dc[order[1]] && dc[order[0]] / M.n >= 0.2;
   M.dayN = dc[6] > 0 ? 7 : 6;
+  /* không có đúng một ngày nhiều nhất: 2 ngày bằng nhau chiếm ≥ 45 % số buổi, hoặc 3 ngày bằng nhau ≥ 60 % → kể cả nhóm */
+  M.topDows = M.dowOk ? [M.topDow] : [];
+  if (!M.dowOk) [2, 3].forEach(function (k) {
+    if (dc[order[0]] === dc[order[k - 1]] && dc[order[0]] > dc[order[k]] && dc[order[0]] * k / M.n >= (k === 2 ? 0.45 : 0.6)) M.topDows = order.slice(0, k).sort(function (a, b) { return a - b; });
+  });
 
   /* chuỗi tuần đủ 3 buổi */
   /* tính tới tuần của asOf (không phải tuần buổi cuối): tuần đã qua mà không tập → chuỗi đứt (away = số tuần trọn vẹn vắng sau buổi cuối);
@@ -159,6 +172,13 @@ function derive(story) {
   var best = 0, run = 0; for (var q = 0; q <= start; q++) { run = X[q] >= FULL ? run + 1 : 0; if (run > best) best = run; }
   M.streak = { cur: cur, best: best, mon: cur ? add(monOf(first), 7 * (start - cur + 1)) : null };
   M.streakNow = start < top;   /* ô viền cuối dải chuỗi = tuần đang dở (tuần này) thay vì tuần sau */
+  /* nhịp mức rộng: chuỗi dài nhất các tuần có từ 2 buổi (bằng nhau → chuỗi gần nhất). live: chuỗi còn chạy tới tuần này */
+  var s2 = open && X[top] < PACE ? top - 1 : top, r2 = 0; M.run = null;
+  for (var z = 0; z <= s2; z++) { r2 = X[z] >= PACE ? r2 + 1 : 0; if (r2 >= RUN && (!M.run || r2 >= M.run.n)) M.run = { n: r2, i1: z }; }
+  if (M.run) {
+    M.run.live = !M.ended && M.run.i1 === s2; M.run.now = s2 < top;
+    M.run.mon = add(monOf(first), 7 * (M.run.i1 - M.run.n + 1)); M.run.end = add(monOf(first), 7 * M.run.i1 + 6);
+  }
   M.fullShare = W.filter(function (w) { return w.n >= FULL; }).length / M.W;
 
   /* tuần trắng gần nhất (nằm giữa: hai đầu luôn có buổi) và số tuần có tập sau đó */
@@ -185,7 +205,7 @@ function derive(story) {
     return l && { name: str(l.name, 30), from: pos(l.from), to: pos(l.to), n: pos(l.n) && l.n % 1 === 0 ? l.n : null, d0: okIso(l.d0) ? l.d0 : '' };
   }).filter(function (l) { return l && l.name && l.to; }).sort(function (a, b) { return b.to - a.to; });
   M.hero = null;
-  for (var k = 0; k < M.lifts.length; k++) { var L = M.lifts[k]; if (L.from && L.to >= 20 && L.to >= L.from * 1.1 && L.to <= 500) { M.hero = L; break; } }
+  for (var k = 0; k < M.lifts.length; k++) { var L = M.lifts[k]; if (L.from && L.to >= 20 && L.to >= L.from * 1.1 && L.to <= 500 && (!L.n || L.n >= 3)) { M.hero = L; break; } }
 
   /* cơ thể: lần đo đầu → lần đo gần nhất */
   var body = (Array.isArray(story.body) ? story.body : []).filter(function (b) { return b && okIso(b.d) && (!asOf || b.d <= asOf); })
@@ -194,6 +214,8 @@ function derive(story) {
   M.bw = null;
   if (M.b1 && pos(M.b1.kg)) M.bw = M.b1.kg; else if (M.b0 && pos(M.b0.kg)) M.bw = M.b0.kg;
   M.change = function (f) { return M.b0 && M.b1 && pos(M.b0[f]) && pos(M.b1[f]) ? Math.round((M.b1[f] - M.b0[f]) * 10) / 10 : null; };
+
+  M.shape = shapeOf(M, body);
 
   /* hít xà */
   var pu = story.pullup;
@@ -209,10 +231,45 @@ function derive(story) {
   var ra = story.room && story.room.blankAgain;
   M.roomPct = finite(ra) && ra >= 1 && ra <= 99 ? Math.round(ra) : null;
 
+  M.core = [M.habit || M.part ? 'clock' : '', M.topDows.length ? 'days' : '', M.streak.cur >= FULL || M.run ? 'streak' : '', M.tons ? 'mtn' : '', M.hero ? 'lift' : ''].filter(Boolean);
   M.nick = nickOf(M);
   M.palette = paletteOf(M);
   M.facts = factsOf(M);
   return M;
+}
+
+/* ============================== BUỔI TRONG NGÀY · SỐ ĐO ĐÃ ĐỔI ============================== */
+/** buổi hay tập khi không có đúng một giờ quen: sáng 5–10 · trưa 11–12 · chiều 13–16 · tối từ 17 (mốc như spoken). Rõ giờ ≥ 60 % số buổi (và ≥ 8 buổi), một
+    buổi chiếm ≥ nửa số buổi rõ giờ. Nhóm tối mà quá nửa là 5, 6 giờ chiều → "Chiều tối" */
+var PARTS = [['Sáng', 5, 10, 'buổi sáng', 'ngày mới bắt đầu rồi'], ['Trưa', 11, 12, 'buổi trưa', 'đã tới giờ trưa rồi'], ['Chiều', 13, 16, 'buổi chiều', 'đã sang chiều rồi'],
+  ['Tối', 17, 23, 'buổi tối', 'trời đã tối rồi']];
+function partOf(hours, n) {
+  var known = hours.reduce(function (a, x) { return a + x[1]; }, 0), best = null;
+  if (known < 8 || known / n < 0.6) return null;
+  PARTS.forEach(function (p) {
+    var hs = hours.filter(function (x) { return x[0] >= p[1] && x[0] <= p[2]; }), c = hs.reduce(function (a, x) { return a + x[1]; }, 0);
+    if (c && (!best || c > best.n)) best = { word: p[0], say: p[3], sky: p[4], n: c, known: known, hours: hs.map(function (x) { return x[0]; }).sort(function (a, b) { return a - b; }),
+                                             early: hs.reduce(function (a, x) { return a + (x[0] <= 18 ? x[1] : 0); }, 0) };
+  });
+  if (!best || best.n / known < 0.5) return null;
+  if (best.word === 'Tối' && best.early / best.n > 0.5) { best.word = 'Chiều tối'; best.say = 'buổi chiều tối'; best.sky = 'trời sắp tối rồi'; }
+  return best;
+}
+/** số đo đã đổi khi KHÔNG có số khối cơ (chưa khách nào đo khối cơ, 28/12): hai lần đo cách ≥ 14 ngày, đổi ≥ 1, theo chiều khách muốn (có
+    mục tiêu thì theo mục tiêu; không thì cân nặng · eo · hông giảm, ngực · tay · đùi tăng). Đổi quá 20 % → coi là gõ nhầm, bỏ. */
+var SHAPE = [['waist', 'Vòng eo', 'vòng eo', 'cm', -1], ['kg', 'Cân nặng', 'cân nặng', 'kg', -1], ['hip', 'Vòng hông', 'vòng hông', 'cm', -1], ['chest', 'Vòng ngực', 'vòng ngực', 'cm', 1],
+  ['thigh', 'Vòng đùi', 'vòng đùi', 'cm', 1], ['arm', 'Vòng tay', 'vòng tay', 'cm', 1]];
+function shapeOf(M, body) {
+  var out = [];
+  SHAPE.forEach(function (x) {
+    var v = body.filter(function (b) { return pos(b[x[0]]); }); if (v.length < 2) return;
+    var a = v[0], z = v[v.length - 1], d = Math.round((z[x[0]] - a[x[0]]) * 10) / 10;
+    if (ms(z.d) - ms(a.d) < 14 * DAY || Math.abs(d) < 1 || Math.abs(d) / a[x[0]] > 0.2) return;
+    var g = (Array.isArray(M.story.goals) ? M.story.goals : []).filter(function (q) { return q && q.f === x[0] && pos(q.target); })[0];
+    if ((g ? (g.target < a[x[0]] ? -1 : 1) : x[4]) !== (d < 0 ? -1 : 1)) return;
+    out.push({ f: x[0], name: x[1], low: x[2], unit: x[3], d: d, to: z[x[0]], d0: a.d, d1: z.d });
+  });
+  return out.length ? out : null;
 }
 
 /* ============================== BIỆT DANH ============================== */
@@ -253,6 +310,8 @@ var MEAS = [['waist', 'vòng eo', 'Vòng eo'], ['hip', 'vòng hông', 'Vòng hô
 function factsOf(M) {
   var F = [[String(M.n), 'buổi trong ' + M.W + ' tuần', M.n + ' buổi', 'n']];
   if (M.habit) F.push([hh(M.topH), 'giờ quen · ' + M.topHn + ' / ' + M.n + ' buổi', 'Giờ quen', 'hour']);
+  else if (M.part) F.push([M.part.word, 'buổi hay tập · ' + M.part.n + ' buổi', 'Buổi hay tập', 'hour']);
+  if (M.streak.cur < FULL && M.run) F.push([String(M.run.n), 'tuần liền, từ ' + PACE + ' buổi', 'Chuỗi ' + M.run.n + ' tuần', 'streak']);
   if (M.streak.cur >= FULL) F.push([String(M.streak.cur), 'tuần liền, chưa đứt', 'Chuỗi ' + M.streak.cur + ' tuần', 'streak']);
   if (M.tons) F.push([num(M.tons), 'tấn đã nâng · ' + M.loadN + ' buổi', num(M.tons) + ' tấn', 'tons']);
   M.lifts.slice(0, 4).forEach(function (l, i) { F.push([num(l.to), 'kg ' + lower1(l.name), l.name, 'lift' + i]); });
@@ -288,7 +347,11 @@ function react(id, M, v) {
       : d > 0 ? 'Thiếu mất ' + d + ' buổi rùi. Bạn chăm chỉ hơn bạn nghĩ nhiều.'
       : 'Đếm cả mấy buổi định đi đấy à? Thừa ' + (-d) + ' buổi rồi.';
   }
-  if (id === 'g2') return v === DOWS[M.topDow] ? 'CHUẨN LUÔN, ĐÓ LÀ NGÀY' : 'NHẦM TO, ĐÓ LÀ NGÀY';
+  if (id === 'g2') {
+    if (M.topDows.length < 2) return v === DOWS[M.topDow] ? 'CHUẨN LUÔN, ĐÓ LÀ NGÀY' : 'NHẦM TO, ĐÓ LÀ NGÀY';
+    var hit = M.topDows.some(function (i) { return DOWS[i] === v; }), k = COUNT[M.topDows.length].toUpperCase();
+    return (hit ? 'CHUẨN LUÔN, ĐÓ LÀ ' : 'NHẦM TO, ĐÓ LÀ ') + k + ' NGÀY';
+  }
   if (id === 'g4') {
     var t = M.tons - v, tol = M.tons * 0.07;
     return Math.abs(t) < tol || Math.round(Math.abs(t)) < 1 ? 'Sát sàn sạt. Trong đầu bạn có cái cân à?'
@@ -296,7 +359,7 @@ function react(id, M, v) {
       : -t <= tol * 2 ? 'Thừa ' + num(Math.round(-t), 0) + ' tấn. Nhưng cứ đều thế này thì chẳng mấy mà tới.'
       : 'Thừa những ' + num(Math.round(-t), 0) + ' tấn. Con số ấy để dành năm sau nhé.';
   }
-  if (id === 'g5') return Math.abs(Math.abs(M.change('kg')) - v) <= 0.6 + 1e-9 ? 'Đoán sát đấy' : 'Đáp án';   /* 4,4 − 3,8 = 0,6000…01 trong số thực */
+  if (id === 'g5') return Math.abs(Math.abs(muscleTold(M) ? M.change('kg') : M.shape[0].d) - v) <= 0.6 + 1e-9 ? 'Đoán sát đấy' : 'Đáp án';   /* 4,4 − 3,8 = 0,6000…01 trong số thực */
   return '';
 }
 
@@ -378,12 +441,28 @@ function script(M, next) {
            dim: 'Cứ thấy bạn tới là các coach biết đã ' + spoken(M.topH) + ' rồi.',
            aria: 'Giờ bắt đầu buổi tập trên mặt đồng hồ 24 giờ: ' + M.hours.map(function (x) { return x[0] + ' giờ ' + x[1] + ' buổi'; }).join(', ') });
   }
+  /* 04b · cùng màn đồng hồ, kể buổi trong ngày: các nan của buổi đó màu Acid */
+  else if (M.part) {
+    var pt = M.part, half = pt.n / n >= 0.5;
+    push({ id: 'clock', bg: 'night', lb: 'BUỔI HAY TẬP', value: pt.word, hours: M.hours, tops: pt.hours,
+           say: 'Có ' + (half ? 'tận ' : '') + pt.n + ' trên tổng số ' + n + ' buổi là bạn tập vào ' + pt.say + '.',
+           dim: 'Cứ thấy bạn tới là các coach biết ' + pt.sky + '.',
+           aria: 'Giờ bắt đầu buổi tập trên mặt đồng hồ 24 giờ: ' + M.hours.map(function (x) { return x[0] + ' giờ ' + x[1] + ' buổi'; }).join(', ') });
+  }
   /* 05 · hỏi thứ · 06 · cột theo thứ — có đúng một thứ nhiều nhất */
   if (M.dowOk) {
     ask({ id: 'pick', g: 'g2', bg: 'paper', q: 'Đâu là ngày trong tuần mà bạn hay tập nhất?', opts: DOWS.slice(0, M.dayN) });
     var mx = M.topDown;
     push({ id: 'days', bg: 'dusk', word: DOWF[M.topDow], say: dowLine(M.topDow, M.topDown), top: M.topDow,
            bars: M.dows.slice(0, M.dayN).map(function (c, i) { return { k: DOWS[i], n: c, r: Math.round(c / mx * 1000) / 1000 }; }) });
+  }
+  /* 05b · 06b · hai hoặc ba ngày bằng nhau: cùng câu hỏi, cùng màn cột, tô cả nhóm */
+  else if (M.topDows.length) {
+    var tk = M.topDows.length, tn = M.topDown * tk;
+    ask({ id: 'pick', g: 'g2', bg: 'paper', q: 'Đâu là ngày trong tuần mà bạn hay tập nhất?', opts: DOWS.slice(0, M.dayN) });
+    push({ id: 'days', bg: 'dusk', word: M.topDows.map(function (i) { return DOWS[i]; }).join(' · '), tops: M.topDows,
+           say: 'Riêng ' + COUNT[tk] + ' ngày này bạn đã tập ' + (tn >= 10 ? 'những ' : '') + tn + ' trên tổng số ' + n + ' buổi rồi đấy.',
+           bars: M.dows.slice(0, M.dayN).map(function (c, i) { return { k: DOWS[i], n: c, r: Math.round(c / M.topDown * 1000) / 1000 }; }) });
   }
   /* 07 · B0B ngủ đúng tuần vắng · 08 · 43 trên 100 người — có tuần trắng và đã tập lại ≥ 2 tuần sau đó */
   if (M.blank && M.blank.after >= 2) {
@@ -401,6 +480,15 @@ function script(M, next) {
     push({ id: 'streak', bg: 'volt', lb: 'CHUỖI TẬP HIỆN TẠI', value: s.cur, stmt: 'tuần liên tiếp', cells: show, nx: M.streakNow ? 'Tuần này' : 'Tuần sau', d0: ddmm(add(s.mon, 7 * (s.cur - show))),
            say: 'Tuần nào bạn cũng tập đủ 3 buổi.' + (s.cur >= s.best ? ' Đây hẳn là quãng thời gian chăm chỉ nhất của bạn.' : ' Kỷ lục của bạn là ' + s.best + ' tuần liền đấy.'),
            dim: 'Đừng để đứt chuỗi nhé, B0DY dỗi đó!' });
+  }
+  /* 09b · nhịp mức rộng: chuỗi dài nhất, mỗi tuần từ 2 buổi — còn chạy thì có ô "Tuần sau", đã đứt thì dải ô kết ở ngày cuối chuỗi */
+  else if (M.run) {
+    var rn = M.run, rc = Math.min(rn.n, 8), whole = rn.n === M.W;
+    var sk0 = push({ id: 'streak', bg: 'volt', lb: rn.live ? 'CHUỖI TẬP HIỆN TẠI' : 'CHUỖI TẬP DÀI NHẤT', value: rn.n, stmt: 'tuần liên tiếp', cells: rc,
+           d0: ddmm(add(rn.mon, 7 * (rn.n - rc))), min: PACE,
+           say: 'Tuần nào bạn cũng tập từ ' + PACE + ' buổi trở lên.' + (rn.live && !whole ? ' Đây hẳn là quãng thời gian đều đặn nhất của bạn.' : ''),
+           dim: rn.live ? 'Đừng để đứt chuỗi nhé, B0DY dỗi đó!' : M.ended ? 'Giữ được lâu thế không dễ đâu.' : 'Đã giữ được một lần thì lần sau cũng giữ được thôi.' });
+    if (rn.live) sk0.nx = rn.now ? 'Tuần này' : 'Tuần sau'; else sk0.d1 = ddmm(rn.end > M.last ? M.last : rn.end);   /* d1: chuỗi đã đứt → dải ô kết ở ngày cuối chuỗi */
   }
   /* 10 · hỏi số tấn · 11 · ngọn núi — có tải từng tuần */
   if (M.tons) {
@@ -424,7 +512,7 @@ function script(M, next) {
   }
   /* 13 · hỏi số cân · 14 · cân + khối cơ — đổi ≥ 1 kg và khối cơ tăng (giảm cân: cơ tăng ≥ 0,3 kg · tăng cân: cơ chiếm ≥ nửa) */
   var dk = M.change('kg'), dm2 = M.change('muscle');
-  if (dk !== null && dm2 !== null && ((dk <= -1 && dm2 >= 0.3) || (dk >= 1 && dm2 >= dk * 0.5))) {
+  if (muscleTold(M)) {
     var lose = dk < 0, kk = Math.abs(dk), det = [], dw = M.change('waist'), f0 = M.b0.fat, f1 = M.b1.fat;
     if (dw !== null && Math.abs(dw) >= 0.5) det.push('Eo ' + (dw < 0 ? 'giảm ' : 'tăng ') + num(Math.abs(dw)) + ' cm');
     if (pos(f0) && pos(f1)) det.push('Mỡ ' + num(f0) + '% → ' + num(f1) + '%');
@@ -437,6 +525,17 @@ function script(M, next) {
            plb: 'Khối cơ', pword: 'Tăng', pvalue: dm2, pdet: det.join(' · '),
            psay: lose ? 'Cái cân đâu có biết bạn đã đổi mỡ lấy cơ.' : 'Cái cân đâu có biết phần lớn số cân ấy là cơ.' });
   }
+  /* 13b · 14b · chưa đo khối cơ: cùng màn, trên là số đã đổi, tấm dưới là số đo bây giờ */
+  else if (M.shape) {
+    var sh = M.shape[0], sk = Math.abs(sh.d), down = sh.d < 0, more = M.shape.slice(1, 4), late2 = sh.d0 > add(M.first, 13);
+    ask({ id: 'q', g: 'g5', bg: 'paper', q: (late2 ? 'Thế từ lần đo hôm ' + dm(sh.d0) : 'Thế từ hồi đầu') + ' tới giờ, ' + (sh.f === 'kg' ? 'bạn ' + (down ? 'giảm' : 'tăng') + ' được mấy cân?'
+          : sh.low + ' của bạn ' + (down ? 'giảm' : 'tăng') + ' được mấy phân?'), unit: sh.unit, r: rangeK(sk), aria: sh.f === 'kg' ? 'Số cân bạn đoán' : 'Số phân bạn đoán', dec: true });
+    var bs = push({ id: 'body', bg: 'paper', word: down ? 'Giảm' : 'Tăng', value: sk, unit: sh.unit, basis: 'Đo ' + span(sh.d0, sh.d1),
+           say: more.length ? 'Nghe thì ít. Nhưng không chỉ có vậy.' : 'Nghe thì ít. Nhưng phải tập đều mới có đấy.',
+           plb: sh.name, pword: 'Giờ là', pvalue: sh.to, punit: sh.unit,
+           psay: M.shape.some(function (x) { return x.f === 'kg'; }) ? 'Cứ đều thế này, cơ thể sẽ còn kể tiếp.' : 'Cái cân đâu có kể cho bạn nghe chuyện này.' });
+    if (more.length) bs.pdet = more.map(function (x) { return x.name.replace('Vòng ', '').replace(/^./, function (c) { return c.toUpperCase(); }) + (x.d < 0 ? ' giảm ' : ' tăng ') + num(Math.abs(x.d)) + ' ' + x.unit; }).join(' · ');
+  }
   /* 15 · tờ lịch hít xà */
   if (M.pull) {
     var p = M.pull, dd = p.first;
@@ -445,7 +544,8 @@ function script(M, next) {
            stmt: p.reps >= 2 ? 'Giờ được ' + p.reps + ' cái liền luôn.' : 'Một cái thôi, nhưng là cái đầu tiên.' });
   }
   /* 16 · lời coach (nguyên văn) rồi mục tiêu */
-  if (M.note || M.goals.length) {
+  /* chưa đạt mục tiêu nào và coach chưa có lời → bỏ màn (con số lớn "0/1" chỉ làm nản) */
+  if (M.note || M.goals.some(function (g) { return g.done; })) {
     var o = { id: 'coach', bg: 'paper' };
     if (M.note) { o.lb = 'Coach ' + (M.coach || 'của bạn') + ' nhận xét'; o.quote = '“' + M.note + '”'; }
     if (M.goals.length) {
@@ -474,6 +574,11 @@ function script(M, next) {
   Q.forEach(function (q, i) { q.lb = 'Câu ' + (i + 1) + ' / ' + Q.length; });
   return L;
 }
+/** màn cân nặng + khối cơ của artifact kể được: đổi ≥ 1 kg và khối cơ tăng */
+function muscleTold(M) {
+  var dk = M.change('kg'), dm2 = M.change('muscle');
+  return dk !== null && dm2 !== null && ((dk <= -1 && dm2 >= 0.3) || (dk >= 1 && dm2 >= dk * 0.5));
+}
 /** ô lịch: buổi đã đặt, không thì giờ quen vào thứ hay tập nhất của tuần đó */
 function nextMoment(M, nx) {
   var o = { id: 'next', bg: 'dusk', say: 'Hãy tiếp tục tập luyện cùng B0DY nhé!' };
@@ -497,8 +602,11 @@ function nextMoment(M, nx) {
 function printRows(M) {
   var R = [['Buổi đã tập', M.n + ' buổi · ' + M.W + ' tuần']];
   if (M.habit) R.push(['Giờ quen', hh(M.topH) + ' · ' + M.topHn + ' / ' + M.n + ' buổi']);
+  else if (M.part) R.push(['Buổi hay tập', M.part.word + ' · ' + M.part.n + ' / ' + M.n + ' buổi']);
+  if (!M.dowOk && M.topDows.length) R.push(['Ngày hay tập', M.topDows.map(function (i) { return DOWS[i]; }).join(', ') + ' · ' + M.topDown * M.topDows.length + ' buổi']);
   if (M.dowOk) R.push(['Thứ tập nhiều nhất', DOWF[M.topDow] + ' · ' + M.topDown + ' buổi']);
   if (M.streak.cur >= FULL) R.push(['Chuỗi hiện tại', M.streak.cur + ' tuần liền']);
+  else if (M.run) R.push([M.run.live ? 'Chuỗi hiện tại' : 'Chuỗi dài nhất', M.run.n + ' tuần liền · mỗi tuần từ ' + PACE + ' buổi']);
   if (M.tons) R.push(['Tổng tạ đã nâng', num(M.tons) + ' tấn · từ ' + M.loadN + ' buổi tập']);
   M.lifts.slice(0, 4).forEach(function (l) { R.push([l.name, (l === M.hero ? num(l.from) + ' → ' + num(l.to) + ' kg' : num(l.to) + ' kg') + (l.n ? ' · ' + l.n + ' buổi' : '')]); });
   /* số đo: cơ sở (hai lần đo so với nhau) ghi MỘT hàng ngay trước các hàng thay đổi */

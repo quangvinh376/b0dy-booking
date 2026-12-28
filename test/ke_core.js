@@ -127,7 +127,7 @@ const pnb = t => { for (const p of PPHR) t = t.split(p).join(p.replace(/ /g, ' 
     const qs = L.filter(x => x.g);
     ok(label + ' · câu hỏi đánh số liền', qs.every((q, i) => q.lb === 'Câu ' + (i + 1) + ' / ' + qs.length), qs.map(q => q.lb));
     qs.filter(q => q.r).forEach(q => {
-      const ans = q.g === 'g1' ? M.n : q.g === 'g4' ? M.tons : Math.abs(M.change('kg'));
+      const ans = q.g === 'g1' ? M.n : q.g === 'g4' ? M.tons : L.find(x => x.id === 'body').value;
       ok(label + ' · ' + q.g + ' thang hợp lệ', q.r.min <= q.r.val && q.r.val <= q.r.max && q.r.min <= ans && ans <= q.r.max && q.r.val !== ans, [q.r, ans]);
     });
     ok(label + ' · có bìa / biệt danh / thẻ / màn cuối (tuần sau, hoặc câu kết / thẻ khi đã hết gói)', ['cover', 'nick', 'card'].every(id => L.some(x => x.id === id)) && ['next', 'end', 'card'].indexOf(L[L.length - 1].id) >= 0);
@@ -150,8 +150,9 @@ const pnb = t => { for (const p of PPHR) t = t.split(p).join(p.replace(/ /g, ' 
   {
     const away = KE.derive(Object.assign({}, st, { asOf: '2026-11-20' }));
     eq('asOf 20.11 (vắng 4 tuần trọn sau 16.10) → chuỗi 0, away 4', [away.streak.cur, away.away], [0, 4]);
-    const La = KE.script(away, null).map(x => x.id);
-    ok('… không còn màn chuỗi / "0 tuần nghỉ thêm" / chip "chưa đứt"', La.indexOf('streak') < 0 && La.indexOf('room') < 0 && !away.facts.some(f => f[3] === 'streak'), La);
+    const La = KE.script(away, null), Ls = La.find(x => x.id === 'streak');
+    ok('… không còn "0 tuần nghỉ thêm" / chip "chưa đứt"', !La.some(x => x.id === 'room') && !away.facts.some(f => f[3] === 'streak' && /đủ 3|chưa đứt/.test(f[1])), away.facts);
+    eq('… màn chuỗi kể chuỗi DÀI NHẤT đã qua (khung 28/12), không ô "Tuần sau", kết ở buổi cuối của chuỗi', [Ls.lb, Ls.min, Ls.nx, Ls.d1], ['CHUỖI TẬP DÀI NHẤT', 2, undefined, '26.07']);
     const sun = KE.derive(Object.assign({}, st, { asOf: '2026-10-18' }));
     eq('asOf CN 18.10 (tuần 42 trọn, đủ 3) → chuỗi 6', [sun.streak.cur, sun.away, sun.streakNow], [6, 0, false]);
     const mon = KE.derive(Object.assign({}, st, { asOf: '2026-10-19' }));
@@ -251,12 +252,13 @@ const pnb = t => { for (const p of PPHR) t = t.split(p).join(p.replace(/ /g, ' 
     ok('… đang tập (open): câu kết bị bỏ qua, vẫn là tuần sau', KE.script(e1, { no: 43, mon: '2026-10-19', state: 'open' }).pop().id === 'next');
     const ng = Object.assign({ name: 'Thạch Bảo Ngân', coach: 'Quyết Hán', ended: true }, STORIES.B814DY[2]), NG = KE.derive(ng), LN = KE.script(NG, { state: 'ended' });
     eq('QC Bảo Ngân (hết gói, máy chủ đánh dấu ended, không asOf) → kể tới buổi cuối · 36 buổi · tạ từ 8 buổi', [NG.asOf, NG.n, NG.loadN, NG.tons], ['2026-10-08', 36, 8, 12.1]);
-    eq('… khoảnh khắc (không "Có một sự thật" — đã nghỉ thì không nói "0 tuần nghỉ thêm")', LN.map(x => x.g || x.id), ['cover', 'rules', 'g1', 'a1', 'clock', 'gap', 'g4', 'mtn', 'lift', 'g5', 'body', 'coach', 'lead', 'nick', 'card', 'end']);
+    eq('… khoảnh khắc (không "Có một sự thật" — đã nghỉ thì không nói "0 tuần nghỉ thêm")', LN.map(x => x.g || x.id), ['cover', 'rules', 'g1', 'a1', 'clock', 'g2', 'days', 'gap', 'streak', 'g4', 'mtn', 'lift', 'g5', 'body', 'coach', 'lead', 'nick', 'card', 'end']);
     /* hết gói giữa chuỗi đủ 3 buổi / tuần: không "CHUỖI TẬP HIỆN TẠI", không "Đừng để đứt chuỗi", không "tuần liền, chưa đứt", không "Chuỗi hiện tại" */
     const sx = []; for (let w = 0; w < 8; w++) [0, 2, 4].forEach(dd => sx.push([KE.date.add('2026-08-03', w * 7 + dd), 18 - dd]));
     const E8 = KE.derive({ v: 2, name: 'A B', sessions: sx, ended: true }), A8 = KE.derive({ v: 2, name: 'A B', sessions: sx, asOf: '2026-09-25' });
-    eq('8 tuần × 3 buổi: đang tập → chuỗi 8 (có màn chuỗi) · đã hết gói → không chuỗi hiện tại, kỷ lục vẫn 8', [A8.streak.cur, KE.script(A8, null).some(x => x.id === 'streak'), E8.streak.cur, E8.streak.best,
-       KE.script(E8, { state: 'ended' }).some(x => x.id === 'streak'), E8.facts.some(f => f[3] === 'streak'), KE.printRows(E8).some(r => r[0] === 'Chuỗi hiện tại')], [8, true, 0, 8, false, false, false]);
+    eq('8 tuần × 3 buổi: đang tập → chuỗi 8 (có màn chuỗi) · đã hết gói → không chuỗi hiện tại, kể chuỗi dài nhất 8', [A8.streak.cur, KE.script(A8, null).find(x => x.id === 'streak').lb, E8.streak.cur, E8.streak.best,
+       KE.script(E8, { state: 'ended' }).find(x => x.id === 'streak').lb, E8.facts.find(f => f[3] === 'streak')[1], KE.printRows(E8).some(r => r[0] === 'Chuỗi hiện tại')],
+       [8, 'CHUỖI TẬP HIỆN TẠI', 0, 8, 'CHUỖI TẬP DÀI NHẤT', 'tuần liền, từ 2 buổi', false]);
     eq('… biệt danh của khách hết gói nói ở thì đã qua', E8.nick, { name: 'Người giữ nhịp', why: 'Chẳng cần ai nhắc. Tuần nào bạn cũng tập đủ 3 buổi.' });
     const sy = sx.slice(0, 9).concat(sx.slice(9).filter((x, i) => i % 3 !== 2 || i < 9)).concat([['2026-09-28', 18], ['2026-10-05', 18]]);
     const E9 = KE.derive({ v: 2, name: 'A B', sessions: sx.concat([['2026-09-28', 18], ['2026-10-05', 18], ['2026-10-12', 18]]), ended: true });
@@ -265,6 +267,36 @@ const pnb = t => { for (const p of PPHR) t = t.split(p).join(p.replace(/ /g, ' 
     eq('… mức tạ ghi từ 17.09 → so với hôm đó', [SP(LN.find(x => x.id === 'lift').say), LN.find(x => x.id === 'lift').basis],
        ['Hơn gấp rưỡi hôm 17/9. Thậm chí là nặng hơn cả cơ thể bạn luôn.', 'Qua 5 buổi tập · từ 17.09']);
     sane('Bảo Ngân', NG, LN);
+  }
+
+  /* khung 28/12: 5 màn chính có hai mức — mức cũ (đúng một giờ · một ngày · 3 buổi / tuần) xét trước, không đạt mới kể mức rộng */
+  {
+    const mk = (weeks, dows, hourOf, extra) => { const S = []; for (let w = 0; w < weeks; w++) dows.forEach((d, i) => S.push([KE.date.add('2026-08-03', w * 7 + d), hourOf(w, i)])); return Object.assign({ v: 2, name: 'Mai Lan', sessions: S, asOf: S[S.length - 1][0] }, extra || {}); };
+    const at = (st0, id, nx) => { const m = KE.derive(st0); return KE.script(m, nx || null).find(x => x.id === id); };
+    eq('5 màn chính của bộ số mẫu: đủ cả 5', M.core, ['clock', 'days', 'streak', 'mtn', 'lift']);
+    const eve = mk(10, [0, 2], (w, i) => [19, 20, 21, 9][(w + i) % 4]), C1 = at(eve, 'clock');
+    eq('giờ rải 19 / 20 / 21, vài buổi sáng → "Tối", tô 3 nan', [C1.lb, C1.value, C1.tops, C1.top], ['BUỔI HAY TẬP', 'Tối', [19, 20, 21], undefined]);
+    eq('… câu', [SP(C1.say), SP(C1.dim)], ['Có tận 16 trên tổng số 20 buổi là bạn tập vào buổi tối.', 'Cứ thấy bạn tới là các coach biết trời đã tối rồi.']);
+    eq('quá nửa là 5, 6 giờ chiều → "Chiều tối"', at(mk(10, [0, 2], (w, i) => [17, 18, 19][(w + i) % 3]), 'clock').value, 'Chiều tối');
+    eq('13 giờ là chiều (như spoken)', at(mk(10, [0, 2], (w, i) => [13, 14, 15][(w + i) % 3]), 'clock').value, 'Chiều');
+    eq('rõ giờ dưới 60 % số buổi → không kể buổi nào', at(mk(10, [0, 2], (w, i) => w < 5 ? [19, 20, 21][(w + i) % 3] : null), 'clock'), undefined);
+    eq('một giờ chiếm đúng nửa số buổi → vẫn màn cũ', [at(mk(10, [0, 2], (w, i) => i ? 18 : 7 + w % 3), 'clock').lb, at(mk(10, [0, 2], (w, i) => i ? 18 : 7 + w % 3), 'clock').value], ['KHUNG GIỜ QUEN', '18:00']);
+    const D2 = at(eve, 'days'), Q2 = at(eve, 'pick');
+    eq('hai ngày bằng nhau → "T2 · T4", tô 2 cột', [D2.word, D2.tops, D2.top, SP(D2.say)], ['T2 · T4', [0, 2], undefined, 'Riêng hai ngày này bạn đã tập những 20 trên tổng số 20 buổi rồi đấy.']);
+    ok('… câu hỏi đứng ngay trước', !!Q2 && Q2.g === 'g2');
+    eq('… đoán đúng một trong hai · đoán sai', [KE.react('g2', KE.derive(eve), 'T4'), KE.react('g2', KE.derive(eve), 'T6')].map(SP), ['CHUẨN LUÔN, ĐÓ LÀ HAI NGÀY', 'NHẦM TO, ĐÓ LÀ HAI NGÀY']);
+    const S2 = at(eve, 'streak');
+    eq('10 tuần × 2 buổi, đang chạy → chuỗi hiện tại 10, có ô tuần sau / tuần này', [S2.lb, S2.value, S2.cells, S2.min, S2.nx, S2.d1], ['CHUỖI TẬP HIỆN TẠI', 10, 8, 2, 'Tuần sau', undefined]);
+    eq('3 tuần × 2 buổi giữa các tuần 1 buổi → không đủ 4 tuần, không có màn chuỗi', at({ v: 2, name: 'A B', sessions: [0, 1, 2, 3, 4, 5, 6, 7, 8].flatMap(w => (w > 2 && w < 6 ? [0, 2] : [0]).map(d => [KE.date.add('2026-08-03', w * 7 + d), 18])), asOf: '2026-09-28' }, 'streak'), undefined);
+    const B = (a, z, goals) => mk(10, [0, 2], () => 18, { body: [Object.assign({ d: '2026-08-05' }, a), Object.assign({ d: '2026-10-01' }, z)], goals: goals || [] });
+    const b1 = at(B({ waist: 80, hip: 98, chest: 88 }, { waist: 77, hip: 97, chest: 88.5 }), 'body');
+    eq('chưa đo khối cơ: eo 80 → 77 → "Giảm 3 cm", tấm dưới "Giờ là 77 cm", hông vào dòng phụ', [b1.word, b1.value, b1.unit, b1.plb, b1.pword, b1.pvalue, b1.punit, SP(b1.pdet)], ['Giảm', 3, 'cm', 'Vòng eo', 'Giờ là', 77, 'cm', 'Hông giảm 1 cm']);
+    eq('… eo tăng, ngược ý khách → không kể', at(B({ waist: 77 }, { waist: 80 }), 'body'), undefined);
+    eq('… muốn tăng cân (mục tiêu 60 kg) thì tăng cân mới kể', [at(B({ kg: 52 }, { kg: 55 }, [{ t: 'Cân nặng 60 kg', f: 'kg', target: 60 }]), 'body').word, at(B({ kg: 52 }, { kg: 55 }), 'body')], ['Tăng', undefined]);
+    eq('… hông 63 → 92 (gõ nhầm) → bỏ', at(B({ hip: 92 }, { hip: 63 }), 'body'), undefined);
+    ok('… câu hỏi số đo đứng trước, đơn vị cm', (q => q && q.g === 'g5' && q.unit === 'cm')(KE.script(KE.derive(B({ waist: 80 }, { waist: 77 })), null).find(x => x.g === 'g5')));
+    eq('mục tiêu chưa đạt cái nào, coach chưa có lời → không có màn mục tiêu', at(mk(10, [0, 2], () => 18, { goals: [{ t: 'Squat 60 kg', done: false }] }), 'coach'), undefined);
+    eq('mức tạ mới ghi 2 buổi → chưa kể là tiến bộ', KE.derive(mk(10, [0, 2], () => 18, { lifts: [{ name: 'Squat', from: 40, to: 60, n: 2 }] })).hero, null);
   }
 
   /* ngẫu nhiên (hạt cố định) */
@@ -304,7 +336,7 @@ const pnb = t => { for (const p of PPHR) t = t.split(p).join(p.replace(/ /g, ' 
     sane('ngẫu nhiên #' + t, mm, LR);
     ok('ngẫu nhiên #' + t + ' · tạ: cơ sở = số buổi có ghi tạ (chỉ ngày có buổi), ≥ 4', !mm.tons || (mm.loadN >= 4 && LR.find(x => x.id === 'mtn').basis === 'Từ ' + mm.loadN + ' buổi tập' &&
        mm.loadN === Object.keys(story.load || {}).filter(d => S.some(x => x[0] === d) && story.load[d] > 0 && d <= last).length), [mm.tons, mm.loadN]);
-    ok('ngẫu nhiên #' + t + ' · màn cuối', nx && nx.state === 'ended' ? LR[LR.length - 1].id === (mm.closing ? 'end' : 'card') && !LR.some(x => x.id === 'next' || x.id === 'streak' || x.id === 'room') : LR[LR.length - 1].id === 'next');
+    ok('ngẫu nhiên #' + t + ' · màn cuối', nx && nx.state === 'ended' ? LR[LR.length - 1].id === (mm.closing ? 'end' : 'card') && !LR.some(x => x.id === 'next' || x.id === 'room' || (x.id === 'streak' && x.lb !== 'CHUỖI TẬP DÀI NHẤT')) : LR[LR.length - 1].id === 'next');
   }
   ok('ngẫu nhiên: có cả trường hợp kể được và không (' + made + ' / ' + nulls + ')', made > 100 && nulls > 0);
 

@@ -318,7 +318,7 @@ async function run(browser, server, mobile) {
              notme: !!document.querySelector('.scr.on #notme'), back: history.length }; });
   let e0 = await hn();
   ok(tag + ': Bảo Ngân (hết gói) → ke.html mở sẵn ở "Khoe thành tích", header "← Tới đầu" + "Tới cuối →"', e0.at === 'card' && e0.close === '← Tới đầu' && e0.toend === 'Tới cuối →', e0);
-  ok(tag + ': … 16 khoảnh khắc (không "Có một sự thật": đã nghỉ thì không nói chuỗi / tuần nghỉ), không có "Tuần sau", màn cuối là câu kết', e0.ids === 'cover,rules,q,a1,clock,gap,q,mtn,lift,q,body,coach,lead,nick,card,end', e0.ids);
+  ok(tag + ': … 19 khoảnh khắc (khung 28/12: thêm ngày hay tập, chuỗi dài nhất · không "Có một sự thật"), không có "Tuần sau", màn cuối là câu kết', e0.ids === 'cover,rules,q,a1,clock,pick,days,gap,streak,q,mtn,lift,q,body,coach,lead,nick,card,end', e0.ids);
   /* nút Back của trình duyệt → trang đặt lịch: màn "Gói tập đã kết thúc" có "Xem lại câu chuyện", không tự mở lại (mỗi tab một lần) */
   await page.goBack(); await page.waitForURL(u => !/ke\.html/.test(u)); await page.waitForSelector('.qc-tab');
   await waitView(page, 'ended', 10000); await sleep(1500);
@@ -390,12 +390,24 @@ async function gate(browser, server) {
     ss: Object.keys(sessionStorage).filter(k => /ke_/.test(k)) }));
   ok('trang thật: đã xác minh, ke-core có nạp, nhưng KHÔNG hỏi lt_story · không thẻ · không gợi ý · không lưu gì của hành trình',
      g.ke && !g.chip && !g.hint && g.ss.length === 0 && t.calls.indexOf('lt_story') < 0 && t.calls.indexOf('lt_verify') >= 0, Object.assign(g, { calls: t.calls }));
-  ok('trang thật: VER 1.10.0 · 0 lỗi console', g.ver === '1.10.0' && errs.length === 0, [g.ver, errs]);
+  ok('trang thật: VER 1.10.1 · 0 lỗi console', g.ver === '1.10.1' && errs.length === 0, [g.ver, errs]);
   await ctx.close();
 }
 
 (async () => {
   const browser = await chromium.launch({ executablePath: EXE, args: ARGS });
+  /* bộ QC chạy đồng hồ giả tuần 18/10/2026, còn ke.html xét hạn mã nhớ máy bằng đồng hồ thật → sau 18/10 mã bị coi là hết hạn và trang
+     quay về trang đặt lịch: đưa đồng hồ của ke.html về đúng ngày giả đó */
+  const mk = browser.newContext.bind(browser);
+  browser.newContext = async o => {
+    const c = await mk(o);
+    await c.addInitScript(() => {
+      if (!/ke\.html$/.test(location.pathname)) return;
+      const R = Date, off = R.parse('2026-10-18T06:00:00+07:00') - R.now();
+      window.Date = class extends R { constructor(...a) { if (a.length) super(...a); else super(R.now() + off); } static now() { return R.now() + off; } };
+    });
+    return c;
+  };
   const server = await startServer();
   try { await gate(browser, server); await run(browser, server, false); await run(browser, server, true); }
   catch (e) { fail++; console.log('  FAIL  lỗi chạy test: ' + (e && e.stack || e)); }
