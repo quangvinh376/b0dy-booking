@@ -7,6 +7,16 @@ Mỗi lần phát hành, thêm một mục ở đầu danh sách gồm: số b�
 kết quả test · commit, etag Worker, version Apps Script. Viết câu đủ ý, để người đọc sau một tháng vẫn hiểu.
 Repo công khai: luật 1 của `CLAUDE.md` áp dụng cho cả tệp này.
 
+- **1.16.1 · HÀNH TRÌNH CHO MỌI KHÁCH ĐỦ DỮ LIỆU · LIVE 29/12/2026 14:59** (chủ studio 29/12 14:29: "mở cho mọi khách đủ dữ liệu", thay quyết định 17/11 "chỉ ở tuần
+  cuối của gói").
+  Máy chủ: `lt_story` không còn xét tuần cuối, bỏ hàm `lastWeek`. Đủ dữ liệu hay chưa vẫn do trang xét (`KE.derive`: ≥ 12 buổi, ≥ 4 tuần), chưa đủ thì
+  không có nút. Trên dữ liệu 28/12: 43 trong 54 khách đang tập sẽ thấy nút, 26 trong 27 khách đã hết gói xem được.
+  Trang: câu gợi ý dưới nút đợi khách đóng cửa sổ nhịp tập rồi mới hiện. Trước đây hai thứ hiếm khi gặp nhau, nay khách tập chậm cũng có nút.
+  Câu chữ hành trình không đổi: rà lại thì không câu nào viết riêng cho người sắp hết gói.
+  Trang: commit `afa95de`, 6/6 tệp đúng SHA-256. Worker cùng commit, etag `9642053dca`, 6 binding giữ nguyên; bản lùi là `9a1850a5` (1.16.0).
+  Kiểm sau deploy: `lt_ping {story:true}` khớp 100% cả SESSION LOG lẫn logbook, lượt đầu 3,0 giây, lượt sau 0,1 giây.
+  Test: story 47, parity 524, concurrency 37, robust 86, http 13, live 25, pace_win 58, realdata 18, ke_core 3789, gas_lt 472, 38 bộ trên trình duyệt đạt hết.
+  Nhật ký 20 giờ trước đó có 2 lỗi "Network connection lost" ở lịch chạy mỗi phút (00:52 và 01:02 giờ Việt Nam 29/12), tự khỏi ở phút sau, không dính hành trình.
 - **1.16.0 · BẬT "ĐỂ B0DY KỂ VỀ BẠN" · LIVE 28/12 21:17** (28/12 13:00: "viết lại khung theo hướng này … chỉ thay đổi ở cấu trúc … thẩm mỹ và
   trải nghiệm phải được giữ"; 28/12 15:28: "không cần phải tạo thêm nơi để lưu dữ liệu mà có thể pull trực tiếp data từ các file sẵn có" · "animation cho
   nút … tỏa ra sóng hoặc phát sáng kiểu pulsing … chỉ xuất hiện khi người dùng chưa bấm vào xem journey bao giờ").

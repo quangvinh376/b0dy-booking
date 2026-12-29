@@ -45,8 +45,8 @@ Mục này chỉ giữ trạng thái hiện tại: sửa tại chỗ, không ch�
 
 | Thành phần | Đang chạy |
 |---|---|
-| Trang (`main`) | **1.16.0**, mã `9b15cf9`, live 28/12 21:15 |
-| Worker `b0dy-booking-api` | `worker/src` của `9b15cf9`, live 28/12 21:17, có biến `CUST_ID`. Bản trước để lùi: version `e9facd6f` |
+| Trang (`main`) | **1.16.1**, mã `afa95de`, live 29/12 14:58 |
+| Worker `b0dy-booking-api` | `worker/src` của `afa95de`, live 29/12 14:59, có biến `CUST_ID`. Bản trước để lùi: version `9a1850a5` (1.16.0) |
 | Apps Script dự phòng | **V48** = `backend/LichTuan.gs` của `c849bd9`, deployment ID `AKfycbxyoH2Ipok…qGYnqdA`. Số version tính chung cả project. Chưa có phần khách đã hết gói của 1.16.0: dán bản mới trước khi cần dùng tới đường dự phòng |
 | Deployment tập thử (`AKfycbxiZL…`) | Của trang tập thử, không đụng |
 | Chế độ QC | `WORLD_V` 13 |
@@ -67,7 +67,7 @@ Mục này chỉ giữ trạng thái hiện tại: sửa tại chỗ, không ch�
 - Không bao giờ có chức năng "nhắn coach" trong trang đặt lịch.
 - Hành trình "Để B0DY kể về bạn": **không tạo thêm nơi lưu dữ liệu**, máy chủ đọc thẳng SESSION LOG (BA), các tab `Khách của …` + `Tổng hợp bài`
   (Customer database) và `Sổ đặt lịch` (chủ studio 28/12). Công tắc là biến `CUST_ID` của Worker: có thì bật, bỏ thì tắt, không phải đẩy lại trang.
-  Đã bật cho khách thật 28/12 21:17 (chủ studio chọn "Bật luôn hôm nay"). Kiểm nguồn: `lt_ping {story: true}`.
+  **Mọi khách đủ dữ liệu đều có nút, kể cả đang giữa gói** (chủ studio 29/12, thay luật "tuần cuối" 17/11). Đã bật cho khách thật 28/12 21:17 (chủ studio chọn "Bật luôn hôm nay"). Kiểm nguồn: `lt_ping {story: true}`.
 - Nút mở hành trình toả sóng tới khi khách mở lần đầu, sau đó đứng yên mãi (chủ studio 28/12). Nhớ theo người, ở máy chủ (`k:<id băm>` trong DO).
 - 5 màn chính của hành trình: giờ hay tập, ngày hay tập, nhịp tuần, số tạ, mức tạ tiến bộ. Số đo, mục tiêu, lời coach chỉ là phần thêm (28/12).
 - "Giờ A–B" theo cách nói của chủ studio nghĩa là khung bắt đầu B vẫn đặt được, không phải buổi phải kết thúc trước B.
