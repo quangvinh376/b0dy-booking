@@ -1,6 +1,6 @@
 /* "Để B0DY kể về bạn" · lt_story (17/11): câu chuyện của CHÍNH hội viên đã xác minh, từ "nguồn câu chuyện" truyền vào máy chủ (deps.stories —
-   bản thật từ 28/12: đọc thẳng các bảng đang có, phần "bản thật" dưới). Khách đang tập: chỉ ở TUẦN CUỐI của gói (đặt đủ số buổi còn
-   lại trong tuần, hoặc gói hết hạn trong tuần). Khách đã hết gói: tìm tên + 4 số cuối → state "ended", lt_story luôn trả (không asOf).
+   bản thật từ 28/12: đọc thẳng các bảng đang có, phần "bản thật" dưới). Khách đang tập: ở bất kỳ đâu
+   trong gói (chủ studio 29/12). Khách đã hết gói: tìm tên + 4 số cuối → state "ended", lt_story luôn trả (không asOf).
    Chỉ trường của dạng v2 ra trình duyệt · tên / tên gọi từ MEMBERS · nguồn lỗi → story null. Chạy: node test/story.mjs */
 import { createRequire } from 'module';
 import { BookingCore } from '../src/booking.js';
@@ -23,7 +23,7 @@ const SA = fakeServiceAccount();
 const SECRET = 'bimat-chi-dung-cho-test-khong-phai-that-0123456789';
 const DEV = 'devSTORYSTORYSTORY1', DEV2 = 'devSTORYSTORYSTORY2';
 /* hội viên bịa (B9xx như các test khác) */
-/* B901DY Đức Nam còn 20 buổi (chưa tới tuần cuối) · B902DY Minh Tâm · B903DY Thu Hà còn 3 buổi · B904DY Gia Bảo hết hạn 25.10 (trong tuần 43)
+/* B901DY Đức Nam còn 20 buổi · B902DY Minh Tâm · B903DY Thu Hà còn 3 buổi · B904DY Gia Bảo hết hạn 25.10 (trong tuần 43)
    · B905DY Văn Lộc hết buổi (đã hết gói) · B906DY Ngọc Diệp hết hạn 01.10 còn 3 buổi (đã hết gói) — hội viên bịa (B9xx như các test khác) */
 function files() {
   const H = ['', '#', 'Tên', 'Gói', 'Số buổi', 'Loại', 'Coach', 'SĐT', 'Còn lại', 'Ngày bắt đầu', 'Ngày hết hạn', 'Mã KH', 'Khung giờ'];
@@ -65,35 +65,17 @@ console.log('\n== không có nguồn (chưa đặt CUST_ID) ==');
   ok('Không có nguồn câu chuyện → ok, story null (trang không hiện thẻ)', r.ok === true && r.story === null, r);
 }
 
-console.log('\n== khách đang tập: chỉ ở tuần cuối của gói ==');
+console.log('\n== khách đang tập: ở bất kỳ đâu trong gói ==');
 {
-  const all = { B901DY: src(SAMPLE('Nam')), B903DY: src(SAMPLE('Hà')), B904DY: src(SAMPLE('Bảo')) };
-  const w = world(all);
+  const w = world({ B901DY: src(SAMPLE('Nam')), B904DY: src(SAMPLE('Bảo')) });
   const nam = await login(w.wk, 'duc nam', '0001'), bao = await login(w.wk, 'gia bao', '0004', DEV2), ha = await login(w.wk, 'thu ha', '0003', 'devSTORYSTORYSTORY3');
   let r = await story(w, nam.tok);
-  ok('Còn 20 buổi, chưa đặt → chưa tới tuần cuối: story null, why chua_toi, KHÔNG hỏi nguồn', r.ok && r.story === null && r.why === 'chua_toi' && !w.asked.some(x => x.key === 'B901DY'), r);
+  ok('Còn 20 buổi, giữa gói, chưa đặt buổi nào → có câu chuyện, ended false', r.ok && r.story && r.story.v === 2 && r.story.sessions.length === 86 && r.ended === false && r.why === undefined, r);
+  ok('… nguồn được hỏi đúng người, ended false', w.asked.length === 1 && w.asked[0].key === 'B901DY' && w.asked[0].ended === false, w.asked);
   r = await story(w, bao.tok, DEV2);
-  ok('Gói hết hạn 25.10 (CN của tuần đang đặt 43) → tuần cuối: có câu chuyện', r.ok && r.story && r.story.v === 2 && r.story.sessions.length === 86 && r.ended === false, r);
+  ok('Gói hết hạn trong tuần → có câu chuyện như cũ', r.ok && r.story && r.story.sessions.length === 86 && r.ended === false, r);
   r = await story(w, ha.tok, 'devSTORYSTORYSTORY3');
-  ok('Còn 3 buổi, chưa đặt buổi nào tuần này → chưa phải tuần cuối', r.ok && r.story === null && r.why === 'chua_toi', r);
-  const st = await w.wk.api({ action: 'lt_boot', tok: ha.tok, dev: 'devSTORYSTORYSTORY3' });
-  const b1 = await w.wk.api({ action: 'lt_book', tok: ha.tok, dev: 'devSTORYSTORYSTORY3', rid: 'ridSTORYHA0001', week: st.week.key, base: st.mine.ver, picks: [{ date: '2026-10-20', h: 7 }, { date: '2026-10-22', h: 7 }] });
-  r = await story(w, ha.tok, 'devSTORYSTORYSTORY3');
-  ok('… đặt 2 / 3 buổi còn lại → vẫn chưa', b1.ok && r.story === null && r.why === 'chua_toi', [b1.error, r]);
-  const b2 = await w.wk.api({ action: 'lt_book', tok: ha.tok, dev: 'devSTORYSTORYSTORY3', rid: 'ridSTORYHA0002', week: st.week.key, base: b1.mine.ver, picks: [{ date: '2026-10-24', h: 7 }] });
-  r = await story(w, ha.tok, 'devSTORYSTORYSTORY3');
-  ok('… thêm buổi thứ 3 → đặt đủ 3 / 3 buổi còn lại trong tuần → tuần cuối: có câu chuyện', b2.ok && r.story && r.story.sessions.length === 86, [b2.error, r]);
-  const ctx = C.weekCtx(vn('2026-10-21', '08:00'));
-  ok('lastWeek: buổi đã qua trước hôm nay không tính (2 buổi còn lại, một buổi T2 đã qua → chưa đủ)',
-     C.lastWeek(ctx, { left: 2, exp: '' }, { sessions: [{ date: '2026-10-19', h: 7 }, { date: '2026-10-23', h: 7 }] }) === false &&
-     C.lastWeek(ctx, { left: 1, exp: '' }, { sessions: [{ date: '2026-10-19', h: 7 }, { date: '2026-10-23', h: 7 }] }) === true &&
-     C.lastWeek(ctx, { left: 9, exp: '2026-10-26' }, { sessions: [] }) === false && C.lastWeek(ctx, { left: 9, exp: '2026-10-25' }, { sessions: [] }) === true);
-  /* buổi hôm nay đã điểm danh (SESSION LOG): "còn lại" đã trừ buổi đó → không đếm lại nó trong số buổi đã đặt từ hôm nay */
-  const S2 = { sessions: [{ date: '2026-10-21', h: 7 }, { date: '2026-10-23', h: 7 }] };
-  ok('lastWeek: buổi hôm nay đã điểm danh không đếm lại (còn 2 · đặt hôm nay + T6 · hôm nay đã tập → chưa phải tuần cuối)',
-     C.lastWeek(ctx, { name: 'Tên Giả', left: 2, exp: '' }, S2, { 'Tên Giả|2026-10-21': 1 }) === false &&
-     C.lastWeek(ctx, { name: 'Tên Giả', left: 1, exp: '' }, S2, { 'Tên Giả|2026-10-21': 1 }) === true &&
-     C.lastWeek(ctx, { name: 'Tên Giả', left: 2, exp: '' }, S2, { 'Người Khác|2026-10-21': 1 }) === true);
+  ok('Người không có dữ liệu → story null', r.ok && r.story === null, r);
 }
 
 console.log('\n== khách đã hết gói: vào thẳng hành trình ==');
@@ -104,7 +86,7 @@ console.log('\n== khách đã hết gói: vào thẳng hành trình ==');
   const v = await w.wk.api({ action: 'lt_verify', id: f.results[0].id, pin: '0005', remember: true, dev: DEV });
   ok('Tìm thấy + 4 số cuối → state ended', f.results.length === 1 && v.ok && v.ended === true && !!v.tok, v);
   const r = await story(w, v.tok);
-  ok('lt_story → có câu chuyện, ended: true (không xét tuần cuối)', r.ok && r.ended === true && r.story && r.story.sessions.length === 86, r);
+  ok('lt_story → có câu chuyện, ended: true (như khách đang tập)', r.ok && r.ended === true && r.story && r.story.sessions.length === 86, r);
   ok('… tên từ MEMBERS ("Văn Lộc"), tên gọi lạ bị bỏ, coach theo dữ liệu, code / id / ver', r.story.name === 'Văn Lộc' && r.story.call === '' && r.story.coach === 'Hiền Mai' &&
      r.story.code === 'B905DY' && r.story.id === f.results[0].id && r.story.ver === 'hd-2026-08', [r.story.name, r.story.call, r.story.coach, r.story.code, r.story.ver]);
   ok('… bỏ asOf (kể tới buổi cuối) · có câu kết · chỉ trường dạng v2 (phone / secret không ra)', !('asOf' in r.story) && r.story.closing === 'Hẹn Lộc ở chương sau.' &&
@@ -122,7 +104,7 @@ console.log('\n== đúng người · dữ liệu hỏng · nguồn lỗi ==');
 {
   const w = world({ B904DY: src(SAMPLE('Bảo')) }), a = await login(w.wk, 'gia bao', '0004'), b = await login(w.wk, 'minh tam', '0002', DEV2);
   let r = await story(w, b.tok, DEV2);
-  ok('Hội viên khác (không có câu chuyện, chưa tới tuần cuối) → null, không thấy câu chuyện người khác', r.ok && r.story === null);
+  ok('Hội viên khác (không có câu chuyện) → null, không thấy câu chuyện người khác', r.ok && r.story === null);
   r = await w.wk.api({ action: 'lt_story', tok: a.tok, dev: DEV2 });
   ok('Mã nhớ máy của máy khác → het_phien', r.ok === false && r.error === 'het_phien');
   r = await w.wk.api({ action: 'lt_story', dev: DEV });
@@ -172,7 +154,7 @@ console.log('\n== bản thật: đọc thẳng SESSION LOG + logbook + sổ đ�
     return { clock, fg, wk, logs, days, storage };
   };
   const w = mk(), s = await login(w.wk, 'gia bao', '0004'); let r = await story(w, s.tok);
-  ok('Tuần cuối → câu chuyện dựng từ các bảng đang có', r.ok && r.story && r.story.v === 2 && r.story.sessions.length === 16, r.story && r.story.sessions);
+  ok('Câu chuyện dựng từ các bảng đang có', r.ok && r.story && r.story.v === 2 && r.story.sessions.length === 16, r.story && r.story.sessions);
   const st = r.story || { sessions: [], load: {}, lifts: [], body: [], goals: [] };
   ok('… chỉ buổi "Đã tập" của chính mình (nối bằng Mã KH, thiếu mã thì bằng tên), không lẫn khách khác, không tính "Vắng"', st.sessions.map(x => x[0]).join() === w.days.join(), st.sessions);
   ok('… giờ: khung giờ → sổ đặt lịch → giờ ký app', st.sessions.every(x => x[1] === 18), st.sessions.map(x => x[1]));

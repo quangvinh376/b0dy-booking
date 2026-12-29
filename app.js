@@ -9,7 +9,7 @@
 'use strict';
 
 /* ============================== CẤU HÌNH ============================== */
-var VER = '1.16.0';
+var VER = '1.16.1';
 var API_URL = 'https://b0dy-booking-api.little-bonus-1d87.workers.dev/';
 var API_SLOW = false;                 /* true khi chạy Apps Script (chậm hơn nhiều) → nới thời gian chờ */
 /* kênh live: Worker chỉ nhận từ trang thật (ALLOW_ORIGINS) → trang chạy chỗ khác (test trên máy) không nối, khỏi gõ cửa máy chủ thật.
@@ -596,8 +596,8 @@ function chipHTML() {
 }
 
 /* ============================== "ĐỂ B0DY KỂ VỀ BẠN" (09/11 · 17/11) ==============================
-   Máy chủ (lt_story) trả câu chuyện của chính hội viên đã xác minh — khách đang tập: chỉ ở TUẦN CUỐI của gói (đặt đủ số buổi còn lại /
-   gói hết hạn trong tuần); khách đã hết gói: luôn (tìm tên + 4 số cuối → vào thẳng hành trình, mở ở "Khoe thành tích"). Không có → không thẻ.
+   Máy chủ (lt_story) trả câu chuyện của chính hội viên đã xác minh — khách đang tập: ở bất kỳ đâu trong gói (chủ studio 29/12);
+   khách đã hết gói: vào thẳng (tìm tên + 4 số cuối → vào thẳng hành trình, mở ở "Khoe thành tích"). Không có → không thẻ.
    KE.derive (ke-core.js) quyết định có đủ để kể không (≥ 12 buổi, ≥ 4 tuần). Bấm thẻ → để câu chuyện + tuần sau vào sessionStorage
    ('ke_payload') rồi mở ke.html. Bộ nhớ máy theo hội viên + phiên bản câu chuyện (id:ver): ke_seen (đã mở → hết chấm Cam) ·
    ke_done (đã tới biệt danh → nhãn thẻ = biệt danh; ke.js ghi) · ke_hint (đã hiện câu gợi ý lần đầu). Theo hội viên (id): ke_open (đã
@@ -631,7 +631,7 @@ function keSet(story, who, seen) {
 /* đăng xuất / hết phiên: bỏ câu chuyện, cả dữ liệu đã để sẵn cho ke.html (máy dùng chung: người sau không mở lại được), bỏ lượt hỏi đang bay */
 function keReset() { KS.st = null; KS.M = null; KS.seen = null; KS.who = ''; KS.at = 0; KS.for = ''; KS.req = null; SS.del('ke_story'); SS.del('ke_payload'); SS.del('ke_auto'); KE_END.story = null; KE_END.req = null; keHintOff(true); hdRight(); }
 /* gọi khi đã vào màn của hội viên (routeAuthed): hiện ngay bản đã có trong phiên, hỏi lại máy chủ tối đa 10 phút một lần */
-/* hỏi lại ngay khi số buổi còn lại / số buổi đã đặt trong tuần đổi (vừa đặt đủ buổi cuối của gói → thẻ hiện liền, không đợi 10 phút) */
+/* hỏi lại ngay khi số buổi còn lại / số buổi đã đặt trong tuần đổi (vừa tập xong một buổi → câu chuyện có buổi đó, không đợi 10 phút) */
 function keSig() { var st = S.st; return st ? whoOf(st) + '|' + st.week.key + '|' + (st.me && st.me.left) + '|' + (st.me && st.me.exp) + '|' + (st.mine ? st.mine.sessions.length : 0) : ''; }
 function keFetch() {
   if (!QC && !KE_LIVE) return;
@@ -718,6 +718,7 @@ function keHint() {
   clearTimeout(KH.t);
   KH.t = setTimeout(function () {
     var chip = $('#kchip'); if (!chip || keSeen() || $('#khint') || LS.get('ke_hint:' + keSid())) return;
+    if ($('#app').inert) { keHint(); return; }                       /* cửa sổ (nhịp tập …) đang che trang: đợi khách đóng rồi mới gợi ý */
     LS.set('ke_hint:' + keSid(), '1');
     var tip = document.createElement('div'); tip.className = 'khint'; tip.id = 'khint'; tip.setAttribute('role', 'status');
     tip.textContent = KS.M.call + ' ơi, mình kể lại ' + KS.M.W + ' tuần tập của bạn rồi. Bấm vào xem nhé.';
@@ -2636,7 +2637,7 @@ function onWrite(r, kind, p) {
     S.picks = []; S.addMode = false; S.chg = { from: null, to: null };
     if (history.replaceState) history.replaceState({ v: 'ticket' }, '');
     go('ticket', 'fwd', { variant: variant });
-    keFetch();                                                     /* vừa đặt đủ số buổi còn lại → tuần cuối của gói: thẻ hiện ngay */
+    keFetch();                                                     /* số buổi vừa đổi → hỏi lại câu chuyện */
     return;
   }
   var e = r && r.error;
@@ -4220,7 +4221,7 @@ function applyAuthed(r, quiet) {
   var prevView = S.view, prevMode = S.st && S.st.mode, prevWeek = S.st && S.st.week.key, prevTk = S.st && !S.st.ended ? tkSig(S.st) : '';
   S.st = cleanSt(r); saveSt();
   var st = S.st;
-  if (!st.ended) keFetch();                                        /* vừa đặt đủ buổi cuối của gói (lượt của máy khác / live) → thẻ hiện */
+  if (!st.ended) keFetch();                                        /* số buổi đổi từ máy khác / live → hỏi lại câu chuyện */
   /* khách đã hết gói: không có lịch để vẽ — đang ở màn hết gói thì giữ, còn lại đi theo routeAuthed (vào hành trình) */
   if (st.ended) { if (prevView !== 'ended') routeAuthed('fwd'); else headerFor(); return; }
   if (prevView === 'ended') { routeAuthed('fwd'); return; }          /* vừa gia hạn: về đặt lịch như thường */

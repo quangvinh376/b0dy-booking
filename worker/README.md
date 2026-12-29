@@ -78,9 +78,9 @@ Máy chủ của trang **booking.b0dy.studio**, thay cho Apps Script để mọi
     xếp chung một thứ hạng; `lt_verify` (4 số cuối điện thoại như mọi khách) / `lt_boot` của khách đã hết gói → `{ok, auth: true, ended: true,
     mode: 'ended', week, me}` (`C.endedStateOf` — không sổ, không suất); mọi lệnh ghi → `het_goi`. Apps Script y hệt (`ltEndedOf_`,
     `ltEndedState_`) — parity + realdata.
-  - `lt_story {tok, dev}` → `{ok: true, story: null | {...}, ended, why?}`. Khách đang tập: chỉ ở **tuần cuối của gói** (`C.lastWeek`: các buổi
-    đã đặt trong tuần, từ hôm nay, ≥ số buổi còn lại · hoặc gói hết hạn trong tuần) — chưa tới → `story: null, why: 'chua_toi'`. Khách đã
-    hết gói: luôn (bỏ `asOf` → kể tới buổi cuối). Dữ liệu từ **nguồn câu chuyện** `deps.stories(person, {ended, ctx}) → {ver, data} | null`
+  - `lt_story {tok, dev}` → `{ok: true, story: null | {...}, ended, seen?}`. Mọi khách, kể cả đang giữa gói (chủ studio
+    29/12: "mở cho mọi khách đủ dữ liệu"; trước đó chỉ tuần cuối của gói). Khách đã hết gói: bỏ `asOf` → kể tới buổi cuối. Đủ để kể hay chưa
+    (≥ 12 buổi, ≥ 4 tuần) do trang xét bằng `KE.derive`. Dữ liệu từ **nguồn câu chuyện** `deps.stories(person, {ended, ctx}) → {ver, data} | null`
     (bản thật = `storyFromSheets`, dưới; QC / test truyền nguồn giả). Nguồn lỗi → `story: null` (không lỗi hệ thống). Có câu chuyện thì kèm
     `seen: {at, ver} | null` = lần mở hành trình gần nhất của người này trên mọi máy (null → nút trên trang toả sóng). Chỉ các
     trường của dạng v2 ra trình duyệt (`C.STORY_KEYS`); tên từ MEMBERS, coach từ dữ liệu hoặc MEMBERS; `ver` = nguồn ghi, không thì ngày bắt

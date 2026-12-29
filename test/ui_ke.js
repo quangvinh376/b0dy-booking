@@ -8,10 +8,10 @@
    1.9.1: thanh truyện bấm được (tới thẳng đoạn đó, kể cả vượt câu hỏi chưa trả lời; Tiếp vẫn bắt chốt) · "Tới cuối →" chỉ sau khi đã xem
    hết một lần (theo từng câu chuyện), ẩn ở khoảnh khắc cuối · Home / End · trang thật (không ?qc): thẻ chỉ có khi máy chủ có nguồn câu chuyện.
    1.16.0 (28/12): nút toả sóng tới khi mở hành trình lần đầu, sau đó đứng yên (nhớ trên máy + máy chủ).
-   1.10.0 (17/11): thẻ chỉ ở TUẦN CUỐI của gói (Hà Minh Quân có câu chuyện nhưng chưa tới → không thẻ) · khách ĐÃ HẾT GÓI: tìm tên + 4 số
+   1.16.1 (29/12): thẻ cho MỌI khách đủ dữ liệu, kể cả đang giữa gói (Hà Minh Quân) · 1.10.0 (17/11): khách ĐÃ HẾT GÓI: tìm tên + 4 số
    cuối → vào thẳng ke.html ở "Khoe thành tích", "← Tới đầu" / "Tới cuối →", màn cuối = câu kết coach + "Không phải bạn?" (đăng xuất) ·
    chưa có câu chuyện → màn "Gói tập đã kết thúc" · Back từ hành trình → màn đó + "Xem lại câu chuyện" (không tự mở lại) · mọi con số từ
-   logbook có cơ sở ("Từ 8 buổi tập") · đặt buổi cuối của gói → thẻ hiện ngay (Thanh Hằng) · tuần cuối không có câu chuyện → không thẻ.
+   logbook có cơ sở ("Từ 8 buổi tập") · không có câu chuyện → không thẻ (Đặng Quốc Bảo).
    node test/ui_ke.js */
 'use strict';
 const { chromium } = require('playwright');
@@ -77,20 +77,20 @@ async function run(browser, server, mobile) {
   ok(tag + ': header L3 — không tín hiệu tuần / dãy bước; chưa xác minh → không có thẻ', !g.old && !g.chip, g);
   if (!mobile) ok(tag + ': ngày giờ Hà Nội ngay cạnh logo (khoảng 32 px)', g.clock && g.wm && Math.abs(g.clock.x - g.wm.r - 32) <= 1, g);
 
-  /* đang ở tuần cuối (gói hết hạn T4 21.10) nhưng không có câu chuyện → không thẻ */
+  /* không có câu chuyện → không thẻ */
   await login(t, 'quoc bao', '3333');
   await waitView(page, 'book'); await sleep(1500);
-  ok(tag + ': Đặng Quốc Bảo (tuần cuối, không có câu chuyện) → không thẻ', !(await hdGeo(page)).chip);
+  ok(tag + ': Đặng Quốc Bảo (không có câu chuyện) → không thẻ', !(await hdGeo(page)).chip);
   await notMe(t);
 
-  /* Vũ Thanh Hằng: còn 1 buổi, có câu chuyện — chưa đặt thì chưa phải tuần cuối; đặt xong buổi cuối của gói → thẻ hiện ngay, không cần tải lại */
+  /* Vũ Thanh Hằng: còn 1 buổi, có câu chuyện → thẻ có sẵn trước khi đặt, giữ nguyên sau khi đặt buổi cuối của gói */
   await login(t, 'thanh hang', '2222');
   await waitView(page, 'book'); await sleep(1500);
-  ok(tag + ': Thanh Hằng (còn 1 buổi, chưa đặt) → chưa có thẻ', !(await hdGeo(page)).chip);
+  ok(tag + ': Thanh Hằng (còn 1 buổi, chưa đặt) → có thẻ', !!(await hdGeo(page)).chip);
   await page.locator('#wkb .c[data-d="2026-10-24"][data-h="8"] >> visible=true').first().click();
   await page.locator(t.desk ? '#cta' : '#ctaM').click();
   await waitView(page, 'ticket', 10000);
-  ok(tag + ': … đặt buổi cuối (T7 24.10 08:00) → phiếu + thẻ "Để B0DY kể về bạn" hiện ngay', await until(() => page.evaluate(() => !!document.querySelector('#kchip')), 4000));
+  ok(tag + ': … đặt buổi cuối (T7 24.10 08:00) → phiếu, thẻ "Để B0DY kể về bạn" vẫn ở đó', await until(() => page.evaluate(() => !!document.querySelector('#kchip')), 4000));
   const kn = await page.evaluate(() => {
     const S = window.__lt.S, st0 = S.st, wk = Object.assign({}, st0.week, { phase: 'closed', nextNo: st0.week.no + 1 }), me = st0.me;
     const a = window.__lt.keNext();
@@ -304,10 +304,10 @@ async function run(browser, server, mobile) {
   ok(tag + ': "← Đặt lịch" → về phiếu', true);
   await notMe(t);
 
-  /* Hà Minh Quân: có câu chuyện nhưng CHƯA tới tuần cuối của gói (còn 18 buổi, hạn 31.03) → không thẻ */
+  /* Hà Minh Quân: đang giữa gói (còn 18 buổi, hạn 31.03) → có thẻ (chủ studio 29/12) */
   await login(t, 'ha minh quan', '9999');
   await waitView(page, 'book'); await sleep(1800);
-  ok(tag + ': Hà Minh Quân (có câu chuyện, chưa tới tuần cuối) → không thẻ', !(await hdGeo(page)).chip);
+  ok(tag + ': Hà Minh Quân (giữa gói, có câu chuyện) → có thẻ', !!(await hdGeo(page)).chip);
   await notMe(t);
 
   /* Thạch Kim Oanh: ĐÃ HẾT GÓI → vào thẳng hành trình, mở ở "Khoe thành tích" */
@@ -409,7 +409,7 @@ async function gate(browser, server) {
   for (const [label, story] of [['máy chủ chưa đặt nguồn (story null)', null], ['máy chủ không có lệnh lt_story (Apps Script dự phòng)', undefined]]) {
     const w = await go({ story }); await sleep(1500); const g = await look(w.page);
     ok('trang thật · ' + label + ' → không thẻ, không gợi ý, không lưu gì của hành trình', g.ke && !g.chip && !g.hint && g.ss.length === 0 && w.t.calls.indexOf('lt_story') >= 0, Object.assign(g, { calls: w.t.calls }));
-    ok('… VER 1.16.0 · 0 lỗi console', g.ver === '1.16.0' && w.errs.length === 0, [g.ver, w.errs]);
+    ok('… VER 1.16.1 · 0 lỗi console', g.ver === '1.16.1' && w.errs.length === 0, [g.ver, w.errs]);
     await w.ctx.close();
   }
   const story = Object.assign({ name: 'Đức Nam', call: '', coach: 'Quyết Hán', code: 'B901DY', id: 'idbam01', ver: '2026-08-01' }, SAMPLE('Nam')); delete story.closing;
@@ -435,6 +435,10 @@ async function gate(browser, server) {
   ok('máy khác, người này đã mở rồi → nút đứng yên ngay từ đầu, không chấm, không gợi ý', g.chip && !g.goi && !g.dot && !g.hint && g.run === '', g); await x.ctx.close();
   x = await go({ story, seen: { at: 1, ver: '2026-02-01' } }); g = await chip(x.page);
   ok('sang hợp đồng mới (chương mới), đã từng mở chương trước → có chấm "mới" nhưng nút đứng yên', g.chip && !g.goi && g.dot && g.run === '', g); await x.ctx.close();
+  x = await go({ story }); await x.page.waitForSelector('#kchip', { timeout: 6000 }); await x.page.evaluate(() => { document.querySelector('#app').inert = true; }); await sleep(2600);
+  ok('cửa sổ nhịp tập đang che trang → câu gợi ý chưa hiện, chưa tính là đã gợi ý', await x.page.evaluate(() => !document.querySelector('#khint') && !Object.keys(localStorage).some(k => /ke_hint/.test(k))));
+  await x.page.evaluate(() => { document.querySelector('#app').inert = false; });
+  ok('… đóng cửa sổ → gợi ý hiện', await until(() => x.page.evaluate(() => !!document.querySelector('#khint')), 4000)); await x.ctx.close();
   x = await go({ story, rm: true }); g = await chip(x.page);
   ok('máy bật giảm chuyển động → nút đứng yên, vẫn có chấm báo mới', g.chip && !g.wave && g.dot && g.run === '', g); await x.ctx.close();
 }

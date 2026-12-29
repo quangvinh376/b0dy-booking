@@ -661,8 +661,8 @@ export class BookingCore {
     return data ? { ver: '', data: data } : null;
   }
 
-  /** "Để B0DY kể về bạn": câu chuyện của CHÍNH hội viên đã xác minh. Khách đang tập: chỉ ở tuần cuối của gói (C.lastWeek), còn lại
-      story null + why 'chua_toi'. Khách đã hết gói: luôn (trang vào thẳng hành trình). Dữ liệu lấy từ nguồn câu chuyện (this.stories).
+  /** "Để B0DY kể về bạn": câu chuyện của CHÍNH hội viên đã xác minh. Mọi khách, đang giữa gói hay
+      đã hết gói (chủ studio 29/12: "mở cho mọi khách đủ dữ liệu"); đủ để kể hay chưa do trang xét (ke-core.js · KE.derive). Hết gói: vào thẳng hành trình. Dữ liệu lấy từ nguồn câu chuyện (this.stories).
       seen: {at, ver} = lần mở hành trình gần nhất của người này, trên bất kỳ máy nào (nút đứng yên) · null = chưa mở bao giờ (nút toả sóng). Tên lấy từ MEMBERS (luôn đúng tên hiện tại), coach từ dữ liệu (người viết nhận xét) hoặc MEMBERS. */
   async apiStory(p, now) {
     const sg = await this.signer(), t = p.tok ? await sg.tokRead(p.tok, p.dev, now) : null;
@@ -672,10 +672,6 @@ export class BookingCore {
     const ended = !me;
     if (ended) me = C.findPerson(list.ended, t.k);
     if (!me) return { ok: false, error: 'het_goi', now: now };
-    if (!ended) {
-      const m = C.mine(C.canonRows((await this.getLog()).rows, list), me, ctx);
-      if (!C.lastWeek(ctx, me, m, await this.marksFor(ctx))) return { ok: true, now: now, story: null, why: 'chua_toi' };
-    }
     let s = null;
     try { s = this.stories ? await this.stories(me, { ended: ended, ctx: ctx }) : null; }
     catch (e) { this.logf({ ev: 'story_nguon_loi', msg: String(e && e.message || e).slice(0, 80) }); s = null; }   /* nguồn lỗi: không hiện thẻ, không lỗi hệ thống */

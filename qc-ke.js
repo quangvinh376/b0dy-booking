@@ -4,10 +4,10 @@
    nguồn thật chờ chủ studio chọn kho dữ liệu). Tên / gọi / coach máy chủ lấy từ MEMBERS (không nằm trong dữ liệu). Mọi con số là số bịa.
    · SAMPLE(gọi): đúng bộ số của bản artifact 3.3 (86 buổi, 03.03 → 16.10.2026) — test so từng câu với artifact. Tạ theo NGÀY: tải
      từng tuần của artifact chia đều cho các buổi trong tuần (tổng tuần giữ nguyên → 214,6 tấn · từ 86 buổi tập).
-   · STORIES (Mã KH → [phiên bản, cập nhật, dữ liệu]): Trịnh Minh Khôi (B801DY) = bộ số artifact · Vũ Thanh Hằng (B802DY, còn 1 buổi) = thẻ
-     hiện ngay sau khi đặt buổi cuối của gói · Phùng Diệu Linh (B807DY) = dạng khác
-     (giờ sáng, thứ Bảy, nghỉ 2 tuần, không số đo / hít xà / lời coach) · Hà Minh Quân (B809DY) = có câu chuyện nhưng CHƯA tới tuần cuối
-     của gói → không có thẻ · Thạch Kim Oanh (B816DY) = ĐÃ HẾT GÓI, vào thẳng hành trình: nhiều buổi không rõ giờ, coach mới ghi tạ 8 / 36
+   · STORIES (Mã KH → [phiên bản, cập nhật, dữ liệu]): Trịnh Minh Khôi (B801DY) = bộ số artifact · Vũ Thanh Hằng (B802DY, còn 1 buổi) = sắp
+     hết gói · Phùng Diệu Linh (B807DY) = dạng khác
+     (giờ sáng, thứ Bảy, nghỉ 2 tuần, không số đo / hít xà / lời coach) · Hà Minh Quân (B809DY) = đang giữa gói
+     → có thẻ như mọi khách đủ dữ liệu (29/12) · Thạch Kim Oanh (B816DY) = ĐÃ HẾT GÓI, vào thẳng hành trình: nhiều buổi không rõ giờ, coach mới ghi tạ 8 / 36
      buổi ("từ 8 buổi tập"), câu kết coach tự ghi. Phó Đăng Khoa (B817DY, hết gói) không có câu chuyện → màn "gói đã kết thúc".
    ===================================================================== */
 

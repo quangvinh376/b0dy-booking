@@ -454,16 +454,6 @@ function endedOf(comps, today, codeComp, nameOwner, used) {
   Object.defineProperty(out, 'alias', { value: alias, enumerable: false });
   return out;
 }
-/**
- * "Để B0DY kể về bạn" cho khách ĐANG tập chỉ mở ở TUẦN CUỐI của gói (chủ studio 17/11): tuần đặt lịch hiện tại đã có đủ số buổi còn lại,
- * hoặc gói hết hạn trong tuần đó. Buổi đếm = buổi đã đặt từ hôm nay trở đi mà SESSION LOG chưa điểm danh (buổi đã điểm danh đã trừ vào
- * "Còn lại" rồi — đếm nữa là sớm một buổi). mine: buổi của hội viên trong tuần (C.mine) · marks: điểm danh (C.marksFrom, theo tên|ngày).
- */
-export function lastWeek(ctx, person, mine, marks) {
-  if (person.exp && person.exp <= ctx.days[ctx.days.length - 1]) return true;
-  const n = ((mine && mine.sessions) || []).filter(s => s.date >= ctx.today && !(marks && marks[person.name + '|' + s.date])).length;
-  return person.left > 0 && n >= person.left;
-}
 /** Khoá hiện tại của một mã bất kỳ (Mã KH cũ / #tên) — không biết thì giữ nguyên. */
 export function canonKey(list, k) {
   const a = list && list.alias;
