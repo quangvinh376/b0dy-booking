@@ -207,6 +207,17 @@ console.log('\n== Mức tạ kèm số rep · bài bodyweight ==');
   ok('… bài tạ thường: 0 kg vẫn là chưa ghi, 80 kg không bị coi là gõ nhầm', l && l.n === 3 && l.to === 80 && !l.bw, l);
   r = run([], [['Ngày', 'Khách', 'Bài tập', 'KG', 'REP', 'Đạt', 'Khối lượng'], [D[0], 'Đỗ Gia Bảo', 'Chin-Up (Wide Pronated Grip)', 85, 3, 1, 7755]]);
   ok('… số gõ nhầm trong "Tổng hợp bài" cũng không vào số tấn', !Object.keys(r.load || {}).length, r.load);
+  /* 30/12: dòng coach gõ mất số, B0DY điền số ước tính (Ghi chú "Ước tính …"): số tấn vẫn cộng, mức tạ thì không kể */
+  const est = (sets, sum) => { const S = indexStory({ sessionLog: ses, coachTabs: [[H.concat('Ghi chú')].concat(sets.map(s => [D[s[0]], 'Đỗ Gia Bảo', 'SET', s[1], s[2], s[3], 1, '', '', 'B904DY', s[4] || '']))], summary: sum || [] }, [], L);
+    return storyFacts('k', S, '2026-10-01', false) || {}; };
+  r = est([[0, 'Row', 20, 10, 'Ước tính 30/12: số gốc 57,5'], [1, 'Row', 40, 8], [2, 'Row', 45, 8, 'đổi tay nắm'], [3, 'Row', 50, 6, 'Sửa 30/12: gõ thừa']]); l = one(r, 'Row');
+  ok('dòng "Ước tính" không bao giờ là mức tạ đầu, ghi chú khác vẫn tính (40 kg × 8 → 50 kg × 6)', l && l.from === 40 && l.fr === 8 && l.to === 50 && l.tr === 6 && l.n === 3 && l.d0 === D[1], l);
+  ok('… số tấn vẫn cộng dòng ước tính', r.load[D[0]] === 200 && r.load[D[1]] === 320, r.load);
+  r = est([[0, 'Row', 40, 8], [1, 'Row', 42.5, 8], [2, 'Row', 45, 8], [3, 'Row', 60, 6, 'ƯỚC TÍNH 30/12']]); l = one(r, 'Row');
+  ok('… cũng không bao giờ là mức cao nhất', l && l.to === 45 && l.n === 3, l);
+  r = est([[0, 'Row', 40, 8], [1, 'Row', 42.5, 8], [2, 'Row', 60, 8, 'Ước tính 30/12']]); ok('… còn dưới 3 buổi ghi thật → không kể bài đó', !one(r, 'Row'), r.lifts);
+  r = est([[0, 'Row', 30, 8, 'Ước tính 30/12'], [1, 'Row', 40, 8], [2, 'Row', 42.5, 8], [3, 'Row', 45, 8]], [['Ngày', 'Khách', 'Bài tập', 'KG', 'REP', 'Đạt', 'Khối lượng'], [D[0], 'Đỗ Gia Bảo', 'Row', 30, 8, 1, 720]]); l = one(r, 'Row');
+  ok('… "Tổng hợp bài" chép lại dòng ước tính đó cũng không thành mức tạ', l && l.from === 40 && l.n === 3 && r.load[D[0]] === 720, [l, r.load]);
   ok('nhận bài bodyweight theo tên', ['Dip', 'Push-Up', 'Incline Push-Up', 'Weighted Push-Up', 'Chin-Up (Medium Neutral Grip)', 'Pull-Up', 'Hanging Leg Raise', 'Ring Push-Up', 'Nordic Hamstring Curl'].every(isBodyweight) &&
      !['Soleus Push-Up', 'BB Back Squat', 'Lat Pulldown (Neutral Grip)', 'DB Bulgarian Split Squat', 'Johnson Calf Raise', 'Spoto Press'].some(isBodyweight));
 }
