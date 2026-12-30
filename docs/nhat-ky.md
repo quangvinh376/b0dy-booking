@@ -7,7 +7,7 @@ Mỗi lần phát hành, thêm một mục ở đầu danh sách gồm: số b�
 kết quả test · commit, etag Worker, version Apps Script. Viết câu đủ ý, để người đọc sau một tháng vẫn hiểu.
 Repo công khai: luật 1 của `CLAUDE.md` áp dụng cho cả tệp này.
 
-- **Worker · MỖI SET CHỈ CÓ MỘT SỐ · LIVE 30/12/2026 16:37, trang vẫn 1.16.2** (chủ studio 30/12 16:35: "không cần thiết phải ghi ước tính, đừng làm phức tạp thêm vấn đề lên" · 16:36:
+- **Worker · MỖI SET CHỈ CÓ MỘT SỐ · LIVE 30/12/2026 16:39, trang vẫn 1.16.2** (chủ studio 30/12 16:35: "không cần thiết phải ghi ước tính, đừng làm phức tạp thêm vấn đề lên" · 16:36:
   "chỉ tồn tại 1 số duy nhất, đó là số mà bạn đã dùng logic để tính toán ra một cách hợp lý").
   Xoá mọi dấu của đợt sửa ở cột Ghi chú trên Customer database (174 ô, so lại từng ô: không đụng số nào khác). Bỏ luật "Ước tính" của `8db3b43` (mục ngay dưới), giữ phần ghép hai khách
   trùng tên. `src/story.js` nay chỉ khác bản `5f058f7` ở phần ghép đó.
