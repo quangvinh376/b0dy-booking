@@ -7,6 +7,13 @@ Mỗi lần phát hành, thêm một mục ở đầu danh sách gồm: số b�
 kết quả test · commit, etag Worker, version Apps Script. Viết câu đủ ý, để người đọc sau một tháng vẫn hiểu.
 Repo công khai: luật 1 của `CLAUDE.md` áp dụng cho cả tệp này.
 
+- **Worker · MỖI SET CHỈ CÓ MỘT SỐ · LIVE 30/12/2026 16:37, trang vẫn 1.16.2** (chủ studio 30/12 16:35: "không cần thiết phải ghi ước tính, đừng làm phức tạp thêm vấn đề lên" · 16:36:
+  "chỉ tồn tại 1 số duy nhất, đó là số mà bạn đã dùng logic để tính toán ra một cách hợp lý").
+  Xoá mọi dấu của đợt sửa ở cột Ghi chú trên Customer database (174 ô, so lại từng ô: không đụng số nào khác). Bỏ luật "Ước tính" của `8db3b43` (mục ngay dưới), giữ phần ghép hai khách
+  trùng tên. `src/story.js` nay chỉ khác bản `5f058f7` ở phần ghép đó.
+  So trước và sau trên dữ liệu thật: 13 trong 344 mức tạ đổi, chỉ đổi số buổi, số rep của mức đầu hoặc thêm bài giữ mức; không mức tạ nào đổi số kg cao nhất, và mọi mức cao nhất đều là
+  set coach đã ghi. Journey 70 / 70 khách khớp, 344 / 344 mức tạ có trên file, số tấn 64 / 64; app coach 958 bài, 2.662 dòng khớp; lượt lưu trữ 1/1 giả lập: không mức tạ nào đổi số kg.
+  Test: 8 bộ của Worker đạt hết, `story` 58. Commit `3fb4f60`, etag `9f13d56090`, version `400eeef4`; lùi về `72882067`. Sau deploy: `lt_ping` 3/3, logbook và SESSION LOG 100%, `lt_boot` đạt.
 - **Worker · SỐ ƯỚC TÍNH KHÔNG THÀNH THÀNH TÍCH · HAI KHÁCH TRÙNG TÊN · LIVE khoảng 16:20 ngày 30/12/2026, trang vẫn 1.16.2** (chủ studio 30/12 15:46: "Tôi giao toàn quyền cho bạn update dữ liệu,
   miễn là nó khớp với logic tập luyện và thăng tiến hợp lý tới mức tạ x reps cao nhất họ đang đạt" · 15:47: "make sure cho tôi tất cả mọi thứ đều được QC ở mức độ cao nhất").
   Dữ liệu trên Customer database được sửa thẳng: 236 dòng, trong đó 100 dòng là số ước tính, cột Ghi chú mở đầu bằng "Ước tính 30/12". Số gốc và lý do từng dòng giữ ở kho file riêng của dự án.
