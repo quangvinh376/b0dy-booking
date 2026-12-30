@@ -82,14 +82,19 @@ export function indexStory(src, led, list) {
     S.stat.led++;
     of(k).hour[r.date] = r.h;
   });
+  /* "Tổng hợp bài" chỉ có tên khách: tên của hai người thì nhận theo tên + coach (30/12: mỗi đầu tháng app coach chuyển tháng cũ sang bảng này,
+     không nhận được là khách trùng tên mất hẳn số cũ). Hai người trùng tên cùng một coach → không đoán */
+  const pair = new Map(), pk = (name, coach) => C.nameKey(txt(name)) + '|' + C.coachKey(txt(coach));
   (src.coachTabs || []).forEach((rows, i) => {
     const t = table(rows || [], ['Ngày', 'Khách', 'Loại', 'Bài tập', 'KG', 'REP', 'Chỉ số', 'Giá trị']);
     if (!t) { S.stat.bad.push('Khách của #' + (i + 1)); return; }
-    const d = t.at('Ngày'), n = t.at('Khách'), l = t.at('Loại'), b = t.at('Bài tập'), kg = t.at('KG'), rep = t.at('REP'), m = t.at('Chỉ số'), v = t.at('Giá trị'), c = t.at('Mã KH'), ok = t.at('Đạt'), g = t.at('Ghi chú');
+    const d = t.at('Ngày'), n = t.at('Khách'), l = t.at('Loại'), b = t.at('Bài tập'), kg = t.at('KG'), rep = t.at('REP'), m = t.at('Chỉ số'), v = t.at('Giá trị'), c = t.at('Mã KH'), ok = t.at('Đạt'), g = t.at('Ghi chú'), o = t.at('Coach');
     t.rows.forEach(r => {
       const loai = r ? txt(r[l]) : ''; if (loai !== 'SET' && loai !== 'ĐO' && loai !== 'MỤC TIÊU') return;
       S.stat.lb++;
-      const k = keyOf(c < 0 ? '' : r[c], r[n]); if (!k) return;
+      const k = keyOf(c < 0 ? '' : r[c], r[n]);
+      if (o >= 0 && txt(r[o])) { const q = pk(r[n], r[o]); pair.set(q, pair.has(q) && pair.get(q) !== k ? null : k); }
+      if (!k) return;
       S.stat.lbHit++;
       const p = of(k);
       if (loai === 'MỤC TIÊU') { p.goal.push({ m: txt(r[m]), v: numOf(r[v]) }); return; }
@@ -100,9 +105,9 @@ export function indexStory(src, led, list) {
   });
   const sm = src.summary && src.summary.length ? table(src.summary, ['Ngày', 'Khách', 'Bài tập', 'KG', 'Khối lượng']) : null;   /* chỉ có tên khách */
   if (sm) {
-    const d = sm.at('Ngày'), n = sm.at('Khách'), b = sm.at('Bài tập'), kg = sm.at('KG'), v = sm.at('Khối lượng'), rep = sm.at('REP'), ok = sm.at('Đạt');
+    const d = sm.at('Ngày'), n = sm.at('Khách'), b = sm.at('Bài tập'), kg = sm.at('KG'), v = sm.at('Khối lượng'), rep = sm.at('REP'), ok = sm.at('Đạt'), o = sm.at('Coach');
     sm.rows.forEach(r => {
-      const iso = r && isoOf(r[d]), k = iso && keyOf('', r[n]); if (!k) return;
+      const iso = r && isoOf(r[d]), k = iso && (keyOf('', r[n]) || (o >= 0 && pair.get(pk(r[n], r[o])))); if (!k) return;
       of(k).sum.push({ d: iso, n: txt(r[b]), kg: numOf(r[kg]), v: numOf(r[v]), rep: rep < 0 ? null : numOf(r[rep]), ok: ok < 0 || numOf(r[ok]) !== 0 });
     });
   } else if (src.summary && src.summary.length) S.stat.bad.push('Tổng hợp bài');

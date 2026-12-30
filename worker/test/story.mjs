@@ -218,6 +218,15 @@ console.log('\n== Mức tạ kèm số rep · bài bodyweight ==');
   r = est([[0, 'Row', 40, 8], [1, 'Row', 42.5, 8], [2, 'Row', 60, 8, 'Ước tính 30/12']]); ok('… còn dưới 3 buổi ghi thật → không kể bài đó', !one(r, 'Row'), r.lifts);
   r = est([[0, 'Row', 30, 8, 'Ước tính 30/12'], [1, 'Row', 40, 8], [2, 'Row', 42.5, 8], [3, 'Row', 45, 8]], [['Ngày', 'Khách', 'Bài tập', 'KG', 'REP', 'Đạt', 'Khối lượng'], [D[0], 'Đỗ Gia Bảo', 'Row', 30, 8, 1, 720]]); l = one(r, 'Row');
   ok('… "Tổng hợp bài" chép lại dòng ước tính đó cũng không thành mức tạ', l && l.from === 40 && l.n === 3 && r.load[D[0]] === 720, [l, r.load]);
+  /* 30/12: hai khách trùng tên, khác coach — "Tổng hợp bài" chỉ có tên + coach (đầu tháng app coach chuyển tháng cũ sang đó) */
+  const L2 = [{ key: 'k1', name: 'Đỗ Gia Bảo' }]; L2.alias = { B904DY: 'k1' }; Object.defineProperty(L2, 'ended', { value: Object.defineProperty([], 'alias', { value: { B907DY: 'k2' } }) });
+  const H2 = H.concat('Coach'), tab = (ma, co, kg) => [H2].concat([2, 3].map(i => [D[i], 'Đỗ Gia Bảo', 'SET', 'Row', kg + i, 8, 1, '', '', ma, co]));
+  const HS = ['Ngày', 'Khách', 'Bài tập', 'KG', 'REP', 'Đạt', 'Khối lượng', 'Coach'], sum2 = [HS, [D[0], 'Đỗ Gia Bảo', 'Row', 30, 8, 1, 240, 'Quyết Hán'], [D[0], 'Đỗ Gia Bảo', 'Row', 10, 8, 1, 80, 'Hiền Mai (thử việc)'], [D[1], 'Đỗ Gia Bảo', 'Row', 99, 8, 1, 792, 'Bích Ngọc']];
+  const two = (t1, t2) => { const S = indexStory({ sessionLog: [ses[0]].concat(D.map(x => [x, '18:00', 'Đỗ Gia Bảo', 'Đã tập', '', 'B904DY']), D.map(x => [x, '19:00', 'Đỗ Gia Bảo', 'Đã tập', '', 'B907DY'])), coachTabs: [t1, t2], summary: sum2 }, [], L2); return ['k1', 'k2'].map(k => storyFacts(k, S, '2026-10-01', false)); };
+  let q = two(tab('B904DY', 'Quyết Hán', 40), tab('B907DY', 'Hiền Mai', 15));
+  ok('hai khách trùng tên khác coach: số đã lưu trữ về đúng từng người, coach lạ thì bỏ', one(q[0], 'Row') && one(q[0], 'Row').from === 30 && q[0].load[D[0]] === 240 && one(q[1], 'Row') && one(q[1], 'Row').from === 10 && q[1].load[D[0]] === 80 && !q[0].load[D[1]] && !q[1].load[D[1]], q.map(x => [x.lifts, x.load]));
+  q = two(tab('B904DY', 'Quyết Hán', 40), tab('B907DY', 'Quyết Hán', 15));
+  ok('… trùng cả coach → không đoán, không cộng cho ai', !q[0].load[D[0]] && !q[1].load[D[0]], q.map(x => x.load));
   ok('nhận bài bodyweight theo tên', ['Dip', 'Push-Up', 'Incline Push-Up', 'Weighted Push-Up', 'Chin-Up (Medium Neutral Grip)', 'Pull-Up', 'Hanging Leg Raise', 'Ring Push-Up', 'Nordic Hamstring Curl'].every(isBodyweight) &&
      !['Soleus Push-Up', 'BB Back Squat', 'Lat Pulldown (Neutral Grip)', 'DB Bulgarian Split Squat', 'Johnson Calf Raise', 'Spoto Press'].some(isBodyweight));
 }
