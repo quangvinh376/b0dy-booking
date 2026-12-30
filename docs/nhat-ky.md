@@ -7,6 +7,19 @@ Mỗi lần phát hành, thêm một mục ở đầu danh sách gồm: số b�
 kết quả test · commit, etag Worker, version Apps Script. Viết câu đủ ý, để người đọc sau một tháng vẫn hiểu.
 Repo công khai: luật 1 của `CLAUDE.md` áp dụng cho cả tệp này.
 
+- **1.16.2 · MỨC TẠ ĐI KÈM SỐ REP · BÀI BODYWEIGHT · LIVE 30/12/2026 15:35** (chủ studio 30/12 14:55: "2 thứ này không thể tách rời nhau … 100kg x 3" ·
+  "mức tạ = 0 chính là mức bodyweight, và cứ thêm tạ vào thì mới tăng mức tạ lên").
+  Mức cao nhất = set Đạt nặng nhất, bằng tạ thì lấy số rep nhiều nhất (cùng luật "Hiệu suất tập" của app coach). Trường mới của mỗi mức tạ: `fr` · `tr` (rep của mức đầu ·
+  mức cao nhất), `bw`. Hiện ở màn mức tạ ("100 kg × 3"), nhãn ("80 kg × 5 → 100 kg × 3"), bảng màu, chỉ số trên thẻ chia sẻ, bản in. Thiếu số rep thì hiện như cũ.
+  Bài bodyweight (dip, hít xà, chống đẩy…): KG là tạ treo thêm. Set ghi từ 40 kg trở lên là coach gõ cả cân nặng của khách → bỏ khỏi mức tạ và số tấn
+  (`BW_WRONG` ở `worker/src/story.js`; tạ thêm cao nhất đúng nghĩa đang có là 35 kg). Bài bodyweight không làm bài chính: hình thanh tạ và "gấp đôi hồi mới tập" tính
+  trên tạ thêm sẽ sai.
+  Trên dữ liệu thật: 65 / 857 set bodyweight ghi sai (63 của một coach, 29.09 → 16.11), số tấn của 12 khách từng bị cộng dư; 50 / 69 khách có màn mức tạ, tất cả đều
+  có số rep; 2 khách mất màn mức tạ vì bài tiến bộ duy nhất là dip.
+  Cùng ngày, chủ studio cho phép sửa số liệu: 37 set và 3 dòng tổng hợp bodyweight ghi nhầm đã sửa thẳng trên file (số gốc giữ ở kho file riêng của dự án), hai mức
+  chống đẩy "0 → 20" không có thật biến mất khỏi hành trình. Các chỗ chỉ nghi ngờ thì chưa sửa, chờ coach xác nhận.
+  Kiểm: toàn bộ test Worker, `ke_core` và 38 bộ giao diện đạt (`ui_win` trượt một phép đo thời gian ở lần đầu, chạy riêng lại 135/135); dữ liệu thật qua máy chủ giả
+  69/69 khớp. Commit `5f058f7`, etag Worker `6561efa472`, version `2e5670d7`; lùi về `3292173e` (1.16.1). Sau deploy: 8 tệp trang khớp băm, `lt_ping` 3/3, không lỗi.
 - **1.16.1 · HÀNH TRÌNH CHO MỌI KHÁCH ĐỦ DỮ LIỆU · LIVE 29/12/2026 14:59** (chủ studio 29/12 14:29: "mở cho mọi khách đủ dữ liệu", thay quyết định 17/11 "chỉ ở tuần
   cuối của gói").
   Máy chủ: `lt_story` không còn xét tuần cuối, bỏ hàm `lastWeek`. Đủ dữ liệu hay chưa vẫn do trang xét (`KE.derive`: ≥ 12 buổi, ≥ 4 tuần), chưa đủ thì
