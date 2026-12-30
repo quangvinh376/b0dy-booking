@@ -27,9 +27,6 @@ const signOf = v => { const m = txt(v).match(/(?:^|\D)(\d{1,2}):\d{2}/), h = m ?
 const BW_EX = /(^| )(dips?|chin ups?|pull ups?|muscle ups?|knee raises?|leg raises?|nordic|glute ham|ring|(?<!soleus )push ups?)( |$)/;
 const BW_WRONG = 40;
 export const isBodyweight = n => BW_EX.test(C.nameKey(n));
-/* Cột "Ghi chú" của dòng SET bắt đầu bằng "Ước tính" (30/12): số thật đã mất, mức tạ do B0DY suy ra để sổ tập liền mạch. Khối lượng vẫn cộng, nhưng
-   KHÔNG BAO GIỜ kể cho khách như một mức tạ đã nâng */
-const isGuess = v => /^uoc tinh/.test(C.nameKey(txt(v)));
 const badKg = (n, kg) => !(kg >= 0) || kg > MAX_KG || (kg >= BW_WRONG && isBodyweight(n));
 
 /** Tab "Khách của <coach>" của file Customer database */
@@ -88,7 +85,7 @@ export function indexStory(src, led, list) {
   (src.coachTabs || []).forEach((rows, i) => {
     const t = table(rows || [], ['Ngày', 'Khách', 'Loại', 'Bài tập', 'KG', 'REP', 'Chỉ số', 'Giá trị']);
     if (!t) { S.stat.bad.push('Khách của #' + (i + 1)); return; }
-    const d = t.at('Ngày'), n = t.at('Khách'), l = t.at('Loại'), b = t.at('Bài tập'), kg = t.at('KG'), rep = t.at('REP'), m = t.at('Chỉ số'), v = t.at('Giá trị'), c = t.at('Mã KH'), ok = t.at('Đạt'), g = t.at('Ghi chú'), o = t.at('Coach');
+    const d = t.at('Ngày'), n = t.at('Khách'), l = t.at('Loại'), b = t.at('Bài tập'), kg = t.at('KG'), rep = t.at('REP'), m = t.at('Chỉ số'), v = t.at('Giá trị'), c = t.at('Mã KH'), ok = t.at('Đạt'), o = t.at('Coach');
     t.rows.forEach(r => {
       const loai = r ? txt(r[l]) : ''; if (loai !== 'SET' && loai !== 'ĐO' && loai !== 'MỤC TIÊU') return;
       S.stat.lb++;
@@ -99,7 +96,7 @@ export function indexStory(src, led, list) {
       const p = of(k);
       if (loai === 'MỤC TIÊU') { p.goal.push({ m: txt(r[m]), v: numOf(r[v]) }); return; }
       const iso = isoOf(r[d]); if (!iso) return;
-      if (loai === 'SET') p.set.push({ d: iso, n: txt(r[b]), kg: numOf(r[kg]), rep: numOf(r[rep]), ok: ok < 0 || numOf(r[ok]) !== 0, est: g >= 0 && isGuess(r[g]) });
+      if (loai === 'SET') p.set.push({ d: iso, n: txt(r[b]), kg: numOf(r[kg]), rep: numOf(r[rep]), ok: ok < 0 || numOf(r[ok]) !== 0 });
       else p.body.push({ d: iso, m: txt(r[m]), v: numOf(r[v]) });
     });
   });
@@ -128,7 +125,7 @@ export function storyFacts(key, S, today, ended) {
   const sessions = raw.map(x => [x.d, x.h !== null ? x.h : perDay[x.d] !== 1 ? null : p.hour[x.d] !== undefined ? p.hour[x.d] : x.s])
     .sort((a, b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0);
   /* tạ theo ngày: Σ kg × rep. Tab nóng vẫn giữ vài set của ngày đã lưu trữ → mỗi (ngày, bài) lấy số LỚN hơn của hai nguồn, không cộng trùng */
-  const vol = {}, ex = {}, guess = {};
+  const vol = {}, ex = {};
   const put = (d, n, v, src) => { const x = vol[d] || (vol[d] = {}), y = x[n] || (x[n] = { hot: 0, sum: 0 }); y[src] += v; };
   /* set cao nhất của một bài trong ngày — cùng luật "Hiệu suất tập" của app coach: chỉ set Đạt, nặng hơn thắng, bằng tạ thì nhiều rep hơn. Set 0 kg chỉ
      tính cho bài bodyweight (0 = chưa treo thêm tạ) */
@@ -140,9 +137,9 @@ export function storyFacts(key, S, today, ended) {
   p.set.forEach(o => {
     if (o.d > today || badKg(o.n, o.kg)) return;
     if (o.kg > 0 && o.rep > 0 && o.rep <= 200) put(o.d, o.n, o.kg * o.rep, 'hot');
-    if (o.est) guess[o.d + '|' + o.n] = 1; else lift(o);
+    lift(o);
   });
-  p.sum.forEach(o => { if (o.d > today || badKg(o.n, o.kg)) return; if (o.v > 0) put(o.d, o.n, o.v, 'sum'); if (!guess[o.d + '|' + o.n]) lift(o); });
+  p.sum.forEach(o => { if (o.d > today || badKg(o.n, o.kg)) return; if (o.v > 0) put(o.d, o.n, o.v, 'sum'); lift(o); });
   const load = {};
   Object.keys(vol).forEach(d => { const t = Object.keys(vol[d]).reduce((a, n) => a + Math.max(vol[d][n].hot, vol[d][n].sum), 0); if (t > 0) load[d] = Math.round(t); });
   /* mức tạ: bài có ≥ 3 ngày ghi kg — ngày đầu → mức CAO NHẤT đã lên tới (buổi gần nhất hay là buổi nhẹ), n = số buổi có ghi bài đó. Mức tạ luôn đi

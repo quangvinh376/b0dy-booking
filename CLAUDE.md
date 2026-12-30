@@ -70,7 +70,7 @@ Mục này chỉ giữ trạng thái hiện tại: sửa tại chỗ, không ch�
   **Mọi khách đủ dữ liệu đều có nút, kể cả đang giữa gói** (chủ studio 29/12, thay luật "tuần cuối" 17/11). Đã bật cho khách thật 28/12 21:17 (chủ studio chọn "Bật luôn hôm nay"). Kiểm nguồn: `lt_ping {story: true}`.
 - Nút mở hành trình toả sóng tới khi khách mở lần đầu, sau đó đứng yên mãi (chủ studio 28/12). Nhớ theo người, ở máy chủ (`k:<id băm>` trong DO).
 - Mức tạ luôn hiện kèm số rep ("100 kg × 3"). Bài bodyweight: 0 kg = đúng bodyweight, KG chỉ là tạ treo thêm (chủ studio 30/12).
-- Dòng có cột "Ghi chú" bắt đầu bằng "Ước tính" là số suy ra: tính vào số tấn, **không bao giờ kể như một mức tạ khách đã nâng** (chủ studio 30/12: "tuyệt đối không được cheating").
+- Mức tạ trên Customer database chỉ có một số duy nhất cho mỗi set: máy chủ đọc đúng số đó, không phân loại, không đọc cột "Ghi chú" (chủ studio 30/12 16:36).
 - 5 màn chính của hành trình: giờ hay tập, ngày hay tập, nhịp tuần, số tạ, mức tạ tiến bộ. Số đo, mục tiêu, lời coach chỉ là phần thêm (28/12).
 - "Giờ A–B" theo cách nói của chủ studio nghĩa là khung bắt đầu B vẫn đặt được, không phải buổi phải kết thúc trước B.
 - Số buổi không kịp tập gọi là **"buổi dư"** trên mọi chỗ khách thấy (chủ studio chốt 27/12), không thay bằng "buổi sẽ mất".

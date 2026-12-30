@@ -93,8 +93,7 @@ Máy chủ của trang **booking.b0dy.studio**, thay cho Apps Script để mọi
     Mức tạ (`lifts`): `from` · `to` kèm số rep `fr` · `tr` (set Đạt nặng nhất, bằng tạ thì nhiều rep nhất). Bài bodyweight (`isBodyweight`, trường `bw`): 0 kg = đúng
     bodyweight, KG = tạ treo thêm (chủ studio 30/12); set ghi ≥ 40 kg là gõ cả cân nặng → bỏ.
     Bộ lọc số gõ nhầm: tạ > 500 kg · bài có hai buổi liền nhau lệch > 2 lần · số đo có hai lần liền nhau lệch > 20 %. Ghi chú nội bộ của coach
-    (cột Form, Ghi chú) không được đưa vào câu chuyện. Cột Ghi chú chỉ được đọc để nhận ra chữ mở đầu "Ước tính" (30/12): dòng đó là số suy ra, tính vào số tấn
-    nhưng không làm `from` / `to` của mức tạ; dòng `Tổng hợp bài` cùng ngày, cùng bài cũng vậy.
+    (cột Form, Ghi chú) không được đọc vào câu chuyện.
     `Tổng hợp bài` chỉ có tên và coach, không có mã: hai người trùng tên thì ghép theo cặp tên + coach lấy từ các tab `Khách của …`; trùng cả tên lẫn coach thì bỏ, không đoán.
   - Kiểm sau khi bật: `lt_ping {story: true}` → `story: {on, ok, sessionLog: %, logbook: %, bad: [bảng hỏng]}` (% dòng nối được với một hội viên).
   - `lt_story_seen {tok, dev, ver}` → `{ok}`: trang báo khách vừa mở hành trình. Mốc `k:<id băm>` = `{at, ver}` trong storage của DO.
