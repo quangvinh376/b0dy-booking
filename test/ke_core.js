@@ -37,17 +37,17 @@ const pnb = t => { for (const p of PPHR) t = t.split(p).join(p.replace(/ /g, ' 
   eq('bài chính', M.hero.name, 'Deadlift');
   eq('biệt danh', M.nick, { name: 'Người giữ hẹn', why: 'Chẳng cần ai phải ép. Cứ 6 giờ chiều là bạn có mặt.' });
   eq('thẻ · 12 chỉ số (FACTS của artifact)', M.facts.map(f => f.slice(0, 3)), [['86', 'buổi trong 33 tuần', '86 buổi'], ['18:00', 'giờ quen · 61 / 86 buổi', 'Giờ quen'],
-    ['6', 'tuần liền, chưa đứt', 'Chuỗi 6 tuần'], ['214,6', 'tấn đã nâng · 86 buổi', '214,6 tấn'], ['115', 'kg deadlift', 'Deadlift'], ['92,5', 'kg squat', 'Squat'],
-    ['70', 'kg bench press', 'Bench press'], ['4,4', 'kg cân nặng đã giảm', 'Cân nặng'], ['8', 'cm vòng eo đã giảm', 'Vòng eo'], ['5', 'cm vòng hông đã giảm', 'Vòng hông'],
+    ['6', 'tuần liền, chưa đứt', 'Chuỗi 6 tuần'], ['214,6', 'tấn đã nâng · 86 buổi', '214,6 tấn'], ['115', 'kg ×\u00a03 · deadlift', 'Deadlift'], ['92,5', 'kg ×\u00a05 · squat', 'Squat'],
+    ['70', 'kg ×\u00a06 · bench press', 'Bench press'], ['4,4', 'kg cân nặng đã giảm', 'Cân nặng'], ['8', 'cm vòng eo đã giảm', 'Vòng eo'], ['5', 'cm vòng hông đã giảm', 'Vòng hông'],
     ['2', 'cm vòng ngực đã tăng', 'Vòng ngực'], ['1,5', 'cm vòng đùi đã tăng', 'Vòng đùi']]);
   eq('chip chọn sẵn', KE.defaultPicks(M.facts), [0, 1, 3, 4, 5, 8]);
   eq('bản in (ROWS của artifact + cơ sở từng con số)', KE.printRows(M), [['Buổi đã tập', '86 buổi · 33 tuần'], ['Giờ quen', '18:00 · 61 / 86 buổi'], ['Thứ tập nhiều nhất', 'Thứ Hai · 28 buổi'],
-    ['Chuỗi hiện tại', '6 tuần liền'], ['Tổng tạ đã nâng', '214,6 tấn · từ 86 buổi tập'], ['Deadlift', '60 → 115 kg · 31 buổi'], ['Squat', '92,5 kg · 29 buổi'], ['Bench press', '70 kg · 27 buổi'],
+    ['Chuỗi hiện tại', '6 tuần liền'], ['Tổng tạ đã nâng', '214,6 tấn · từ 86 buổi tập'], ['Deadlift', '60\u00a0kg\u00a0×\u00a010\u00a0→\u00a0115\u00a0kg\u00a0×\u00a03 · 31 buổi'], ['Squat', '92,5\u00a0kg\u00a0×\u00a05 · 29 buổi'], ['Bench press', '70\u00a0kg\u00a0×\u00a06 · 27 buổi'],
     ['Số đo cơ thể', '03.03 → 14.10 · 3 lần đo'], ['Cân nặng', 'Giảm 4,4 kg'],
     ['Khối cơ', 'Tăng 1,8 kg'], ['Vòng eo', 'Giảm 8 cm'], ['Vòng hông', 'Giảm 5 cm'], ['Vòng ngực', 'Tăng 2 cm'], ['Vòng đùi', 'Tăng 1,5 cm'], ['Mục tiêu', '3 / 4 đã đạt']]);
   eq('tạ theo ngày: 86 / 86 buổi có ghi tạ, núi bắt đầu tuần đầu', [M.loadN, M.loadFrom, M.loadK0], [86, '2026-03-03', 0]);
   eq('bảng màu', M.palette.map(b => [b.word, b.say, b.tag]), [['Cam 18:00', 'Màu trời lúc bạn bắt đầu tập.', 'CAM 18:00'], ['Chàm 19:00', 'Màu trời lúc bạn tập xong.', 'CHÀM 19:00'],
-    ['Vàng chanh 115', 'Màu của chuỗi 6 tuần và mức deadlift 115 kg.', 'VÀNG CHANH 115']]);
+    ['Vàng chanh 115', 'Màu của chuỗi 6 tuần và mức deadlift 115\u00a0kg\u00a0×\u00a03.', 'VÀNG CHANH 115']]);
   eq('đĩa 115 kg', KE.plates(115), [25, 20, 2.5]);
   eq('đĩa 60 kg', KE.plates(60), [20]);
   eq('nhãn thanh tạ', KE.platesLabel(115), 'Thanh tạ 115 kg: mỗi bên một đĩa 25, một đĩa 20 và một đĩa 2,5');
@@ -78,7 +78,7 @@ const pnb = t => { for (const p of PPHR) t = t.split(p).join(p.replace(/ /g, ' 
     { min: 10, max: 400, val: 80, step: 1 }]);
   /* 11 */ eq('11', [X(11, 'lb'), T[11].value, X(11, 'say'), T[11].vol.length, T[11].d0, T[11].d1], ['ĐÁP ÁN SẼ KHIẾN BẠN BẤT NGỜ', 214.6,
     'Tức là bằng 2.900 lần bạn tự nhấc chính cơ thể mình lên.', 33, '03.03', '16.10']);
-  /* 12 */ eq('12', [X(12, 'lb'), T[12].from, T[12].to, X(12, 'say'), X(12, 'dim'), T[12].aria], ['Deadlift · 60 → 115 kg', 60, 115,
+  /* 12 */ eq('12', [X(12, 'lb'), T[12].from, T[12].to, X(12, 'say'), X(12, 'dim'), T[12].aria], ['Deadlift · 60 kg × 10 → 115 kg × 3', 60, 115,
     'Gần gấp đôi hồi mới tập. Thậm chí là gấp rưỡi trọng lượng cơ thể luôn.', 'Một tràng vỗ tay dành cho bạn.', 'Thanh tạ 115 kg: mỗi bên một đĩa 25, một đĩa 20 và một đĩa 2,5']);
   /* 13 */ eq('13', [X(13, 'lb'), X(13, 'q'), T[13].unit, T[13].r, T[13].dec], ['Câu 4 / 4', 'Thế từ hồi đầu tới giờ, bạn giảm được mấy cân?', 'kg', { min: 0, max: 12, val: 2, step: 0.2 }, true]);
   eq('13 ô đoán hiện "2,0"', KE.num1(T[13].r.val), '2,0');
@@ -87,7 +87,7 @@ const pnb = t => { for (const p of PPHR) t = t.split(p).join(p.replace(/ /g, ' 
   /* 15 */ eq('15', [X(15, 'lb'), X(15, 'mlb'), T[15].day, X(15, 'dname'), X(15, 'say'), X(15, 'stmt')], ['Hít xà', 'Tháng 9 · 2026', 23, 'Thứ Tư',
     'Là ngày đầu tiên mà bạn tự kéo được người lên xà, không cần ai đỡ hộ.', 'Giờ được 6 cái liền luôn.']);
   /* 16 */ eq('16', [X(16, 'lb'), X(16, 'quote'), X(16, 'glb'), T[16].gval, X(16, 'gsay')], ['Coach Quyết Hán nhận xét',
-    '“Nam giữ T2, T4, T6 đều như đồng hồ. Deadlift đã chắc. Mục tiêu tiếp theo: squat 100 kg trước Tết.”', 'MỤC TIÊU ĐẠT', '3/4', 'Còn mỗi squat 100 kg. Đang 92,5 rồi, thêm 7,5 kg nữa thôi.']);
+    '“Nam giữ T2, T4, T6 đều như đồng hồ. Deadlift đã chắc. Mục tiêu tiếp theo: squat 100 kg trước Tết.”', 'MỤC TIÊU ĐẠT', '3/4', 'Còn mỗi squat 100 kg. Đang 92,5 kg × 5 rồi, thêm 7,5 kg nữa thôi.']);
   /* 17 */ eq('17', [X(17, 'stmt'), X(17, 'say')], ['Từng ấy là đủ hiểu bạn rồi.', 'Giờ mình đặt cho bạn cái biệt danh nhé.']);
   /* 18 */ eq('18', [X(18, 'lb'), T[18].lines, X(18, 'say')], ['Biệt danh', ['Người', 'giữ hẹn'], 'Chẳng cần ai phải ép. Cứ 6 giờ chiều là bạn có mặt.']);
   /* 19 */ eq('19', [X(19, 'lb'), X(19, 'stmt'), T[19].bands.length], ['Bảng màu riêng', 'Bảng màu này chỉ Nam mới có.', 3]);
@@ -166,7 +166,7 @@ const pnb = t => { for (const p of PPHR) t = t.split(p).join(p.replace(/ /g, ' 
   eq('g4 chênh dưới 0,5 tấn → "Sát sàn sạt" (không "Thiếu mất 0 tấn")', KE.react('g4', { tons: 5.4 }, 5), 'Sát sàn sạt. Trong đầu bạn có cái cân à?');
   {
     const g = KE.derive(Object.assign({}, st, { goals: [{ t: 'Squat 100 kg.', done: false, lift: 'Squat', target: 100 }] }));
-    eq('mục tiêu có dấu chấm cuối → không "kg.."', SP(KE.script(g, null).find(x => x.id === 'coach').gsay), 'Còn mỗi squat 100 kg. Đang 92,5 rồi, thêm 7,5 kg nữa thôi.');
+    eq('mục tiêu có dấu chấm cuối → không "kg.."', SP(KE.script(g, null).find(x => x.id === 'coach').gsay), 'Còn mỗi squat 100 kg. Đang 92,5 kg × 5 rồi, thêm 7,5 kg nữa thôi.');
     const v = KE.derive(Object.assign({}, st, { lifts: [{ name: 'RDL', from: 40, to: 120 }] }));
     eq('tên bài viết tắt giữ nguyên (RDL)', v.facts.find(f => f[3] === 'lift0')[1], 'kg RDL');
     eq('khoảng ngày khác năm có năm', KE.span('2026-03-03', '2027-04-16'), '03.03.2026 → 16.04.2027');
@@ -215,6 +215,15 @@ const pnb = t => { for (const p of PPHR) t = t.split(p).join(p.replace(/ /g, ' 
     const lg3 = KE.script(KE.derive(Object.assign({}, st, { body: [], lifts: [{ name: 'Deadlift', from: 60, to: 115, n: 31, d0: '2026-03-10' }] })), null).find(x => x.id === 'lift');
     eq('… ghi từ tuần đầu (≤ 2 tuần sau buổi đầu) → câu của artifact "hồi mới tập", cơ sở không ghi ngày', [SP(lg3.say), lg3.basis], ['Gần gấp đôi hồi mới tập.', 'Qua 31 buổi tập']);
     const nn = KE.derive(Object.assign({}, st, { lifts: [{ name: 'Deadlift', from: 60, to: 115 }] }));
+    /* số rep đi kèm mức tạ (chủ studio 30/12) */
+    const rp = l => { const m = KE.derive(Object.assign({}, st, { lifts: [Object.assign({ name: 'Deadlift', from: 60, to: 100, n: 9 }, l)] })), x = KE.script(m, null).find(y => y.id === 'lift') || {};
+      return [SP(x.lb), x.rep, SP(KE.printRows(m).find(r => r[0] === 'Deadlift')[1]), SP(m.facts.find(f => f[3] === 'lift0')[1])]; };
+    eq('100 kg × 3 ở nhãn, con số lớn, bản in, thẻ chia sẻ', rp({ fr: 8, tr: 3 }), ['Deadlift · 60 kg × 8 → 100 kg × 3', 3, '60 kg × 8 → 100 kg × 3 · 9 buổi', 'kg × 3 · deadlift']);
+    eq('… không rõ số rep của mức đầu → mức cao nhất vẫn có', rp({ tr: 3 }), ['Deadlift · 60 → 100 kg × 3', 3, '60 → 100 kg × 3 · 9 buổi', 'kg × 3 · deadlift']);
+    eq('… không rõ số rep nào → như cũ', rp({}), ['Deadlift · 60 → 100 kg', null, '60 → 100 kg · 9 buổi', 'kg deadlift']);
+    eq('… số rep vô lý (0 · 2,5 · 900 · chữ) → bỏ', [0, 2.5, 900, 'x'].map(v => rp({ fr: 8, tr: v })[1]), [null, null, null, null]);
+    const bwm = KE.derive(Object.assign({}, st, { lifts: [{ name: 'Dip', from: 5, to: 30, fr: 10, tr: 5, n: 9, bw: true }, { name: 'Row', from: 20, to: 28, fr: 10, tr: 8, n: 9 }] }));
+    eq('bài bodyweight không làm bài chính (tạ thêm 5 → 30 không phải khoẻ gấp sáu), vẫn có trong chỉ số', [bwm.hero.name, bwm.lifts[0].name, SP(KE.printRows(bwm).find(r => r[0] === 'Dip')[1])], ['Row', 'Dip', '30 kg × 5 · 9 buổi']);
     eq('mức tạ không có số buổi → không ghi cơ sở', [KE.script(nn, null).find(x => x.id === 'lift').basis, KE.printRows(nn).find(r => r[0] === 'Deadlift')[1]], [undefined, '60 → 115 kg']);
   }
 

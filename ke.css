@@ -103,6 +103,7 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
 .num{font-family:var(--num-f);font-weight:var(--num-w);letter-spacing:var(--num-tr);line-height:.8;white-space:nowrap;font-variant-numeric:proportional-nums lining-nums;font-size:calc(1em * var(--nk));display:inline-block}
 .nu{display:flex;align-items:baseline;gap:.06em;line-height:.8;margin:0}
 .nu .u{font-family:var(--f-sw);font-size:max(15px,.17em);letter-spacing:-.02em;line-height:1}
+.nu.rep .u{font-size:max(20px,.26em);white-space:nowrap}
 .word{font-family:var(--word-f);font-weight:var(--word-w);letter-spacing:var(--word-tr);word-spacing:.06em;line-height:var(--word-lh);margin:0;text-wrap:balance}
 .stmt{font-size:var(--fs-stmt)}
 .q{font-family:var(--q-f);font-weight:var(--q-w);letter-spacing:var(--q-tr);word-spacing:.03em;line-height:var(--q-lh);font-size:calc(var(--fs-q) * 1.15);margin:0;text-wrap:pretty}

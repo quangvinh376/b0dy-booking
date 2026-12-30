@@ -90,6 +90,8 @@ Máy chủ của trang **booking.b0dy.studio**, thay cho Apps Script để mọi
     sổ đặt lịch đang giữ (lấp giờ). Hai lượt `batchGet`, chỉ khi có khách thật sự cần; chỉ mục cả phòng giữ trong bộ nhớ `TTL_STORY` 10 phút.
     Google lỗi → bản đã đọc nếu chưa quá `STORY_STALE` 6 giờ, rồi mới `story: null`. Người chưa có trong chỉ mục (vừa gia hạn, đổi mã) → đọc lại, tối
     đa một lần / phút. Tìm cột theo TÊN: thiếu cột → bỏ bảng đó + nhật ký `story_bang_doi_cot`, không đoán. Không ghi gì vào Sheets.
+    Mức tạ (`lifts`): `from` · `to` kèm số rep `fr` · `tr` (set Đạt nặng nhất, bằng tạ thì nhiều rep nhất). Bài bodyweight (`isBodyweight`, trường `bw`): 0 kg = đúng
+    bodyweight, KG = tạ treo thêm (chủ studio 30/12); set ghi ≥ 40 kg là gõ cả cân nặng → bỏ.
     Bộ lọc số gõ nhầm: tạ > 500 kg · bài có hai buổi liền nhau lệch > 2 lần · số đo có hai lần liền nhau lệch > 20 %. Ghi chú nội bộ của coach
     (cột Form, Ghi chú) không được đọc vào câu chuyện.
   - Kiểm sau khi bật: `lt_ping {story: true}` → `story: {on, ok, sessionLog: %, logbook: %, bad: [bảng hỏng]}` (% dòng nối được với một hội viên).

@@ -22,6 +22,13 @@ const hourOf = v => { const m = typeof v === 'number' && v >= 0 && v < 1 ? [0, M
 /** giờ ký app: "app 18:05 · ký: …" → 18 (phòng mở 05–22) */
 const signOf = v => { const m = txt(v).match(/(?:^|\D)(\d{1,2}):\d{2}/), h = m ? +m[1] : null; return h !== null && h >= 5 && h <= 22 ? h : null; };
 
+/* Bài tập bằng cân nặng cơ thể (dip, hít xà, chống đẩy…): KG = tạ treo / đeo THÊM, 0 = đúng bodyweight (chủ studio 30/12). Thời gian đầu có coach
+   gõ luôn cân nặng của khách vào cột KG (67,5 · 75 · 97,5); tạ thêm cao nhất đúng nghĩa đang có là 35 kg → từ BW_WRONG trở lên coi là gõ nhầm, bỏ set đó. */
+const BW_EX = /(^| )(dips?|chin ups?|pull ups?|muscle ups?|knee raises?|leg raises?|nordic|glute ham|ring|(?<!soleus )push ups?)( |$)/;
+const BW_WRONG = 40;
+export const isBodyweight = n => BW_EX.test(C.nameKey(n));
+const badKg = (n, kg) => !(kg >= 0) || kg > MAX_KG || (kg >= BW_WRONG && isBodyweight(n));
+
 /** Tab "Khách của <coach>" của file Customer database */
 export const isCoachTab = title => /^khach cua /.test(C.nameKey(title));
 export const isSummaryTab = title => C.nameKey(title) === 'tong hop bai';
@@ -75,7 +82,7 @@ export function indexStory(src, led, list) {
   (src.coachTabs || []).forEach((rows, i) => {
     const t = table(rows || [], ['Ngày', 'Khách', 'Loại', 'Bài tập', 'KG', 'REP', 'Chỉ số', 'Giá trị']);
     if (!t) { S.stat.bad.push('Khách của #' + (i + 1)); return; }
-    const d = t.at('Ngày'), n = t.at('Khách'), l = t.at('Loại'), b = t.at('Bài tập'), kg = t.at('KG'), rep = t.at('REP'), m = t.at('Chỉ số'), v = t.at('Giá trị'), c = t.at('Mã KH');
+    const d = t.at('Ngày'), n = t.at('Khách'), l = t.at('Loại'), b = t.at('Bài tập'), kg = t.at('KG'), rep = t.at('REP'), m = t.at('Chỉ số'), v = t.at('Giá trị'), c = t.at('Mã KH'), ok = t.at('Đạt');
     t.rows.forEach(r => {
       const loai = r ? txt(r[l]) : ''; if (loai !== 'SET' && loai !== 'ĐO' && loai !== 'MỤC TIÊU') return;
       S.stat.lb++;
@@ -84,14 +91,17 @@ export function indexStory(src, led, list) {
       const p = of(k);
       if (loai === 'MỤC TIÊU') { p.goal.push({ m: txt(r[m]), v: numOf(r[v]) }); return; }
       const iso = isoOf(r[d]); if (!iso) return;
-      if (loai === 'SET') p.set.push({ d: iso, n: txt(r[b]), kg: numOf(r[kg]), rep: numOf(r[rep]) });
+      if (loai === 'SET') p.set.push({ d: iso, n: txt(r[b]), kg: numOf(r[kg]), rep: numOf(r[rep]), ok: ok < 0 || numOf(r[ok]) !== 0 });
       else p.body.push({ d: iso, m: txt(r[m]), v: numOf(r[v]) });
     });
   });
   const sm = src.summary && src.summary.length ? table(src.summary, ['Ngày', 'Khách', 'Bài tập', 'KG', 'Khối lượng']) : null;   /* chỉ có tên khách */
   if (sm) {
-    const d = sm.at('Ngày'), n = sm.at('Khách'), b = sm.at('Bài tập'), kg = sm.at('KG'), v = sm.at('Khối lượng');
-    sm.rows.forEach(r => { const iso = r && isoOf(r[d]), k = iso && keyOf('', r[n]); if (k) of(k).sum.push({ d: iso, n: txt(r[b]), kg: numOf(r[kg]), v: numOf(r[v]) }); });
+    const d = sm.at('Ngày'), n = sm.at('Khách'), b = sm.at('Bài tập'), kg = sm.at('KG'), v = sm.at('Khối lượng'), rep = sm.at('REP'), ok = sm.at('Đạt');
+    sm.rows.forEach(r => {
+      const iso = r && isoOf(r[d]), k = iso && keyOf('', r[n]); if (!k) return;
+      of(k).sum.push({ d: iso, n: txt(r[b]), kg: numOf(r[kg]), v: numOf(r[v]), rep: rep < 0 ? null : numOf(r[rep]), ok: ok < 0 || numOf(r[ok]) !== 0 });
+    });
   } else if (src.summary && src.summary.length) S.stat.bad.push('Tổng hợp bài');
   return S;
 }
@@ -112,24 +122,35 @@ export function storyFacts(key, S, today, ended) {
   /* tạ theo ngày: Σ kg × rep. Tab nóng vẫn giữ vài set của ngày đã lưu trữ → mỗi (ngày, bài) lấy số LỚN hơn của hai nguồn, không cộng trùng */
   const vol = {}, ex = {};
   const put = (d, n, v, src) => { const x = vol[d] || (vol[d] = {}), y = x[n] || (x[n] = { hot: 0, sum: 0 }); y[src] += v; };
-  const lift = (n, d, kg) => { if (!n || !(kg > 0)) return; const e = ex[n] || (ex[n] = {}); e[d] = Math.max(e[d] || 0, kg); };
+  /* set cao nhất của một bài trong ngày — cùng luật "Hiệu suất tập" của app coach: chỉ set Đạt, nặng hơn thắng, bằng tạ thì nhiều rep hơn. Set 0 kg chỉ
+     tính cho bài bodyweight (0 = chưa treo thêm tạ) */
+  const better = (a, b) => !b || a.kg > b.kg || (a.kg === b.kg && (a.rep || 0) > (b.rep || 0));
+  const lift = o => {
+    if (!o.n || !o.ok || !(o.kg > 0 || (o.kg === 0 && isBodyweight(o.n)))) return;
+    const e = ex[o.n] || (ex[o.n] = {}), x = { kg: o.kg, rep: o.rep > 0 && o.rep <= 200 ? Math.round(o.rep) : null }; if (better(x, e[o.d])) e[o.d] = x;
+  };
   p.set.forEach(o => {
-    if (o.d > today || !(o.kg > 0) || o.kg > MAX_KG) return;
-    if (o.rep > 0 && o.rep <= 200) put(o.d, o.n, o.kg * o.rep, 'hot');
-    lift(o.n, o.d, o.kg);
+    if (o.d > today || badKg(o.n, o.kg)) return;
+    if (o.kg > 0 && o.rep > 0 && o.rep <= 200) put(o.d, o.n, o.kg * o.rep, 'hot');
+    lift(o);
   });
-  p.sum.forEach(o => { if (o.d > today || o.kg > MAX_KG) return; if (o.v > 0) put(o.d, o.n, o.v, 'sum'); lift(o.n, o.d, o.kg); });
+  p.sum.forEach(o => { if (o.d > today || badKg(o.n, o.kg)) return; if (o.v > 0) put(o.d, o.n, o.v, 'sum'); lift(o); });
   const load = {};
   Object.keys(vol).forEach(d => { const t = Object.keys(vol[d]).reduce((a, n) => a + Math.max(vol[d][n].hot, vol[d][n].sum), 0); if (t > 0) load[d] = Math.round(t); });
-  /* mức tạ: bài có ≥ 3 ngày ghi kg — ngày đầu → mức CAO NHẤT đã lên tới (buổi gần nhất hay là buổi nhẹ), n = số buổi có ghi bài đó. Hai
+  /* mức tạ: bài có ≥ 3 ngày ghi kg — ngày đầu → mức CAO NHẤT đã lên tới (buổi gần nhất hay là buổi nhẹ), n = số buổi có ghi bài đó. Mức tạ luôn đi
+     kèm số rep (chủ studio 30/12): fr = rep của mức đầu, tr = rep nhiều nhất từng làm ở mức cao nhất. bw: bài bodyweight, KG là tạ thêm. Hai
      buổi liền nhau lệch quá 2 lần (47,5 ↔ 10 kg) → coach ghi hai máy / set khởi động dưới cùng tên bài: bỏ bài đó. Hai bài trùng tên sau
      khi rút gọn → giữ bài nặng hơn */
   const byName = {};
   Object.keys(ex).forEach(n => {
-    const ds = Object.keys(ex[n]).sort(), v = ds.map(d => ex[n][d]); if (ds.length < 3) return;
-    if (v.some((x, i) => i && Math.max(x, v[i - 1]) > 2 * Math.min(x, v[i - 1]))) return;
-    const l = { name: short(n), from: v[0], to: Math.max(...v), n: ds.length, d0: ds[0] }, o = byName[l.name];
-    if (!o || l.to > o.to) byName[l.name] = l;
+    const ds = Object.keys(ex[n]).sort(), s = ds.map(d => ex[n][d]), v = s.map(x => x.kg), bw = isBodyweight(n); if (ds.length < 3) return;
+    if (!bw && v.some((x, i) => i && Math.max(x, v[i - 1]) > 2 * Math.min(x, v[i - 1]))) return;
+    const top = s.reduce((a, x) => better(x, a) ? x : a, null); if (!(top.kg > 0)) return;
+    const l = { name: short(n), from: v[0], to: top.kg, n: ds.length, d0: ds[0] }, o = byName[l.name];
+    if (s[0].rep) l.fr = s[0].rep;
+    if (top.rep) l.tr = top.rep;
+    if (bw) l.bw = true;
+    if (!o || l.to > o.to || (l.to === o.to && (l.tr || 0) > (o.tr || 0))) byName[l.name] = l;
   });
   /* số đo: mỗi ngày đo một bản ghi */
   const bd = {};

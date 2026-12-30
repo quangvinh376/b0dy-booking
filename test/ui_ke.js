@@ -8,6 +8,7 @@
    1.9.1: thanh truyện bấm được (tới thẳng đoạn đó, kể cả vượt câu hỏi chưa trả lời; Tiếp vẫn bắt chốt) · "Tới cuối →" chỉ sau khi đã xem
    hết một lần (theo từng câu chuyện), ẩn ở khoảnh khắc cuối · Home / End · trang thật (không ?qc): thẻ chỉ có khi máy chủ có nguồn câu chuyện.
    1.16.0 (28/12): nút toả sóng tới khi mở hành trình lần đầu, sau đó đứng yên (nhớ trên máy + máy chủ).
+   1.16.2 (30/12): mức tạ luôn đi kèm số rep (100 kg × 3).
    1.16.1 (29/12): thẻ cho MỌI khách đủ dữ liệu, kể cả đang giữa gói (Hà Minh Quân) · 1.10.0 (17/11): khách ĐÃ HẾT GÓI: tìm tên + 4 số
    cuối → vào thẳng ke.html ở "Khoe thành tích", "← Tới đầu" / "Tới cuối →", màn cuối = câu kết coach + "Không phải bạn?" (đăng xuất) ·
    chưa có câu chuyện → màn "Gói tập đã kết thúc" · Back từ hành trình → màn đó + "Xem lại câu chuyện" (không tự mở lại) · mọi con số từ
@@ -182,6 +183,9 @@ async function run(browser, server, mobile) {
   ok(tag + ': chốt 200 tấn → "Sát sàn sạt…" · 214,6', await curId() === 'mtn' && /Sát sàn sạt/.test(await page.textContent('#stage .scr.on .say.dim')) && (await page.textContent('.scr.on .nu .num')) === '214,6');
   await next(); await sleep(1600);
   ok(tag + ': thanh tạ 115 kg (2 đĩa mới rơi vào, 1 đĩa trượt mỗi bên)', await page.evaluate(() => document.querySelectorAll('.scr.on .bbs .add').length === 4 && document.querySelectorAll('.scr.on .bbs .keep').length === 2 && document.querySelector('.scr.on .nu .num').textContent === '115'));
+  const lf = await page.evaluate(() => { const s = document.querySelector('.scr.on'), u = s.querySelector('.nu .u'), r = u.getBoundingClientRect(), b = s.getBoundingClientRect();
+    return { u: u.textContent, lb: s.querySelector('.lb').textContent.replace(/\u00a0/g, ' '), one: r.height < parseFloat(getComputedStyle(u).fontSize) * 1.5, fit: r.right <= b.right - 12, px: parseFloat(getComputedStyle(u).fontSize) }; });
+  ok(tag + ': số rep đứng cạnh mức tạ — "115 kg × 3", nhãn "60 kg × 10 → 115 kg × 3", một dòng, không tràn', lf.u === 'kg × 3' && lf.lb === 'Deadlift · 60 kg × 10 → 115 kg × 3' && lf.one && lf.fit && lf.px >= 20, lf);
   await next(); await page.locator('.scr.on .rng').fill('4.2'); await sleep(100);
   ok(tag + ': ô đoán cân hiện "4,2"', (await page.textContent('.scr.on .val .num')) === '4,2');
   await page.click('.scr.on .guess .btn'); await sleep(900);
@@ -409,7 +413,7 @@ async function gate(browser, server) {
   for (const [label, story] of [['máy chủ chưa đặt nguồn (story null)', null], ['máy chủ không có lệnh lt_story (Apps Script dự phòng)', undefined]]) {
     const w = await go({ story }); await sleep(1500); const g = await look(w.page);
     ok('trang thật · ' + label + ' → không thẻ, không gợi ý, không lưu gì của hành trình', g.ke && !g.chip && !g.hint && g.ss.length === 0 && w.t.calls.indexOf('lt_story') >= 0, Object.assign(g, { calls: w.t.calls }));
-    ok('… VER 1.16.1 · 0 lỗi console', g.ver === '1.16.1' && w.errs.length === 0, [g.ver, w.errs]);
+    ok('… VER 1.16.2 · 0 lỗi console', g.ver === '1.16.2' && w.errs.length === 0, [g.ver, w.errs]);
     await w.ctx.close();
   }
   const story = Object.assign({ name: 'Đức Nam', call: '', coach: 'Quyết Hán', code: 'B901DY', id: 'idbam01', ver: '2026-08-01' }, SAMPLE('Nam')); delete story.closing;

@@ -202,10 +202,13 @@ function derive(story) {
   /* mức tạ: bài nặng nhất có tiến bộ rõ là bài chính (thanh tạ) */
   M.lifts = (Array.isArray(story.lifts) ? story.lifts : []).map(function (l) {
     /* n: số buổi có ghi bài này · d0: ngày của mức "from" (lần đầu coach ghi bài này) */
-    return l && { name: str(l.name, 30), from: pos(l.from), to: pos(l.to), n: pos(l.n) && l.n % 1 === 0 ? l.n : null, d0: okIso(l.d0) ? l.d0 : '' };
+    /* fr · tr: số rep của mức "from" · "to" (mức tạ không tách khỏi số rep, chủ studio 30/12) · bw: bài bodyweight, kg là tạ thêm */
+    var rep = function (v) { return pos(v) && v % 1 === 0 && v <= 200 ? v : null; };
+    return l && { name: str(l.name, 30), from: pos(l.from), to: pos(l.to), n: pos(l.n) && l.n % 1 === 0 ? l.n : null, d0: okIso(l.d0) ? l.d0 : '', fr: rep(l.fr), tr: rep(l.tr), bw: !!l.bw };
   }).filter(function (l) { return l && l.name && l.to; }).sort(function (a, b) { return b.to - a.to; });
+  /* bài bodyweight không làm bài chính: thanh tạ và "gấp đôi hồi mới tập" tính trên tạ thêm sẽ sai (treo 5 → 15 kg không phải khoẻ gấp ba) */
   M.hero = null;
-  for (var k = 0; k < M.lifts.length; k++) { var L = M.lifts[k]; if (L.from && L.to >= 20 && L.to >= L.from * 1.1 && L.to <= 500 && (!L.n || L.n >= 3)) { M.hero = L; break; } }
+  for (var k = 0; k < M.lifts.length; k++) { var L = M.lifts[k]; if (!L.bw && L.from && L.to >= 20 && L.to >= L.from * 1.1 && L.to <= 500 && (!L.n || L.n >= 3)) { M.hero = L; break; } }
 
   /* cơ thể: lần đo đầu → lần đo gần nhất */
   var body = (Array.isArray(story.body) ? story.body : []).filter(function (b) { return b && okIso(b.d) && (!asOf || b.d <= asOf); })
@@ -295,7 +298,7 @@ function nickOf(M) {
 function paletteOf(M) {
   if (!M.habit || M.topH < 16 || M.topH > 19) return null;
   var third;
-  if (M.hero) third = { word: 'Vàng chanh ' + num(M.hero.to), say: 'Màu của ' + (M.streak.cur >= FULL ? 'chuỗi ' + M.streak.cur + ' tuần và ' : '') + 'mức ' + lower1(M.hero.name) + ' ' + num(M.hero.to) + ' kg.', tag: 'VÀNG CHANH ' + num(M.hero.to) };
+  if (M.hero) third = { word: 'Vàng chanh ' + num(M.hero.to), say: 'Màu của ' + (M.streak.cur >= FULL ? 'chuỗi ' + M.streak.cur + ' tuần và ' : '') + 'mức ' + lower1(M.hero.name) + ' ' + kgRep(M.hero.to, M.hero.tr) + '.', tag: 'VÀNG CHANH ' + num(M.hero.to) };
   else third = { word: 'Vàng chanh ' + M.n, say: 'Màu của ' + M.n + ' buổi bạn đã có mặt.', tag: 'VÀNG CHANH ' + M.n };
   return [
     { c: 'dusk', word: 'Cam ' + hh(M.topH), say: 'Màu trời lúc bạn bắt đầu tập.', tag: 'CAM ' + hh(M.topH) },
@@ -314,7 +317,7 @@ function factsOf(M) {
   if (M.streak.cur < FULL && M.run) F.push([String(M.run.n), 'tuần liền, từ ' + PACE + ' buổi', 'Chuỗi ' + M.run.n + ' tuần', 'streak']);
   if (M.streak.cur >= FULL) F.push([String(M.streak.cur), 'tuần liền, chưa đứt', 'Chuỗi ' + M.streak.cur + ' tuần', 'streak']);
   if (M.tons) F.push([num(M.tons), 'tấn đã nâng · ' + M.loadN + ' buổi', num(M.tons) + ' tấn', 'tons']);
-  M.lifts.slice(0, 4).forEach(function (l, i) { F.push([num(l.to), 'kg ' + lower1(l.name), l.name, 'lift' + i]); });
+  M.lifts.slice(0, 4).forEach(function (l, i) { F.push([num(l.to), 'kg ' + (l.tr ? '×' + NB + l.tr + ' · ' : '') + lower1(l.name), l.name, 'lift' + i]); });
   var dk = M.change('kg');
   if (dk && Math.abs(dk) >= 0.5) F.push([num(Math.abs(dk)), 'kg cân nặng đã ' + (dk < 0 ? 'giảm' : 'tăng'), 'Cân nặng', 'kg']);
   MEAS.forEach(function (x) { var c = M.change(x[0]); if (c && Math.abs(c) >= 0.5) F.push([num(Math.abs(c)), 'cm ' + x[1] + ' đã ' + (c < 0 ? 'giảm' : 'tăng'), x[2], x[0]]); });
@@ -388,6 +391,10 @@ function liftRatio(r, kg, d0) {
   if (r >= 1.45) return 'Gấp rưỡi ' + ref + '.';
   return d0 ? 'Thêm ' + num(kg) + ' kg so với ' + ref + '.' : 'Nặng hơn hồi mới tập ' + num(kg) + ' kg.';
 }
+/** "100 kg × 3" — không rõ số rep thì chỉ còn "100 kg" */
+function kgRep(kg, rep) { return num(kg) + (rep ? NB + 'kg' + NB + '×' + NB + rep : ' kg'); }
+/** "60 kg × 10 → 100 kg × 3" · thiếu số rep của một trong hai mức → "60 → 100 kg" như cũ, số rep của mức cao nhất vẫn giữ */
+function fromTo(l) { return l.fr && l.tr ? kgRep(l.from, l.fr) + NB + '→' + NB + kgRep(l.to, l.tr) : num(l.from) + ' → ' + kgRep(l.to, l.tr); }
 /** mức tạ so với cân nặng */
 function liftBody(b) {
   if (b >= 1.95) return ' Thậm chí là gấp đôi trọng lượng cơ thể luôn.';
@@ -506,7 +513,7 @@ function script(M, next) {
   if (M.hero) {
     var h = M.hero;
     var late = h.d0 && h.d0 > add(M.first, 13) ? h.d0 : '';           /* coach bắt đầu ghi bài này muộn: so với hôm đó, không "hồi mới tập" */
-    var lo = push({ id: 'lift', bg: 'dusk', lb: h.name + ' · ' + num(h.from) + ' → ' + num(h.to) + ' kg', from: h.from, to: h.to, aria: platesLabel(h.to),
+    var lo = push({ id: 'lift', bg: 'dusk', lb: h.name + ' · ' + fromTo(h), from: h.from, to: h.to, rep: h.tr, aria: platesLabel(h.to),
            say: liftRatio(h.to / h.from, h.to - h.from, late) + (M.bw ? liftBody(h.to / M.bw) : ''), dim: 'Một tràng vỗ tay dành cho bạn.' });
     if (h.n || late) lo.basis = (h.n ? 'Qua ' + h.n + ' buổi tập' : '') + (h.n && late ? ' · ' : '') + (late ? 'từ ' + ddmm(late) : '');   /* cơ sở khi nguồn có */
   }
@@ -554,7 +561,7 @@ function script(M, next) {
       if (!rest.length) o.gsay = 'Đạt hết rồi đấy. Mục tiêu mới, coach sẽ đặt cùng bạn.';
       else if (rest.length === 1) {
         var g = rest[0], lift = g.lift && M.lifts.filter(function (l) { return l.name.toLowerCase() === g.lift.toLowerCase(); })[0];
-        o.gsay = lift && g.target && g.target > lift.to ? 'Còn mỗi ' + lower1(g.t) + '. Đang ' + num(lift.to) + ' rồi, thêm ' + num(g.target - lift.to) + ' kg nữa thôi.' : 'Còn mỗi ' + lower1(g.t) + ' nữa thôi.';
+        o.gsay = lift && g.target && g.target > lift.to ? 'Còn mỗi ' + lower1(g.t) + '. Đang ' + (lift.tr ? kgRep(lift.to, lift.tr) : num(lift.to)) + ' rồi, thêm ' + num(g.target - lift.to) + ' kg nữa thôi.' : 'Còn mỗi ' + lower1(g.t) + ' nữa thôi.';
       } else o.gsay = 'Còn ' + rest.length + ' mục tiêu nữa. Cứ đều thế này là tới.';
     }
     push(o);
@@ -608,7 +615,7 @@ function printRows(M) {
   if (M.streak.cur >= FULL) R.push(['Chuỗi hiện tại', M.streak.cur + ' tuần liền']);
   else if (M.run) R.push([M.run.live ? 'Chuỗi hiện tại' : 'Chuỗi dài nhất', M.run.n + ' tuần liền · mỗi tuần từ ' + PACE + ' buổi']);
   if (M.tons) R.push(['Tổng tạ đã nâng', num(M.tons) + ' tấn · từ ' + M.loadN + ' buổi tập']);
-  M.lifts.slice(0, 4).forEach(function (l) { R.push([l.name, (l === M.hero ? num(l.from) + ' → ' + num(l.to) + ' kg' : num(l.to) + ' kg') + (l.n ? ' · ' + l.n + ' buổi' : '')]); });
+  M.lifts.slice(0, 4).forEach(function (l) { R.push([l.name, (l === M.hero ? fromTo(l) : kgRep(l.to, l.tr)) + (l.n ? ' · ' + l.n + ' buổi' : '')]); });
   /* số đo: cơ sở (hai lần đo so với nhau) ghi MỘT hàng ngay trước các hàng thay đổi */
   var B = [], ch = function (lbl, f, unit) { var c = M.change(f); if (c && Math.abs(c) >= 0.5) B.push([lbl, (c < 0 ? 'Giảm ' : 'Tăng ') + num(Math.abs(c)) + ' ' + unit]); };
   ch('Cân nặng', 'kg', 'kg'); ch('Khối cơ', 'muscle', 'kg'); ch('Vòng eo', 'waist', 'cm'); ch('Vòng hông', 'hip', 'cm'); ch('Vòng ngực', 'chest', 'cm'); ch('Vòng đùi', 'thigh', 'cm');

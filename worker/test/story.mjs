@@ -5,6 +5,7 @@
 import { createRequire } from 'module';
 import { BookingCore } from '../src/booking.js';
 import * as C from '../src/core.js';
+import { indexStory, storyFacts, isBodyweight } from '../src/story.js';
 import { FakeGoogle, FakeStorage, fakeServiceAccount } from './fake_google.mjs';
 import { STORIES, SAMPLE } from '../../qc-ke.js';
 const require = createRequire(import.meta.url);
@@ -159,7 +160,7 @@ console.log('\n== bản thật: đọc thẳng SESSION LOG + logbook + sổ đ�
   ok('… chỉ buổi "Đã tập" của chính mình (nối bằng Mã KH, thiếu mã thì bằng tên), không lẫn khách khác, không tính "Vắng"', st.sessions.map(x => x[0]).join() === w.days.join(), st.sessions);
   ok('… giờ: khung giờ → sổ đặt lịch → giờ ký app', st.sessions.every(x => x[1] === 18), st.sessions.map(x => x[1]));
   ok('… tạ theo ngày từ logbook + "Tổng hợp bài"; 6000 kg gõ nhầm bị bỏ', Object.keys(st.load).length === 7 && st.load[w.days[3]] === 1440 && !st.load[w.days[0]], st.load);
-  ok('… mức tạ: tên gọn, đầu → cao nhất, số buổi; bài nhảy 47,5 ↔ 10 kg bị bỏ', st.lifts.length === 1 && JSON.stringify(st.lifts[0]) === JSON.stringify({ name: 'Back Squat', from: 40, to: 60, n: 6, d0: w.days[10] }), st.lifts);
+  ok('… mức tạ: tên gọn, đầu → cao nhất, số buổi; bài nhảy 47,5 ↔ 10 kg bị bỏ', st.lifts.length === 1 && JSON.stringify(st.lifts[0]) === JSON.stringify({ name: 'Back Squat', from: 40, to: 60, n: 6, d0: w.days[10], fr: 10, tr: 10 }), st.lifts);
   ok('… số đo gộp từ hai tab coach (khách đổi coach)', JSON.stringify(st.body) === '[{"d":"2026-08-12","waist":88},{"d":"2026-10-10","waist":84}]', st.body);
   ok('… ghi chú nội bộ của coach KHÔNG ra trình duyệt', JSON.stringify(r).indexOf('đau gối') < 0 && JSON.stringify(r).indexOf('0900000004') < 0);
   const M = KE.derive(st); ok('… trang kể được, đủ 5 màn chính', M && M.core.length === 5, M && M.core);
@@ -182,6 +183,32 @@ console.log('\n== bản thật: đọc thẳng SESSION LOG + logbook + sổ đ�
   ok('Một tab coach bị đổi cột → bỏ tab đó (có ghi nhật ký), phần còn lại vẫn kể', r.story && r.story.body.length === 1 && w2.logs.some(x => x.ev === 'story_bang_doi_cot'), [r.story && r.story.body, w2.logs]);
   const h2 = (await w2.wk.api({ action: 'lt_ping', story: true })).story;
   ok('… lt_ping {story: true} báo đúng bảng hỏng', h2.ok === false && h2.bad.length === 1, h2);
+}
+
+console.log('\n== Mức tạ kèm số rep · bài bodyweight ==');
+{
+  const H = ['Ngày', 'Khách', 'Loại', 'Bài tập', 'KG', 'REP', 'Đạt', 'Chỉ số', 'Giá trị', 'Mã KH'], D = ['2026-09-01', '2026-09-08', '2026-09-15', '2026-09-22'];
+  const ses = [['Ngày', 'Khung giờ', 'Học viên', 'Trạng thái', 'Ký điện tử', 'Mã KH']].concat(D.map(x => [x, '18:00', 'Đỗ Gia Bảo', 'Đã tập', '', 'B904DY']));
+  const L = [{ key: 'k', name: 'Đỗ Gia Bảo', codes: ['B904DY'] }]; L.alias = { B904DY: 'k', ['#' + C.nameKey('Đỗ Gia Bảo')]: 'k' };
+  const run = (sets, sum) => { const S = indexStory({ sessionLog: ses, coachTabs: [[H].concat(sets.map(s => [D[s[0]], 'Đỗ Gia Bảo', 'SET', s[1], s[2], s[3], s[4] === undefined ? 1 : s[4], '', '', 'B904DY']))], summary: sum || [] }, [], L);
+    return storyFacts('k', S, '2026-10-01', false) || {}; };
+  const one = (r, n) => (r.lifts || []).find(l => l.name === n);
+  let r = run([[0, 'Deadlift', 60, 8], [0, 'Deadlift', 60, 10], [1, 'Deadlift', 80, 5], [2, 'Deadlift', 100, 2], [2, 'Deadlift', 100, 3], [3, 'Deadlift', 100, 1]]), l = one(r, 'Deadlift');
+  ok('mức cao nhất đi với số rep NHIỀU NHẤT đã làm ở mức đó (100 kg × 3), mức đầu cũng vậy (60 kg × 10)', l && l.from === 60 && l.fr === 10 && l.to === 100 && l.tr === 3, l);
+  r = run([[0, 'Deadlift', 60, 8], [1, 'Deadlift', 80, 5], [2, 'Deadlift', 90, 3], [2, 'Deadlift', 110, 3, 0]]); l = one(r, 'Deadlift');
+  ok('… set Chưa đạt (110 kg) không phải mức tạ cao nhất', l && l.to === 90 && l.tr === 3, l);
+  r = run([[2, 'Deadlift', 80, 5], [3, 'Deadlift', 90, 4]], [['Ngày', 'Khách', 'Bài tập', 'KG', 'REP', 'Đạt', 'Khối lượng'], [D[0], 'Đỗ Gia Bảo', 'Deadlift', 60, 12, 1, 1440]]); l = one(r, 'Deadlift');
+  ok('… ngày đã lưu trữ ("Tổng hợp bài") cũng có số rep', l && l.from === 60 && l.fr === 12 && l.to === 90 && l.tr === 4 && l.n === 3, l);
+  r = run([[0, 'Dip', 67.5, 5], [0, 'Dip', 72.5, 3], [1, 'Dip', 0, 12], [2, 'Dip', 5, 10], [3, 'Dip', 20, 6], [3, 'Dip', 20, 8]]); l = one(r, 'Dip');
+  ok('dip: gõ cả cân nặng (67,5 · 72,5) bị bỏ, 0 = bodyweight, tạ thêm cao nhất 20 kg × 8', l && l.from === 0 && l.fr === 12 && l.to === 20 && l.tr === 8 && l.n === 3 && l.bw === true, l);
+  ok('… số tấn chỉ tính tạ thêm', JSON.stringify(r.load) === JSON.stringify({ [D[2]]: 50, [D[3]]: 280 }), r.load);
+  r = run([[0, 'Push-Up', 0, 10], [1, 'Push-Up', 0, 12], [2, 'Push-Up', 0, 15]]); ok('… chỉ tập bodyweight, chưa treo tạ → không có mức tạ để kể', !one(r, 'Push-Up'), r.lifts);
+  r = run([[0, 'BB Back Squat', 60, 5], [1, 'BB Back Squat', 0, 5], [2, 'BB Back Squat', 70, 5], [3, 'BB Back Squat', 80, 5]]); l = one(r, 'BB Back Squat');
+  ok('… bài tạ thường: 0 kg vẫn là chưa ghi, 80 kg không bị coi là gõ nhầm', l && l.n === 3 && l.to === 80 && !l.bw, l);
+  r = run([], [['Ngày', 'Khách', 'Bài tập', 'KG', 'REP', 'Đạt', 'Khối lượng'], [D[0], 'Đỗ Gia Bảo', 'Chin-Up (Wide Pronated Grip)', 85, 3, 1, 7755]]);
+  ok('… số gõ nhầm trong "Tổng hợp bài" cũng không vào số tấn', !Object.keys(r.load || {}).length, r.load);
+  ok('nhận bài bodyweight theo tên', ['Dip', 'Push-Up', 'Incline Push-Up', 'Weighted Push-Up', 'Chin-Up (Medium Neutral Grip)', 'Pull-Up', 'Hanging Leg Raise', 'Ring Push-Up', 'Nordic Hamstring Curl'].every(isBodyweight) &&
+     !['Soleus Push-Up', 'BB Back Squat', 'Lat Pulldown (Neutral Grip)', 'DB Bulgarian Split Squat', 'Johnson Calf Raise', 'Spoto Press'].some(isBodyweight));
 }
 
 console.log('\n== QC: dữ liệu giả hợp lệ ==');

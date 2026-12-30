@@ -186,7 +186,8 @@ B.mtn = m => {
   return [h('p', 'lb a', m.lb), nu('rise mt24 acidt', num(KE.num(m.value), { count: m.value, from: 'g4', dec: 1 }), 'tấn', fz('min(28cqi,13cqb)')),
     basis(m), h('p', 'say lg a mt24', m.say, { '--d0': '.3s' }), REF.r4, grow('var(--s24)'), box];
 };
-B.lift = m => [h('p', 'lb a', m.lb), nu('rise mt24', num(KE.num(m.to), { count: m.to, from0: m.from }), 'kg', fz('min(34cqi,15cqb)')), basis(m),
+/* số rep đứng ngay cạnh mức tạ, to hơn đơn vị thường; mức tạ 5 ký tự (102,5) thu lại cho đủ chỗ */
+B.lift = m => [h('p', 'lb a', m.lb), nu('rise mt24' + (m.rep ? ' rep' : ''), num(KE.num(m.to), { count: m.to, from0: m.from }), m.rep ? 'kg × ' + m.rep : 'kg', fz(m.rep && KE.num(m.to).length > 4 ? 'min(27cqi,15cqb)' : 'min(34cqi,15cqb)')), basis(m),
   add(h('div', 'bbwrap'), barbell(m)), h('p', 'say lg a', m.say, { '--d0': '.4s' }), h('p', 'say a dim mt12', m.dim, { '--d0': '1.4s' })];
 B.body = m => {
   REF.r5t = h('p', 'lb a', 'Đáp án');

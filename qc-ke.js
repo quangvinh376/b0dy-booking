@@ -48,7 +48,7 @@ const GOALS1 = [{ t: 'Deadlift 100 kg', done: true }, { t: 'Giảm 4 kg', done: 
 export function SAMPLE(call) {
   return {
     v: 2, asOf: '2026-10-16', sessions: S1.map(x => x.slice()), load: Object.assign({}, L1),
-    lifts: [{ name: 'Deadlift', from: 60, to: 115, n: 31 }, { name: 'Squat', from: 50, to: 92.5, n: 29 }, { name: 'Bench press', from: 35, to: 70, n: 27 }],
+    lifts: [{ name: 'Deadlift', from: 60, fr: 10, to: 115, tr: 3, n: 31 }, { name: 'Squat', from: 50, fr: 10, to: 92.5, tr: 5, n: 29 }, { name: 'Bench press', from: 35, fr: 10, to: 70, tr: 6, n: 27 }],
     pullup: { first: '2026-09-23', reps: 6 }, body: BODY1.map(b => Object.assign({}, b)), goals: GOALS1.map(g => Object.assign({}, g)),
     note: call + ' giữ T2, T4, T6 đều như đồng hồ. Deadlift đã chắc. Mục tiêu tiếp theo: squat 100 kg trước Tết.', room: { blankAgain: 43 }
   };
@@ -62,7 +62,7 @@ const L2 = perDay(S2, 23, [3000, 3060, 4620, 4680, 4740, 4800, 4860, 3420, 3480,
 function LINH() {
   return {
     v: 2, asOf: '2026-10-17', sessions: S2.map(x => x.slice()), load: Object.assign({}, L2),
-    lifts: [{ name: 'Hip thrust', from: 40, to: 100, n: 19 }, { name: 'Squat', from: 30, to: 60, n: 16 }],
+    lifts: [{ name: 'Hip thrust', from: 40, fr: 12, to: 100, tr: 8, n: 19 }, { name: 'Squat', from: 30, fr: 10, to: 60, tr: 8, n: 16 }],
     goals: [{ t: 'Hip thrust 80 kg', done: true }, { t: 'Tập đủ 3 buổi 4 tuần liền', done: true }], room: { blankAgain: 43 }
   };
 }
@@ -79,7 +79,7 @@ function OANH() {
   ses.slice(-8).forEach((x, i) => { load[x[0]] = 1180 + i * 95; });
   return {
     v: 2, sessions: ses, load: load,
-    lifts: [{ name: 'Squat', from: 40, to: 62.5, n: 6, d0: '2026-09-14' }, { name: 'Hip thrust', from: 50, to: 80, n: 5, d0: '2026-09-17' }],
+    lifts: [{ name: 'Squat', from: 40, fr: 10, to: 62.5, tr: 6, n: 6, d0: '2026-09-14' }, { name: 'Hip thrust', from: 50, fr: 12, to: 80, tr: 8, n: 5, d0: '2026-09-17' }],
     body: [{ d: '2026-06-01', kg: 58.4, fat: 29.1, muscle: 22.0, waist: 74 }, { d: '2026-10-05', kg: 56.9, fat: 26.4, muscle: 22.6, waist: 70.5 }],
     note: 'Kim Oanh đi đều T2, T5 từ tháng 6. Squat từ 40 lên 62,5 kg, form chắc rồi.',
     closing: '36 buổi rồi đấy Oanh. Chương tiếp theo mình đưa squat lên 70 kg nhé, khi nào sẵn sàng thì nhắn mình.',
