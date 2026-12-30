@@ -7,6 +7,16 @@ Mỗi lần phát hành, thêm một mục ở đầu danh sách gồm: số b�
 kết quả test · commit, etag Worker, version Apps Script. Viết câu đủ ý, để người đọc sau một tháng vẫn hiểu.
 Repo công khai: luật 1 của `CLAUDE.md` áp dụng cho cả tệp này.
 
+- **Worker · SỐ ƯỚC TÍNH KHÔNG THÀNH THÀNH TÍCH · HAI KHÁCH TRÙNG TÊN · LIVE khoảng 16:20 ngày 30/12/2026, trang vẫn 1.16.2** (chủ studio 30/12 15:46: "Tôi giao toàn quyền cho bạn update dữ liệu,
+  miễn là nó khớp với logic tập luyện và thăng tiến hợp lý tới mức tạ x reps cao nhất họ đang đạt" · 15:47: "make sure cho tôi tất cả mọi thứ đều được QC ở mức độ cao nhất").
+  Dữ liệu trên Customer database được sửa thẳng: 236 dòng, trong đó 100 dòng là số ước tính, cột Ghi chú mở đầu bằng "Ước tính 30/12". Số gốc và lý do từng dòng giữ ở kho file riêng của dự án.
+  1. `8db3b43`: dòng "Ước tính" vẫn tính vào số tấn, nhưng không làm mức đầu hay mức cao nhất. Dòng `Tổng hợp bài` cùng ngày, cùng bài với một dòng ước tính cũng vậy.
+  2. `af92c22`: `Tổng hợp bài` chỉ có tên và coach. Hai khách trùng tên trước đây bị bỏ hết phần đã lưu trữ; nay ghép theo tên + coach. Tìm ra nhờ chạy thử lượt lưu trữ tự động ngày 1/1
+  bằng `Archive.gs` thật: không sửa thì hai khách đó mất số tháng 11 khỏi hành trình (một người từ 62 tấn còn 15 tấn).
+  Kiểm trên bản xuất cuối cùng của file: 70 / 70 khách khớp qua máy chủ giả; 342 / 342 mức tạ có đúng một set đo thật trên file, không mức nào lấy từ số ước tính; 64 / 64 khách khớp số tấn;
+  mở `ke.html` thật cho cả 70 khách, đi hết 1.018 màn: 52 / 52 màn mức tạ đúng số, không màn trống, không lỗi trang. Sau lượt lưu trữ 1/1 giả lập: số tấn 70 / 70 không đổi, không mức tạ nào đổi số kg.
+  App coach (mã thật, dữ liệu thật, chạy ở máy test): 957 bài và 2.658 dòng "Hiệu suất tập" khớp file. 235 số gốc đã sửa: không số nào còn ở file hay hai app.
+  Test: 8 bộ của Worker đạt hết, `story` 63 (thêm 7). etag `aa83beb0da`, version `72882067`; lùi về `2e5670d7`. Sau deploy: `lt_ping` 3/3, logbook và SESSION LOG 100%, nhật ký Worker không lỗi.
 - **1.16.2 · MỨC TẠ ĐI KÈM SỐ REP · BÀI BODYWEIGHT · LIVE 30/12/2026 15:35** (chủ studio 30/12 14:55: "2 thứ này không thể tách rời nhau … 100kg x 3" ·
   "mức tạ = 0 chính là mức bodyweight, và cứ thêm tạ vào thì mới tăng mức tạ lên").
   Mức cao nhất = set Đạt nặng nhất, bằng tạ thì lấy số rep nhiều nhất (cùng luật "Hiệu suất tập" của app coach). Trường mới của mỗi mức tạ: `fr` · `tr` (rep của mức đầu ·

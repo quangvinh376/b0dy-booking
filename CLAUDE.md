@@ -46,7 +46,7 @@ Mục này chỉ giữ trạng thái hiện tại: sửa tại chỗ, không ch�
 | Thành phần | Đang chạy |
 |---|---|
 | Trang (`main`) | **1.16.2**, mã `5f058f7`, live 30/12 15:34 |
-| Worker `b0dy-booking-api` | `worker/src` của `5f058f7`, live 30/12 15:35, có biến `CUST_ID`. Bản trước để lùi: version `3292173e` (1.16.1) |
+| Worker `b0dy-booking-api` | `worker/src` của `af92c22`, live khoảng 16:20 ngày 30/12, version `72882067`, có biến `CUST_ID`. Bản trước để lùi: version `2e5670d7` (`5f058f7`) |
 | Apps Script dự phòng | **V48** = `backend/LichTuan.gs` của `c849bd9`, deployment ID `AKfycbxyoH2Ipok…qGYnqdA`. Số version tính chung cả project. Chưa có phần khách đã hết gói của 1.16.0: dán bản mới trước khi cần dùng tới đường dự phòng |
 | Deployment tập thử (`AKfycbxiZL…`) | Của trang tập thử, không đụng |
 | Chế độ QC | `WORLD_V` 13 |
@@ -70,6 +70,7 @@ Mục này chỉ giữ trạng thái hiện tại: sửa tại chỗ, không ch�
   **Mọi khách đủ dữ liệu đều có nút, kể cả đang giữa gói** (chủ studio 29/12, thay luật "tuần cuối" 17/11). Đã bật cho khách thật 28/12 21:17 (chủ studio chọn "Bật luôn hôm nay"). Kiểm nguồn: `lt_ping {story: true}`.
 - Nút mở hành trình toả sóng tới khi khách mở lần đầu, sau đó đứng yên mãi (chủ studio 28/12). Nhớ theo người, ở máy chủ (`k:<id băm>` trong DO).
 - Mức tạ luôn hiện kèm số rep ("100 kg × 3"). Bài bodyweight: 0 kg = đúng bodyweight, KG chỉ là tạ treo thêm (chủ studio 30/12).
+- Dòng có cột "Ghi chú" bắt đầu bằng "Ước tính" là số suy ra: tính vào số tấn, **không bao giờ kể như một mức tạ khách đã nâng** (chủ studio 30/12: "tuyệt đối không được cheating").
 - 5 màn chính của hành trình: giờ hay tập, ngày hay tập, nhịp tuần, số tạ, mức tạ tiến bộ. Số đo, mục tiêu, lời coach chỉ là phần thêm (28/12).
 - "Giờ A–B" theo cách nói của chủ studio nghĩa là khung bắt đầu B vẫn đặt được, không phải buổi phải kết thúc trước B.
 - Số buổi không kịp tập gọi là **"buổi dư"** trên mọi chỗ khách thấy (chủ studio chốt 27/12), không thay bằng "buổi sẽ mất".
