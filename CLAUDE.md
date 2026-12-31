@@ -39,14 +39,14 @@ ID ba file Google Sheets ở `worker/wrangler.jsonc` (`CUST_ID` = Customer datab
 6. Sau mỗi lần đẩy: xác minh commit bằng hash và SHA-256 từng tệp trên `raw.githubusercontent.com/quangvinh376/b0dy-booking/<commit>/…`.
 7. Chỉ MỘT tiến trình Playwright / Chromium một lúc (máy test nhỏ từng hết RAM).
 
-## Đang ở đâu (30/12/2026)
+## Đang ở đâu (31/12/2026)
 
 Mục này chỉ giữ trạng thái hiện tại: sửa tại chỗ, không chồng thêm lịch sử. Lịch sử ở `docs/nhat-ky.md`.
 
 | Thành phần | Đang chạy |
 |---|---|
-| Trang (`main`) | **1.16.2**, mã `5f058f7`, live 30/12 15:34 |
-| Worker `b0dy-booking-api` | `worker/src` của `3fb4f60`, live 30/12 16:39, version `400eeef4`, có biến `CUST_ID`. Bản trước để lùi: version `72882067` (`af92c22`) |
+| Trang (`main`) | **1.17.0**, lên 31/12 19:05. Gặp Worker chưa có `lt_ye` thì cửa sổ chấm điểm nằm im |
+| Worker `b0dy-booking-api` | **Chưa có phần chấm điểm (`ye.js`, biến `YE_ID`): cần đưa bản mới lên.** Đang chạy: `worker/src` của `3fb4f60`, live 30/12 16:39, version `400eeef4`, có biến `CUST_ID`. Bản trước để lùi: version `72882067` (`af92c22`) |
 | Apps Script dự phòng | **V48** = `backend/LichTuan.gs` của `c849bd9`, deployment ID `AKfycbxyoH2Ipok…qGYnqdA`. Số version tính chung cả project. Chưa có phần khách đã hết gói của 1.16.0: dán bản mới trước khi cần dùng tới đường dự phòng |
 | Deployment tập thử (`AKfycbxiZL…`) | Của trang tập thử, không đụng |
 | Chế độ QC | `WORLD_V` 13 |
@@ -59,12 +59,16 @@ Mục này chỉ giữ trạng thái hiện tại: sửa tại chỗ, không ch�
 - Gói Ban ngày: khung 06:00 … 16:00. Gói 1:2: mọi khung như 1:1.
 - Sức chứa 5 suất / khung, đọc từ ô BA `⚙️ 2`!C27. `LT.CAP` = 4 chỉ là dự phòng khi không đọc được ô đó.
 - Nhịp gói đã bật cho khách thật (`PACE_LIVE = true`). "Cần" trên trang = số buổi mỗi tuần ít nhất để hết hạn không dư buổi nào (`paceNeed`, 27/12).
+- Cửa sổ khách chấm điểm coach cuối năm (1.17.0): hai câu hỏi, thang 1–10, **mỗi khách đúng một lần** trên mọi máy. Hỏi khách còn gói, đã tập từ 8 buổi.
+  Hiện ra là tính đã dùng lượt (khoá `y:<id băm>` trong DO). Điểm về tab `Customer` của file `[B0DY Studio] YE Feedbacks`. Công tắc là biến `YE_ID`
+  của Worker. Hai cửa sổ không mở chồng nhau: đang chấm điểm thì cửa sổ nhịp tập đợi lần vào sau. Luật ở `worker/src/ye.js`, giao diện ở `cham.js` + `cham.css`.
 - Cửa sổ nhịp tập (1.15.0): khách tập chậm (dư dự kiến từ 2 buổi) vào trang là cửa sổ mở. Máy chủ quyết định và nhớ lần xem trước (`paceWin`,
   mốc `p:` trong storage của DO), chỉ Worker có, Apps Script dự phòng không có. Luật ở `worker/README.md`.
 
 **Quyết định của chủ studio còn hiệu lực:**
 
 - Không bao giờ có chức năng "nhắn coach" trong trang đặt lịch.
+- Cửa sổ chấm điểm coach: với khách đây thuần tuý là đánh giá chất lượng coach. **Không nhắc giải thưởng, lễ trao giải, tên giải** ở bất kỳ chỗ nào khách thấy (chủ studio 31/12/2026).
 - Hành trình "Để B0DY kể về bạn": **không tạo thêm nơi lưu dữ liệu**, máy chủ đọc thẳng SESSION LOG (BA), các tab `Khách của …` + `Tổng hợp bài`
   (Customer database) và `Sổ đặt lịch` (chủ studio 28/12). Công tắc là biến `CUST_ID` của Worker: có thì bật, bỏ thì tắt, không phải đẩy lại trang.
   **Mọi khách đủ dữ liệu đều có nút, kể cả đang giữa gói** (chủ studio 29/12, thay luật "tuần cuối" 17/11). Đã bật cho khách thật 28/12 21:17 (chủ studio chọn "Bật luôn hôm nay"). Kiểm nguồn: `lt_ping {story: true}`.
@@ -123,6 +127,7 @@ Mỗi lần đổi tệp tĩnh: tăng `VER` trong `app.js` **và** `sw.js`, cùn
 | `qc.js`, `qc.css` | `ui_qc` |
 | `ke*`, `qc-ke.js` | `ke_core` · `ui_ke` |
 | `tk3d.js` | `ui_tk3d` · `ui_png` · `rv_tilt` |
+| `cham.js`, `cham.css`, `worker/src/ye.js` | `ui_ye` (chạy từng phần `A` … `E`) · `worker/test/ye.mjs` |
 | `sw.js` | `ui_sw` · `rv_sw_poison` |
 | `b0b.js`, `test/b0b_demo.html` | `b0b_check` (bộ này chỉ nạp hai tệp đó, đổi tệp khác thì bỏ qua) |
 
@@ -131,9 +136,9 @@ Mỗi lần đổi tệp tĩnh: tăng `VER` trong `app.js` **và** `sw.js`, cùn
 ```bash
 npm i playwright && npx playwright install chromium   # máy mới; hoặc PW_CHROMIUM=<đường dẫn chrome>
 node test/gas_lt.js                      # luật + Apps Script (467)
-cd worker && node test/run_all.mjs       # parity · concurrency · robust · http · live · story · pace_win · realdata
+cd worker && node test/run_all.mjs       # parity · concurrency · robust · http · live · story · pace_win · ye · realdata
 node test/ke_core.js                     # "Để B0DY kể về bạn": câu chữ đúng artifact + dữ liệu ngẫu nhiên
-node test/ui_states.js && node test/ui_qc.js && node test/ui_duo.js && node test/ui_live.js && node test/ui_notice.js && node test/ui_smoke.js && node test/ui_sw.js && node test/ui_peak.js && node test/ui_ke.js && node test/ui_pace.js && node test/ui_win.js
+node test/ui_states.js && node test/ui_qc.js && node test/ui_duo.js && node test/ui_live.js && node test/ui_notice.js && node test/ui_smoke.js && node test/ui_sw.js && node test/ui_peak.js && node test/ui_ke.js && node test/ui_pace.js && node test/ui_win.js && node test/ui_ye.js
 node test/ui_tk3d.js all && node test/ui_png.js all && node test/b0b_check.js && for f in test/rv_*.js; do node $f; done
 ```
 
@@ -152,8 +157,8 @@ node test/ui_tk3d.js all && node test/ui_png.js all && node test/b0b_check.js &&
   `fetch('https://b0dy-booking-api.little-bonus-1d87.workers.dev/', {method:'POST', headers:{'Content-Type':'text/plain'},
   body:JSON.stringify({action:'lt_ping'})}).then(r=>r.json())` → `pending` 0, `lastError` rỗng.
 - Deploy Worker (luật 3): đẩy code → `node tools/worker_deploy_snippet.mjs <commit>` → dán đoạn in ra vào Console tab
-  dash.cloudflare.com của Worker (script tự so SHA từng module, giữ 3 plain_text + DO binding + secret, không gửi migrations)
-  → kết quả `OK etag=…`, 5 binding, cron `* * * * *` → `lt_ping`. Có wrangler đã đăng nhập thì `cd worker && npx wrangler deploy`
+  dash.cloudflare.com của Worker (script tự so SHA từng module, giữ các plain_text + DO binding + secret, không gửi migrations)
+  → kết quả `OK etag=…`, 7 binding (BOOK · SA_JSON · ALLOW_ORIGINS · BA_ID · OUT_ID · CUST_ID · YE_ID), cron `* * * * *` → `lt_ping`. Có wrangler đã đăng nhập thì `cd worker && npx wrangler deploy`
   cũng được (secret giữ nguyên; `vars` + DO + cron lấy từ `wrangler.jsonc`), rồi `lt_ping` sau đó. Máy cloud chưa có token; khi môi trường có
   `CLOUDFLARE_API_TOKEN` (quyền Workers Scripts: Edit) + `CLOUDFLARE_ACCOUNT_ID` thì chạy thẳng lệnh này.
 - Kênh live (1.2.0, `worker/src/live.js`): WebSocket `/live` vào DO, chỉ báo "có thay đổi" + số người đang xem. Xem `worker/README.md`.

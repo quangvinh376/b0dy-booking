@@ -1,0 +1,111 @@
+/* =====================================================================
+   Cửa sổ khách chấm điểm coach (cuối năm, mỗi khách một lần) — app.js nạp tệp này chỉ khi máy chủ nói khách được hỏi.
+   Pixel theo Figma "Bầu chọn coach 2026" · phương án E (289:477 · 507 · 543 · 579): khung 369 × 756 trong màn 393 × 852.
+   Mọi số đo nhân với --k (cham.js đặt: 1px ở cỡ gốc, nhỏ lại đều khi màn thấp). Ngôn ngữ màu + chuyển động: hành trình "Để B0DY kể về bạn" (ke.css).
+   Vị trí động (núm, số, vệt đã kéo) đặt qua CSSOM vì CSP chặn thuộc tính style.
+   ===================================================================== */
+@font-face{font-family:'Archivo C';src:url('fonts/ArchivoCondensed-Bold.woff2') format('woff2');font-weight:700;font-style:normal;font-display:swap}
+
+.yc{--k:1px;--e:cubic-bezier(.2,0,0,1);--bh:max(44px,calc(52*var(--k)));--bg:#2A1FA8;--fg:#FAFAFA;--b1:#D4FF00;--b2:#0A0A0A;
+  position:fixed;left:0;top:0;z-index:45;overflow:hidden;border-radius:4px;background:var(--bg);color:var(--fg);touch-action:none;overscroll-behavior:contain;user-select:none;-webkit-user-select:none;
+  transform:translateY(56px);opacity:0;box-shadow:0 28px 90px rgba(10,10,10,.38)}
+.yc.on{transform:none;opacity:1;transition:transform .56s var(--e),opacity .28s ease-out}
+.yc.off{transform:translateY(24px);opacity:0;pointer-events:none;transition:transform .24s var(--eio),opacity .24s}
+.yc :focus-visible{outline:2px solid var(--fg);outline-offset:3px}
+.yc h2:focus,.yc h2:focus-visible{outline:none}
+
+/* màu từng màn (đêm · cam · giấy · acid) */
+.yc[data-m="2"]{--bg:#FF5B1A;--fg:#0A0A0A;--b1:#0A0A0A;--b2:#FF5B1A}
+.yc[data-m="3"]{--bg:#FAFAFA;--fg:#0A0A0A;--b1:#0A0A0A;--b2:#FAFAFA}
+.yc[data-m="4"]{--bg:#D4FF00;--fg:#0A0A0A;--b1:#FAFAFA;--b2:#0A0A0A}
+
+/* bốn vạch tiến độ · nhãn · nút đóng: nằm trên lớp quét màu, ở nguyên chỗ suốt bốn màn */
+.yc-bars{position:absolute;z-index:4;left:calc(20*var(--k));right:calc(20*var(--k));top:calc(16*var(--k));display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:calc(3*var(--k));height:2px}
+.yc-bars i{position:relative;overflow:hidden;border-radius:1px}
+.yc-bars i::before,.yc-bars i::after{content:'';position:absolute;inset:0;border-radius:1px;background:currentColor}
+.yc-bars i::before{opacity:.22}
+.yc-bars i::after{transform:translateX(-101%);transition:transform .56s var(--e) .1s}
+.yc-bars i.on::after{transform:none}
+.yc-lb{position:absolute;z-index:4;left:calc(20*var(--k));top:calc(34*var(--k));font-family:var(--mono);font-size:max(10px,calc(11*var(--k)));line-height:max(12px,calc(13*var(--k)));letter-spacing:.08em;text-transform:uppercase;white-space:nowrap;opacity:.8}
+.yc-x{position:absolute;z-index:5;width:44px;height:44px;right:calc(26*var(--k) - 22px);top:calc(40*var(--k) - 22px);display:grid;place-items:center;color:inherit}
+.yc-x svg{width:max(11px,calc(12*var(--k)));height:max(11px,calc(12*var(--k)));overflow:visible;stroke:currentColor;stroke-width:1.5;fill:none;transition:transform .15s ease-out}
+.yc-x:active svg{transform:scale(.86)}
+.yc-lb,.yc-bars,.yc-x{color:var(--fg);transition:color .2s ease}
+
+/* ---------- màn ---------- */
+.yc-s{position:absolute;inset:0;z-index:1}
+.yc-s h2 span,.yc-tx span{display:block}
+.yc-t{position:absolute;left:calc(20*var(--k));top:calc(84*var(--k));font-family:'Archivo XC',var(--sans);font-weight:800;font-size:calc(92*var(--k)*var(--f,1));line-height:calc(88*var(--k)*(.4 + .6*var(--f,1)));letter-spacing:0;white-space:nowrap}
+.yc-tx{position:absolute;left:calc(20*var(--k));right:calc(18*var(--k));top:calc(366*var(--k));font-size:max(14px,calc(17*var(--k)));line-height:1.47059;letter-spacing:-.01em}
+.yc-bob{position:absolute;left:50%;top:calc(452*var(--k));width:calc(330*var(--k));height:calc(330*var(--k));margin-left:calc(-165*var(--k));z-index:1}
+.yc-s[data-s="4"] .yc-bob{top:calc(470*var(--k))}
+.yc-bob img,.yc-th img{display:block;width:100%;height:100%;object-fit:contain}
+.yc-b{position:absolute;z-index:2;left:calc(20*var(--k));right:calc(20*var(--k));bottom:calc(20*var(--k));height:var(--bh);border-radius:calc(var(--bh)/2);background:var(--b1);color:var(--b2);font-size:max(16px,calc(17*var(--k)));line-height:1.18;letter-spacing:-.01em;text-align:center;transition:transform .15s ease-out,opacity .25s ease-out}
+.yc-b:active{transform:scale(.975)}
+.yc-b[aria-disabled=true]{opacity:.28}
+.yc-b[aria-disabled=true]:active{transform:none}
+@media (hover:hover) and (pointer:fine){ .yc-b:not([aria-disabled=true]):hover{opacity:.88} .yc-x:hover svg{transform:scale(1.14)} }
+
+/* ---------- hai câu hỏi ---------- */
+.yc-q{position:absolute;left:calc(20*var(--k));top:calc(84*var(--k));font-family:'Archivo C',var(--sans);font-weight:700;font-size:calc(36*var(--k)*var(--f,1));line-height:calc(39*var(--k)*(.3 + .7*var(--f,1)));letter-spacing:0;white-space:nowrap}
+.yc-no{position:absolute;left:calc(16*var(--k));top:calc(226*var(--k));height:calc(250*var(--k));font-family:'Archivo XC',var(--sans);font-weight:800;font-size:calc(300*var(--k));line-height:calc(250*var(--k));letter-spacing:-.005em;white-space:nowrap;font-variant-numeric:proportional-nums lining-nums}
+.yc-no b{position:absolute;left:0;top:0;font-weight:800;will-change:transform,opacity}
+.yc-of{position:absolute;left:calc(16*var(--k));top:calc(424*var(--k));font-family:'Archivo XC',var(--sans);font-weight:800;font-size:calc(40*var(--k));line-height:calc(44*var(--k));letter-spacing:0;white-space:nowrap}
+.yc-of span{display:block;opacity:.8}
+.yc-re{position:absolute;left:calc(20*var(--k));right:calc(20*var(--k));top:calc(496*var(--k));font-size:max(14px,calc(17*var(--k)));line-height:1.47059;letter-spacing:-.01em;white-space:pre-line}
+.yc-re.fl{white-space:normal;text-wrap:pretty}
+.yc-re.yc-nw{animation:ycsw .34s var(--e) both}
+@keyframes ycsw{from{opacity:0;transform:translateY(8px)}}
+
+/* thanh kéo: vùng chạm cao hơn núm, cả dải số bên dưới cũng chạm được */
+.yc-sl{position:absolute;z-index:2;left:calc(20*var(--k));right:calc(20*var(--k));bottom:calc(60*var(--k) + var(--bh));height:calc(79*var(--k));cursor:pointer;touch-action:none}
+.yc-sl::after{content:'';position:absolute;inset:-4px 0 calc(-22*var(--k))}   /* chạm được cả hàng số 1 · 10 */
+.yc-tr{position:absolute;left:0;right:0;top:calc(34*var(--k));height:calc(6*var(--k));border-radius:calc(3*var(--k));overflow:hidden;background:rgba(10,10,10,.18);transform-origin:0 50%}
+.yc-tr i{position:absolute;inset:0;border-radius:inherit;background:currentColor;transform:translateX(-101%)}
+.yc-th{position:absolute;left:0;top:calc(5*var(--k));width:calc(64*var(--k));height:calc(64*var(--k));will-change:transform;cursor:grab}
+.yc-th.gr{cursor:grabbing}
+.yc-th>div{position:absolute;inset:0;transition:transform .2s var(--eo)}
+.yc-th.gr>div{transform:scale(1.07)}
+.yc-sl input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;pointer-events:none}
+.yc-sl input:focus-visible+.yc-th::after{content:'';position:absolute;inset:-5px;border-radius:50%;box-shadow:0 0 0 2px var(--fg)}
+.yc-lo,.yc-hi{position:absolute;bottom:calc(47*var(--k) + var(--bh));font-family:var(--mono);font-size:max(10px,calc(11*var(--k)));line-height:max(12px,calc(13*var(--k)));letter-spacing:.08em;opacity:.8;pointer-events:none}
+.yc-lo{left:calc(20*var(--k))}.yc-hi{right:calc(20*var(--k) - .08em)}
+
+/* lớp quét màu giữa hai màn: phủ hết khung rồi mới đổi nội dung ở dưới */
+.yc-w{position:absolute;inset:-1px;z-index:3;pointer-events:none;clip-path:inset(0 100% 0 0)}
+.yc-w.go{animation:ycw .28s cubic-bezier(.5,0,.1,1) forwards}   /* màu quét trùng màu màn sau: phủ kín là gỡ ngay, chữ mới trồi lên không phải chờ */
+@keyframes ycw{to{clip-path:inset(0 0 0 0)}}
+
+/* vào màn: từng dòng trồi lên, B0B từ dưới nhô lên */
+.yc-s .u{animation:ycu .8s var(--e) both;animation-delay:var(--d,0s)}
+.yc-s .r{animation:ycr 1s var(--e) both;animation-delay:var(--d,0s)}
+.yc-s .f{animation:ycf .9s var(--e) both;animation-delay:var(--d,0s)}
+.yc-s .p{animation:ycp 1.15s var(--e) both;animation-delay:var(--d,0s)}
+.yc-s .l{animation:ycl .9s var(--e) both;animation-delay:var(--d,0s)}
+@keyframes ycu{from{transform:translateY(24px);opacity:0}}
+@keyframes ycr{from{transform:translateY(32%);opacity:0}}
+@keyframes ycf{from{opacity:0}}
+@keyframes ycp{from{transform:translateY(102%)}}
+@keyframes ycl{from{transform:scaleX(0)}}
+.yc .d1{--d:.06s}.yc .d2{--d:.12s}.yc .d3{--d:.18s}.yc .d4{--d:.24s}.yc .d5{--d:.3s}.yc .d6{--d:.38s}
+
+/* ---------- điện thoại xoay ngang: hai cột ---------- */
+.yc.ls .yc-tx{left:calc(50% + 8*var(--k));right:calc(56*var(--k));top:calc(72*var(--k));font-size:max(13px,calc(17*var(--k)))}
+.yc.ls .yc-t{top:calc(80*var(--k))}
+.yc.ls .yc-bob,.yc.ls .yc-s[data-s="4"] .yc-bob{left:75%;top:calc(186*var(--k));width:calc(250*var(--k));height:calc(250*var(--k));margin-left:calc(-125*var(--k))}
+.yc.ls .yc-b,.yc.ls .yc-sl{left:calc(50% + 8*var(--k))}
+.yc.ls .yc-lo{left:calc(50% + 8*var(--k))}
+.yc.ls .yc-no{top:calc(200*var(--k));height:calc(200*var(--k));font-size:calc(240*var(--k));line-height:calc(200*var(--k))}
+.yc.ls .yc-of{top:calc(354*var(--k))}
+.yc.ls .yc-re{left:calc(50% + 8*var(--k));right:calc(48*var(--k));top:calc(84*var(--k))}
+
+@media (prefers-reduced-motion:reduce){
+  .yc,.yc.on,.yc.off{transform:none;transition:opacity .2s}
+  .yc-s .u,.yc-s .r,.yc-s .p,.yc-s .l,.yc-s .f{animation:ycf .24s ease both;animation-delay:0s}
+  .yc-re.yc-nw{animation:ycf .2s ease both}
+  .yc-bars i::after,.yc-th>div{transition:none}
+  .yc h2.yc-t,.yc h2.yc-q,.yc h2 span,.yc .yc-th,.yc .yc-tr i{transition:none!important}   /* app.css đặt transition-duration cho mọi thứ: cỡ chữ co theo tên, núm bám tay phải đổi ngay trong khung */
+}
+/* thước đo vùng an toàn của máy (tai thỏ, vạch home) */
+.yc-p{position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
+.yc-of{transition:transform .28s var(--e)}

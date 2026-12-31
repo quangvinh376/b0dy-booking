@@ -4,13 +4,14 @@
    · Không bao giờ chạm vào lệnh gọi máy chủ đặt lịch (POST, khác origin).
    Mỗi lần deploy: đổi VER ở đây cùng ?v= trong index.html. */
 'use strict';
-var VER = '1.16.2';
+var VER = '1.17.0';
 var CACHE = 'lt-' + VER;
 var CORE = ['./', 'app.css?v=' + VER, 'app.js?v=' + VER, 'b0b.js?v=' + VER, 'tk3d.js?v=' + VER, 'ke-core.js?v=' + VER,
   'fonts/SVN-Switzer-Medium.woff2', 'fonts/JetBrainsMono-Medium.woff2', 'img/favicon.svg'];
 /* lưu nếu được, thiếu cũng không sao: ảnh dự phòng của B0B + trang "Để B0DY kể về bạn" (ke.html, mở lại được khi mất mạng) */
 var LATER = ['img/b0b-quan-sat.webp', 'img/b0b-chao.webp', 'img/b0b-nghi.webp', 'img/b0b-ngu.webp', 'img/apple-touch-icon.png',
-  'ke.html', 'ke.css?v=' + VER, 'ke.js?v=' + VER, 'ke-b0b.js?v=' + VER, 'fonts/ArchivoExtraCondensed-ExtraBold.woff2', 'fonts/ArchivoCondensed-Bold.woff2'];
+  'ke.html', 'ke.css?v=' + VER, 'ke.js?v=' + VER, 'ke-b0b.js?v=' + VER, 'fonts/ArchivoExtraCondensed-ExtraBold.woff2', 'fonts/ArchivoCondensed-Bold.woff2',
+  'cham.css?v=' + VER, 'cham.js?v=' + VER];   /* cửa sổ khách chấm điểm coach */
 
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) {

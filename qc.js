@@ -9,6 +9,7 @@
    · Bảng QC (nút "QC · Dữ liệu giả" ở mép trên): kịch bản giờ, tua giờ, hội viên thử, gây lỗi lượt ghi, sổ đặt lịch giả.
    ===================================================================== */
 import { BookingCore } from './worker/src/booking.js';
+import { YE } from './worker/src/ye.js';
 import * as C from './worker/src/core.js';
 import { GoogleError, appendRows } from './worker/src/sheets.js';
 import { STORIES } from './qc-ke.js';
@@ -17,7 +18,7 @@ const LT = C.LT;
 const K = { g: 'qcsrv:g', do: 'qcsrv:do', clock: 'qcsrv:clock', opt: 'qcsrv:opt', owner: 'qcsrv:owner' };
 /* Mã của tab này: tab ?qc mở sau cùng giữ bộ nhớ chung (qcsrv:owner); tab cũ thôi ghi và nhắc tải lại (xem own()). */
 const TAB_ID = Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
-const BA_ID = 'qc-ba', OUT_ID = 'qc-out';
+const BA_ID = 'qc-ba', OUT_ID = 'qc-out', YE_ID = 'qc-ye';
 const SECRET = 'qc-che-do-thu-khong-phai-ma-that-0123456789';   /* chỉ ký mã nhớ máy của chế độ QC */
 const HR = 3600e3, DAY = 864e5;
 const ST_IDX = LT.LOG_HEAD.indexOf('Trạng thái'), NOTE_IDX = LT.LOG_HEAD.indexOf('Ghi chú');
@@ -393,7 +394,7 @@ class FakeStorage {
 }
 
 /* ============================== KHỞI ĐỘNG MÁY CHỦ GIẢ ============================== */
-const opt = Object.assign({ fault: '', offline: false, slow: false, nghi: false, last: '', watch: 0 }, load(K.opt) || {});
+const opt = Object.assign({ fault: '', offline: false, slow: false, nghi: false, ye: false, last: '', watch: 0 }, load(K.opt) || {});
 let clock = load(K.clock), files = load(K.g);
 /** Đồng hồ giả: giờ kịch bản + thời gian thật đã trôi từ lúc bắt đầu kịch bản (qua cả các lần tải lại trang). */
 function nowMs() { return clock.base + (Date.now() - clock.t0); }
@@ -412,6 +413,8 @@ if (!clock || !SCEN[clock.key] || !files || !files[BA_ID] || !files[OUT_ID] || c
   freshWorld(clock && SCEN[clock.key] ? clock.key : 'mo'); FROZEN = false;
 }
 function saveOpt() { save(K.opt, opt); }
+/* cửa sổ khách chấm điểm coach (nút trong bảng QC, mặc định tắt): file nhận điểm giả, dựng khi cần */
+if (opt.ye && !files[YE_ID]) { files[YE_ID] = [{ id: 0, title: YE.TAB, rows: [YE.HEAD.slice()] }]; save(K.g, files); }
 /* tab này nhận giữ bộ nhớ chung; storage DO của thế giới khác (tab cũ ghi đè) → bỏ, máy chủ giả đọc lại từ bảng tính giả */
 save(K.owner, TAB_ID);
 const DO0 = load(K.do) || {}, DO_OK = DO0._wid === clock.wid;
@@ -446,7 +449,7 @@ function liveNotify() { clearTimeout(liveT); liveT = setTimeout(() => { liveRev+
 const stories = async person => { const s = STORIES[person.key]; return s ? { ver: s[0], data: JSON.parse(JSON.stringify(s[2])) } : null; };
 const core = new BookingCore({
   storage: storage, sheets: sheets, now: nowMs, notify: liveNotify, stories: stories,
-  env: { BA_ID: BA_ID, OUT_ID: OUT_ID, LT_SECRET: SECRET },
+  env: Object.assign({ BA_ID: BA_ID, OUT_ID: OUT_ID, LT_SECRET: SECRET }, opt.ye ? { YE_ID: YE_ID } : null),
   log: o => { try { console.debug('[QC · máy chủ giả]', JSON.stringify(o)); } catch (e) { /* bỏ qua */ } }
 });
 
@@ -584,6 +587,14 @@ const ACT = {
     d._wid = clock.wid;
     FROZEN = true; save(K.do, d); reload();
   },
+  ye: () => {                                                  /* mỗi lần bật là làm lại từ đầu: chưa ai chấm, chưa ai thấy cửa sổ */
+    opt.ye = !opt.ye; saveOpt();
+    delete files[YE_ID]; save(K.g, files);
+    const d = load(K.do) || {};
+    Object.keys(d).forEach(k => { if (/^yq?:/.test(k)) delete d[k]; });
+    d._wid = clock.wid;
+    FROZEN = true; save(K.do, d); wipe(['qc:lt_ye']); reload();
+  },
   other: async () => {
     const x = await otherBooks().catch(e => { console.debug('[QC] người khác đặt', e); return null; }), pp = C.parts(nowMs());
     opt.last = (x ? 'người khác vừa đặt ' + LT.DOW[C.dowOf(x.date)] + ' ' + C.ddMm(x.date) + ' ' + C.lt2(x.h) + ':00' : 'không còn khung nào cho người khác đặt') +
@@ -601,6 +612,12 @@ const IC_X = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 function sec(id, title, body) { return '<section class="qc-sec" aria-labelledby="' + id + '"><h3 class="qc-k" id="' + id + '">' + esc(title) + '</h3>' + body + '</section>'; }
 function pressed(on) { return ' aria-pressed="' + (on ? 'true' : 'false') + '"'; }
+/** Các phiếu đã về file nhận điểm giả: đúng những gì chủ studio sẽ thấy trên sheet Customer. */
+function yeText() {
+  if (!opt.ye) return '';
+  const r = ((files[YE_ID] || [{ rows: [] }])[0].rows || []).slice(1).filter(x => x && x[1]);
+  return '<p class="qc-z" data-ye>' + (r.length ? r.map(x => esc(x[2] + ' · coach ' + x[3] + ' · ' + x[4] + ' và ' + x[5] + ' điểm')).join('<br>') : 'Chưa có phiếu nào. Đăng nhập một khách đã tập từ ' + YE.MIN + ' buổi.') + '</p>';
+}
 const PHASE = { before: 'chưa mở đặt', open: 'đang mở đặt', late: 'đặt muộn · đổi lịch' };
 
 function panelHTML() {
@@ -628,6 +645,7 @@ function panelHTML() {
       '<button class="qc-b" type="button" data-qc="watch"' + pressed(!!opt.watch) + '>Thêm 2 người đang xem</button></div>' +
       '<p class="qc-note">Trang tự cập nhật, không cần tải lại — như khi hội viên khác đặt trên máy của họ. Người đang xem: B0B nhìn quanh, dưới chân hiện "N người đang xem".</p>') +
     sec('qcK4', 'Sổ đặt lịch giả', '<p class="qc-meta" id="qcMeta"></p><div class="qc-tbl" id="qcTbl" tabindex="0" aria-label="Sổ đặt lịch giả"></div>') +
+    sec('qcK6', 'Khách chấm điểm coach', '<div class="qc-row qc-wrap"><button class="qc-b" type="button" data-qc="ye"' + pressed(opt.ye) + '>Mở cửa sổ một lần</button></div>' + yeText()) +
     '<div class="qc-end"><button class="qc-b" type="button" data-qc="reset">Làm lại từ đầu</button>' +
       '<button class="qc-b" type="button" data-qc="exit">Thoát QC</button></div>';
 }

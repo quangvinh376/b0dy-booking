@@ -18,11 +18,11 @@ function paceOf(w) {
   const at = k => Math.round(w.left - k * w.rest / 7); let need = 2; while (at(need) >= 2) need++;
   const p = { rate: Math.round(w.n * 700 / 28) / 100, days: 28, need: need, over: w.over, left: w.left, rest: w.rest }; if (need > 4) p.overMax = at(4); return p;
 }
-/** be.w = dữ liệu cửa sổ (null = máy chủ nói không mở · 'cu' = máy chủ cũ, lệnh lạ) · opt.at: mốc giờ · opt.log: phiếu có sẵn */
+/** be.w = dữ liệu cửa sổ (null = máy chủ nói không mở · 'cu' = máy chủ cũ, lệnh lạ) · opt.at: mốc giờ · opt.log: phiếu có sẵn · opt.ye: {coach} = khách được hỏi chấm điểm coach */
 function world(w, opt) {
   opt = opt || {};
   const be = backend(opt.at || vn('2026-10-18', '07:00'), opt);
-  be.w = w; be.seen = 0; be.paceDelay = 0; be.acts = [];
+  be.w = w; be.ye = opt.ye || null; be.yeGot = []; be.yeSeen = 0; be.yeFail = false; be.seen = 0; be.paceDelay = 0; be.acts = [];
   const real = be.env.ltDoPost_;
   be.env = Object.assign({}, be.env, { ltDoPost_: b => {
     const r = real(b);
@@ -34,11 +34,18 @@ function world(w, opt) {
     await page.route(API + '**', async route => {
       let b = {}; try { b = JSON.parse(route.request().postData() || '{}'); } catch (e) { /* trống */ }
       be.acts.push(b.action);
+      /* cửa sổ chấm điểm coach: như ye.js của máy chủ (một lần theo người, phiếu đầu tiên thắng) */
+      if (b.action === 'lt_ye' || b.action === 'lt_ye_seen') {
+        if (be.yeFail) { await route.abort('failed'); return; }
+        const dup = b.action === 'lt_ye' && be.yeGot.length > 0;
+        be.ye = null; if (b.action === 'lt_ye_seen') be.yeSeen++; else if (!dup) be.yeGot.push([b.a, b.b]);
+        await route.fulfill({ status: 200, headers: HDR, body: JSON.stringify(dup ? { ok: true, now: be.clock.now, dup: true } : { ok: true, now: be.clock.now }) }); return;
+      }
       if (be.w === 'cu' || (b.action !== 'lt_pace' && b.action !== 'lt_pace_seen')) { await route.fallback(); return; }
       if (b.action === 'lt_pace_seen') { be.seen++; if (be.w && be.stick !== false) be.w = be.w.kind === 'ok' ? null : Object.assign({}, be.w, { still: true }); }
       else if (be.paceDelay) await new Promise(r => setTimeout(r, be.paceDelay));
       if (be.paceFail) { await route.abort('failed'); return; }
-      await route.fulfill({ status: 200, headers: HDR, body: JSON.stringify(b.action === 'lt_pace' ? { ok: true, now: be.clock.now, win: be.w } : { ok: true, now: be.clock.now }) });
+      await route.fulfill({ status: 200, headers: HDR, body: JSON.stringify(b.action === 'lt_pace' ? Object.assign({ ok: true, now: be.clock.now, win: be.w }, be.ye ? { ye: be.ye } : null) : { ok: true, now: be.clock.now }) });
     });
   };
   return be;

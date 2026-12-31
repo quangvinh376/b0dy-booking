@@ -413,7 +413,7 @@ async function gate(browser, server) {
   for (const [label, story] of [['máy chủ chưa đặt nguồn (story null)', null], ['máy chủ không có lệnh lt_story (Apps Script dự phòng)', undefined]]) {
     const w = await go({ story }); await sleep(1500); const g = await look(w.page);
     ok('trang thật · ' + label + ' → không thẻ, không gợi ý, không lưu gì của hành trình', g.ke && !g.chip && !g.hint && g.ss.length === 0 && w.t.calls.indexOf('lt_story') >= 0, Object.assign(g, { calls: w.t.calls }));
-    ok('… VER 1.16.2 · 0 lỗi console', g.ver === '1.16.2' && w.errs.length === 0, [g.ver, w.errs]);
+    ok('… VER 1.17.0 · 0 lỗi console', g.ver === '1.17.0' && w.errs.length === 0, [g.ver, w.errs]);
     await w.ctx.close();
   }
   const story = Object.assign({ name: 'Đức Nam', call: '', coach: 'Quyết Hán', code: 'B901DY', id: 'idbam01', ver: '2026-08-01' }, SAMPLE('Nam')); delete story.closing;

@@ -19,6 +19,8 @@
     "OUT_ID": "16Ccj-W5aigVzC3mSKM8YUFkW--jPV4Sva0hspdDcq30",
     // file Customer database (logbook app coach): nguồn của "Để B0DY kể về bạn". Bỏ dòng này = tắt hành trình
     "CUST_ID": "19iWnTT5eWFKCJ9Mnzuv_pcF1MMH4XGnx60Uc0OXMmeM",
+    // file "[B0DY Studio] YE Feedbacks": nơi nhận điểm khách chấm coach (sheet "Customer"). Bỏ dòng này = tắt cửa sổ chấm điểm
+    "YE_ID": "1PlhQoJudOIv0qbeG7uRzVIpogSXNtNPNAybyGDmhabY",
     "ALLOW_ORIGINS": "https://booking.b0dy.studio"
   }
 }

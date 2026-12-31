@@ -15,13 +15,15 @@
  *      mục nào đã có mã yêu cầu (rid) trên sheet thì bỏ qua → không bao giờ ghi trùng.
  *  · Đợi quá 25 s mà chưa tới lượt kiểm → he_thong_ban (như tryLock(28 s) của Apps Script).
  *  · Đếm tìm tên / sai mã / khoá máy / khoá tên: bộ nhớ + storage của DO (DO bị dọn khỏi RAM cũng không mất).
+ *  · Khách chấm điểm coach cuối năm (lt_ye · lt_ye_seen, ye trong lt_pace): ye.js. Lưu bền trong DO rồi đưa lên sheet "Customer".
  *  · Ảnh chụp danh sách sang tab _dữ liệu: tối đa 10 phút/lần, chạy ngầm.
  */
 import * as C from './core.js';
 import { LT } from './core.js';
-import { Sheets, q, colLetter, appendRows, setCell } from './sheets.js';
+import { Sheets, q, colLetter, appendRows, setCell, cellData } from './sheets.js';
 import { Signer } from './crypto.js';
 import { indexStory, storyFacts, isCoachTab, isSummaryTab } from './story.js';
+import { YE, coachCall, score, serial, doneCount, missing } from './ye.js';
 
 const DEFAULTS = {
   TTL_BA: 30e3, TTL_MARKS: 60e3, TTL_LOG: 15e3,     // lượt XEM: làm mới ngầm khi dữ liệu cũ hơn
@@ -193,6 +195,9 @@ export class BookingCore {
     this.custMeta = null;             // {rt, coach: [tên tab], sum: tên tab | null}
     this.storyFailAt = 0;
     this.stories = deps.stories || (this.CUST ? (person, o) => this.storyFromSheets(person, o) : null);
+    /* khách chấm điểm coach cuối năm (ye.js): file nhận điểm; còn điểm chưa lên sheet thì yeWait = true (DO vừa thức: chưa biết → true) */
+    this.YE = String(this.env.YE_ID || '');
+    this.yeWait = !!this.YE; this.yeFails = 0; this.yeRetryAt = 0; this.yeQ = Promise.resolve();
     this.sigLog = ''; this.sigBa = '';  // dấu của sổ / BA lần đọc trước — đọc lại khác thì báo kênh live
   }
 
@@ -518,7 +523,7 @@ export class BookingCore {
     try {
       p = (p && typeof p === 'object' && !Array.isArray(p)) ? p : {};
       const a = String(p.action || '');
-      if (a === 'lt_ping') return Object.assign({ ok: true, now: now }, this.health(), p.story ? { story: await this.storyHealth() } : null);
+      if (a === 'lt_ping') return Object.assign({ ok: true, now: now }, this.health(), p.story ? { story: await this.storyHealth() } : null, p.ye ? { ye: await this.yeHealth() } : null);
       if (!C.devOk(p.dev)) return { ok: false, error: 'thieu_may', now: now };
       this.lastActivity = Date.now();
       if (a === 'lt_boot') return await this.apiBoot(p, now);
@@ -531,6 +536,7 @@ export class BookingCore {
       if (a === 'lt_story') return await this.apiStory(p, now);
       if (a === 'lt_story_seen') return await this.apiStorySeen(p, now);
       if (a === 'lt_pace' || a === 'lt_pace_seen') return await this.apiPace(p, now, a === 'lt_pace_seen');
+      if (a === 'lt_ye' || a === 'lt_ye_seen') return await this.apiYe(p, now, a === 'lt_ye_seen');
       return { ok: false, error: 'unknown_action', now: now };
     } catch (e) {
       return { ok: false, error: 'loi_he_thong', detail: msg(e), now: now };
@@ -701,7 +707,12 @@ export class BookingCore {
     if (!me) return { ok: false, error: 'het_goi', now: now };
     const key = 'p:' + await sg.idOf(me.key), rec = (await this.storage.get(key)) || null;
     const mk = await this.getMarksData(), w = C.paceWin(ctx, me, C.marksFrom(mk.cols, C.winDays(ctx, rec)), rec);
-    if (!seen) return { ok: true, now: now, win: w };
+    if (!seen) {
+      /* một câu trả lời cho cả hai cửa sổ: có ye thì trang mở cửa sổ chấm điểm trước, cửa sổ nhịp tập để lần vào sau */
+      let ye = null;
+      try { ye = await this.yeFor(ctx, me, list); } catch (e) { this.logf({ ev: 'ye_loi', msg: msg(e) }); }
+      return ye ? { ok: true, now: now, win: w, ye: ye } : { ok: true, now: now, win: w };
+    }
     if (w) {
       const n = C.paceSeen(ctx, me, w, rec);
       if (!n) await this.storage.delete(key);
@@ -720,6 +731,99 @@ export class BookingCore {
     const key = 'k:' + await sg.idOf(me.key), ver = String(p.ver || '').slice(0, 40), old = await this.storage.get(key);
     if (!old || old.ver !== ver) await this.storage.put(key, { at: now, ver: ver });
     return { ok: true, now: now };
+  }
+
+  /* ---------------- khách chấm điểm coach cuối năm (ye.js) ---------------- */
+
+  /** Mốc "đã thấy / đã chấm" của một người: tìm theo mọi khoá từng dùng (gia hạn đổi Mã KH vẫn là người đó). → {id, rec} */
+  async yeRec(me, list) {
+    const sg = await this.signer(), A = list.alias || {}, id = await sg.idOf(me.key), keys = ['y:' + id];
+    for (const k of Object.keys(A)) if (A[k] === me.key && k !== me.key) keys.push('y:' + await sg.idOf(k));
+    const got = await this.storage.get(keys.slice(0, 128));
+    for (const k of keys) { const r = got.get(k); if (r) return { id: k.slice(2), rec: r }; }
+    return { id: id, rec: null };
+  }
+  /** Số buổi đã tập. Tên của hơn một người thì điểm danh theo tên không tách được → đếm theo Mã KH như "Để B0DY kể về bạn". */
+  async yeDone(ctx, me, list) {
+    const own = (list.alias || {})['#' + C.nameKey(me.name)] === me.key;
+    if (own) return doneCount((await this.getMarksData()).cols, me.name, ctx.today);
+    if (!this.CUST) return 0;
+    const p = (await this.storyIndex(me.key)).by.get(me.key);
+    return p ? p.ses.filter(x => x.d <= ctx.today).length : 0;
+  }
+  /** Khách này có được hỏi lúc này không → {coach} (tên gọi coach) | null. */
+  async yeFor(ctx, me, list) {
+    if (!this.YE || !me.coach) return null;
+    const end = String(this.env.YE_END || '');
+    if (C.validIso(end) && ctx.today > end) return null;
+    if ((await this.yeRec(me, list)).rec) return null;
+    return (await this.yeDone(ctx, me, list)) >= YE.MIN ? { coach: coachCall(me.coach) } : null;
+  }
+  /**
+   * lt_ye_seen: cửa sổ đã hiện ra trên máy khách → từ đây không máy nào hỏi lại nữa.
+   * lt_ye {a, b}: hai điểm 1–10. Lưu bền trong storage rồi mới trả lời, lên sheet chạy ngầm. Gửi lại bao nhiêu lần cũng chỉ một phiếu.
+   */
+  async apiYe(p, now, seen) {
+    if (!this.YE) return { ok: false, error: 'tat', now: now };
+    const sg = await this.signer(), t = p.tok ? await sg.tokRead(p.tok, p.dev, now) : null;
+    if (!t) return { ok: false, error: 'het_phien', now: now };
+    const ctx = C.weekCtx(now), list = this.persons(ctx, await this.getBA());
+    const live = C.findPerson(list, t.k), me = live || C.findPerson(list.ended, t.k), from = live ? list : list.ended;
+    if (!me) return { ok: false, error: 'het_goi', now: now };
+    const a = score(p.a), b = score(p.b);
+    if (!seen && (!a || !b)) return { ok: false, error: 'khong_hop_le', why: 'diem', now: now };
+    let n = 0;
+    if (!seen) { try { n = await this.yeDone(ctx, me, from); } catch (e) { n = 0; } }   /* chỉ là cột tham khảo: nguồn lỗi thì để trống */
+    /* lần lượt từng lệnh một: "đã thấy" và "đã chấm" tới sát nhau không ghi đè nhau, hai lượt gửi trùng chỉ ra một phiếu */
+    const job = this.yeQ.then(async () => {
+      const x = await this.yeRec(me, from), rec = x.rec;
+      if (seen) { if (!rec) await this.storage.put('y:' + x.id, { at: now }); return { ok: true, now: now }; }
+      if (rec && rec.a) return { ok: true, now: now, dup: true };
+      const code = me.code || (/^[A-Z0-9]{3,16}$/.test(me.key) ? me.key : '');
+      const row = [serial(now), code, me.name, C.coachName(me.coach), a, b, n || '', x.id];
+      await this.storage.put({ ['y:' + x.id]: { at: (rec && rec.at) || now, t: now, a: a, b: b }, ['yq:' + x.id]: { t: now, row: row } });
+      this.yeWait = true;
+      this.bgRun(this.yeFlush());
+      return { ok: true, now: now };
+    });
+    this.yeQ = job.catch(() => {});
+    return job;
+  }
+  /** Đưa các phiếu đang chờ lên sheet: đọc cột "Mã phiếu" trước, chỉ thêm phiếu chưa có. Lỗi → giữ nguyên, cron mỗi phút thử lại. */
+  async yeFlush() {
+    return this.once('ye-flush', async () => {
+      while (this.YE && this.yeWait && Date.now() >= this.yeRetryAt) {
+        this.yeWait = false;
+        let wait = [];
+        try {
+          (await this.storage.list({ prefix: 'yq:' })).forEach((v, k) => { if (v && Array.isArray(v.row)) wait.push({ id: k.slice(3), t: v.t, row: v.row }); });
+          if (!wait.length) continue;
+          wait.sort((x, y) => x.t - y.t);
+          const tab = (await this.g.meta(this.YE)).find(x => x.title.trim() === YE.TAB);
+          if (!tab) throw new Error('ye_thieu_tab');
+          const v = (await this.g.batchGet(this.YE, [q(tab.title) + '!A1:Z']))[0], add = missing(v[0] || [], v.slice(1), wait);
+          if (add.length) await this.g.batchUpdate(this.YE, [{ appendCells: { sheetId: tab.id, rows: add.map(r => ({ values: r.map(c => c === null || c === '' ? {} : cellData(c)) })), fields: 'userEnteredValue' } }]);
+          for (let i = 0; i < wait.length; i += 128) await this.storage.delete(wait.slice(i, i + 128).map(x => 'yq:' + x.id));
+          this.yeFails = 0;
+          this.logf({ a: 'ye', ok: true, n: add.length });
+        } catch (e) {
+          const B = this.cfg.BACKOFF, step = B[Math.min(++this.yeFails, B.length) - 1];
+          this.yeWait = true;
+          this.yeRetryAt = Date.now() + (e && e.ambiguous ? Math.max(step, this.cfg.AFTER_TIMEOUT) : step);
+          this.logf({ a: 'ye', ok: false, e: msg(e), n: wait.length });
+          return;
+        }
+      }
+    });
+  }
+  /** lt_ping {ye: true}: sau deploy, kiểm file nhận điểm đọc được và đúng cột. Không có dữ liệu cá nhân. */
+  async yeHealth() {
+    if (!this.YE) return { on: false };
+    try {
+      const v = (await this.g.batchGet(this.YE, [q(YE.TAB) + '!A1:Z1']))[0];
+      missing(v[0] || [], [], []);
+      return { on: true, ok: true, wait: (await this.storage.list({ prefix: 'yq:' })).size };
+    } catch (e) { return { on: true, ok: false, error: msg(e) }; }
   }
 
   /** Dựng state cho một hội viên (lượt XEM). */
@@ -1095,6 +1199,7 @@ export class BookingCore {
     await Promise.allSettled(jobs);
     if (due(this.mk && this.mk.at, 55e3)) await Promise.allSettled([this.once('mk', () => this.loadMarks())]);
     if (this.jPending.length && !this.flushP && Date.now() >= this.retryAt) await this.flush();
+    if (this.yeWait) await this.yeFlush();
     if (Date.now() - this.lastPurge > 6 * 3600e3) { this.lastPurge = Date.now(); await this.purge(); }
     return { ok: true, pending: this.jPending.length };
   }

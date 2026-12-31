@@ -13,7 +13,9 @@
    Acid chỉ ở con ngươi, chỉ khi có dữ liệu sống (10 giây cuối trước giờ mở đặt); dấu trên đầu là dữ liệu thật hoặc dấu trạng thái.
    Giảm chuyển động: tư thế tĩnh y hệt bản v1.0.0, không vòng vẽ.
 
-   B0B.mount(host, {mood, track, floor, imgBase, markSide, poi}) → b
+   B0B.mount(host, {mood, track, floor, imgBase, markSide, poi, skin, actor}) → b
+     skin: 'paper' = thân Giấy, mắt Mực · 'matte' = thân Mực, không đốm bóng · actor: true = chỉ diễn theo trang (không nhìn con trỏ, không chán, không ngủ gật, chạm vào không co)
+   b.spin(độ) lăn cả người · b.skin(tên)
    b.mood(name) · b.look(x, y, ms) · b.lookAtPoint(cx, cy, ms) · b.react(kind, cx?, cy?) · b.attend(elOrPoint, ms, pri)
    b.emit(type, data) · b.poi(selector) · b.pause() · b.resume() · b.setSize(px) · b.destroy() · b.debug()
    B0B.emit(type, data) phát cho mọi thể hiện. Tâm trạng: observe curious focus proud doubt worry sleepy sleep alert excited greet done.
@@ -62,7 +64,10 @@
   const LOOKS = {
     light: { body: INK, lx: -.45, ly: -.55, lift: .22, gloss: .32, rim: .10 },
     dark: { body: INK2, lx: -.45, ly: -.55, lift: .22, gloss: .30, rim: .22 },
-    top: { body: INK2, lx: 0, ly: -1.4, lift: .22, gloss: .36, rim: .26 }
+    top: { body: INK2, lx: 0, ly: -1.4, lift: .22, gloss: .36, rim: .26 },
+    /* hai lớp da của cửa sổ chấm điểm (skin): ánh sáng tản, không đốm bóng, đúng hai B0B trong Figma · paper = thân Giấy, mắt Mực */
+    paper: { body: PAPER, lx: -.45, ly: -.55, lift: 0, gloss: 0, rim: 0, ink: 1, base: .80, ao: .03 },
+    matte: { body: INK, lx: -.45, ly: -.55, lift: .26, gloss: .11, rim: 0, exp: 19 }
   };
   const R = 100, EYE_Y = -10, EYE_S = .28, EYE_GAP = 72;
   /* khung (đơn vị file 0 có chấm, R = 100): canvas ôm quả cầu + khoảng nhảy phía trên + nghiêng hai bên + bóng sàn;
@@ -80,7 +85,7 @@ uniform vec3 uView; uniform float uH; uniform vec2 uBreath; uniform float uTy; u
 uniform mat3 uMinv;
 uniform vec4 uEA[2]; uniform vec4 uEB[2]; uniform vec4 uEC[2]; uniform vec4 uED[2];
 uniform vec3 uBody; uniform vec3 uPaint; uniform vec3 uDot;
-uniform vec3 uLight; uniform vec4 uMat; uniform float uRim; uniform float uFloor;
+uniform vec3 uLight; uniform vec4 uMat; uniform float uRim; uniform float uAo; uniform float uFloor;
 const float R = 100.0;
 float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 vec2 rot2(vec2 p, float a){ float c = cos(a), s = sin(a); return vec2(c * p.x + s * p.y, -s * p.x + c * p.y); }
@@ -122,14 +127,14 @@ vec3 shade(vec3 base, vec3 N){
   vec3 L = uLight;
   float d = clamp(dot(N, L) * 0.5 + 0.5, 0.0, 1.0);
   float lum = dot(base, vec3(0.2126, 0.7152, 0.0722));
-  vec3 c = base * (0.62 + 0.38 * pow(d, 1.25));
+  vec3 c = base * (uMat.x + (1.0 - uMat.x) * pow(d, 1.25));
   c += (1.0 - lum) * uMat.y * pow(d, 2.4);
   vec3 H = normalize(L + vec3(0.0, 0.0, 1.0));
   float sp = pow(max(dot(N, H), 0.0), uMat.z) * uMat.w;
   vec2 lxy = normalize(L.xy + vec2(0.0001, 0.0));
   vec2 nxy = normalize(N.xy + vec2(0.0001, 0.0));
   float rim = pow(1.0 - clamp(N.z, 0.0, 1.0), 3.0) * uRim * smoothstep(-0.35, 0.9, dot(nxy, -lxy));
-  float ao = 1.0 - 0.30 * smoothstep(0.2, 1.0, N.y);
+  float ao = 1.0 - uAo * smoothstep(0.2, 1.0, N.y);
   return c * ao + vec3(sp) + vec3(rim);
 }
 /* elip đặc làm nhoè Gauss: khoảng cách xấp xỉ tới biên, che phủ = Φ(−d/σ) */
@@ -172,7 +177,7 @@ void main(){
   outc += (hash(gl_FragCoord.xy) - 0.5) / 255.0 * outa;
   gl_FragColor = vec4(outc, outa);
 }`;
-  const UNI = ['uView', 'uH', 'uBreath', 'uTy', 'uTx', 'uShd', 'uMinv', 'uEA', 'uEB', 'uEC', 'uED', 'uBody', 'uPaint', 'uDot', 'uLight', 'uMat', 'uRim', 'uFloor'];
+  const UNI = ['uView', 'uH', 'uBreath', 'uTy', 'uTx', 'uShd', 'uMinv', 'uEA', 'uEB', 'uEC', 'uED', 'uBody', 'uPaint', 'uDot', 'uLight', 'uMat', 'uRim', 'uAo', 'uFloor'];
   function makeGL(canvas) {
     let gl = null;
     try { gl = canvas.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: false, powerPreference: 'low-power' }); } catch (e) { gl = null; }
@@ -216,13 +221,14 @@ void main(){
       ED[o] = clamp(i ? P.rgx : P.lgx, -1, 1); ED[o + 1] = clamp(i ? P.rgy : P.lgy, -1, 1); ED[o + 2] = side; ED[o + 3] = 1;
     }
     gl.uniform4fv(U.uEA, EA); gl.uniform4fv(U.uEB, EB); gl.uniform4fv(U.uEC, EC); gl.uniform4fv(U.uED, ED);
-    gl.uniform3fv(U.uBody, lk.body); gl.uniform3fv(U.uPaint, PAPER);
+    const pt = lk.ink ? INK : PAPER;
+    gl.uniform3fv(U.uBody, lk.body); gl.uniform3fv(U.uPaint, pt);
     const ac = clamp(P.acid);
-    gl.uniform3f(U.uDot, lerp(PAPER[0], ACID[0], ac), lerp(PAPER[1], ACID[1], ac), lerp(PAPER[2], ACID[2], ac));
+    gl.uniform3f(U.uDot, lerp(pt[0], ACID[0], ac), lerp(pt[1], ACID[1], ac), lerp(pt[2], ACID[2], ac));
     const lx = lk.lx * 1.2, ly = lk.ly * 1.2, ln = Math.hypot(lx, ly, 1);
     gl.uniform3f(U.uLight, lx / ln, ly / ln, 1 / ln);
-    gl.uniform4f(U.uMat, .62, lk.lift, 34, lk.gloss);
-    gl.uniform1f(U.uRim, lk.rim);
+    gl.uniform4f(U.uMat, lk.base || .62, lk.lift, lk.exp || 34, lk.gloss);
+    gl.uniform1f(U.uRim, lk.rim); gl.uniform1f(U.uAo, lk.ao == null ? .30 : lk.ao);
     gl.uniform1f(U.uFloor, floor ? 1 : 0);
     gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -284,7 +290,7 @@ void main(){
     return Object.assign(P, { tx: 0, bx: 1, by: 1, fx: P.gx, fy: P.gy, lgx: P.gx, lgy: P.gy, rgx: P.gx, rgy: P.gy, shk: 1, sha: 1, acid: 0 });
   }
   const RM_OF = { observe: 'observe', curious: 'observe', focus: 'observe', proud: 'greet', doubt: 'doubt', worry: 'doubt', sleepy: 'observe',
-    sleep: 'sleep', alert: 'alert', excited: 'observe', greet: 'greet', done: 'done' };
+    sleep: 'sleep', alert: 'alert', excited: 'observe', greet: 'greet', done: 'done', glad: 'greet' };
 
   /* ───────── TÂM TRẠNG SỐNG: đích biểu cảm + tính khí (nhịp thở, chớp, lang thang, trôi) */
   const EX0 = { lOpen: 1, rOpen: 1, lLidT: 0, rLidT: 0, lLidB: 0, rLidB: 0, lTilt: 0, rTilt: 0, lBend: 0, rBend: 0,
@@ -302,6 +308,7 @@ void main(){
     alert: { look: 'light', ex: { s: 1.12, dot: .66, pitch: 2 }, br: [3800, .010], bl: 4.5, wander: 0, drift: .5, mark: 'bang' },
     excited: { look: 'light', ex: { open: 1.07, dot: .82, acid: 1 }, br: [2600, .014], bl: 3.0, wander: 0, drift: .9 },
     greet: { look: 'light', ex: { open: .06, bend: .45, pitch: -3 }, br: [5600, .012], bl: 0, wander: 0, drift: 1, enter: 'greet' },
+    glad: { look: 'light', ex: { open: .06, bend: .45, pitch: 5, roll: -4 }, gaze: [0, 0], br: [5200, .014], bl: 0, wander: 0, drift: 1.1 },   /* cười mắt ◠ giữ lâu (greet chỉ là một khoảnh khắc) */
     done: { look: 'light', ex: { open: .1, bend: .55, pitch: -4 }, gaze: [-.2, .35], br: [5600, .012], bl: 0, wander: 0, drift: .8, mark: 'check', enter: 'nod' }
   };
   for (const id in LIVE) { LIVE[id].id = id; LIVE[id].exx = expand(LIVE[id].ex); }
@@ -408,7 +415,7 @@ void main(){
     if (RMq) { if (RMq.addEventListener) RMq.addEventListener('change', rmc); else if (RMq.addListener) RMq.addListener(rmc); }
   }
   const IMG = { observe: 'quan-sat', curious: 'quan-sat', focus: 'quan-sat', proud: 'chao', greet: 'chao', done: 'chao', doubt: 'nghi',
-    worry: 'nghi', sleepy: 'quan-sat', sleep: 'ngu', alert: 'quan-sat', excited: 'quan-sat' };
+    worry: 'nghi', sleepy: 'quan-sat', sleep: 'ngu', alert: 'quan-sat', excited: 'quan-sat', glad: 'chao' };
   const css = (el, o) => { for (const k in o) el.style[k] = o[k]; return el; };
   const pct = v => (v * 100).toFixed(3) + '%';
   /* năng lượng theo giờ trong ngày (máy người dùng): sáng sớm và đêm khuya B0B chậm, chớp nặng, hay ngáp */
@@ -424,6 +431,7 @@ void main(){
     this.base = LIVE[opts.mood] ? opts.mood : 'observe';
     this.poiSel = opts.poi || SEL_POI;
     const M = LIVE[this.base];
+    this.roll = 0;                                  /* góc lăn cộng thêm (độ), trang đặt bằng spin() */
     this.E = {}; const ex0 = Object.assign({}, EX0, M.exx);
     for (const k of EXK) this.E[k] = { x: ex0[k], v: 0 };
     this.xo = [];                                   /* biểu cảm tạm (ghi đè đích theo khoá), {ex, until} */
@@ -433,7 +441,7 @@ void main(){
     this.hy = { x: 0, v: 0 }; this.hp = { x: 0, v: 0 }; this.lean = { x: 0, v: 0 }; this.vgS = { x: 0, v: 0 };
     this.bl = { at: -1e9, kind: 'n', next: now + rand(900, 2400), dbl: false };
     this.bPhase = Math.random() * TAU; this.bAmp = M.br[1]; this.bPer = M.br[0];
-    this.lk = Object.assign({}, LOOKS[M.look], { body: LOOKS[M.look].body.slice() }); this.lkFrom = null; this.tLook = -1e9; this.lookId = M.look;
+    this._skin(this._lookId(M));
     this.mkS = { cur: null, key: '', prevAt: -1e9, prevA: 0, born: now };
     this.tmark = null;
     this.brain = { next: now + rand(1500, 3200), hist: [], cd: {}, doze: 0, dozeAt: 0, wakeUntil: -1e9, dist: [], lastHalf: -1e9, cd60: false, cdSec: 1e9,
@@ -471,6 +479,9 @@ void main(){
     this._sched();
   }
   Bob.prototype = {
+    /* màu + ánh sáng: theo tâm trạng, trừ khi trang chọn hẳn một lớp da (o.skin) */
+    _lookId(M) { return this.o.skin && LOOKS[this.o.skin] ? this.o.skin : M.look; },
+    _skin(id) { this.lk = Object.assign({}, LOOKS[id], { body: LOOKS[id].body.slice() }); this.lkFrom = null; this.tLook = -1e9; this.lookId = id; },
     _fallback(on) {
       if (on && !this.img) {
         this.cv.style.visibility = 'hidden';
@@ -529,13 +540,14 @@ void main(){
     /* ───────── giảm chuyển động: tư thế tĩnh v1.0.0, liếc (look) vẫn đổi tư thế tĩnh */
     _rmPose(now) {
       const id = RM_OF[this._effId(now)] || 'observe', P = restPose(id);
-      const L = LOOKS[REST[id].look]; this.lk = Object.assign({}, L, { body: L.body.slice() });
+      const L = LOOKS[this._lookId(REST[id])]; this.lk = Object.assign({}, L, { body: L.body.slice() });
       const a = this._curAtt(now);
       if (a && a.pri >= 4) {
         const g = this._gazeFor(a.t, now);
         if (g) { P.yaw += (g.x - P.gx) * 10; P.pitch -= (g.y - P.gy) * 6; P.gx = P.fx = P.lgx = P.rgx = g.x; P.gy = P.fy = P.lgy = P.rgy = g.y; }
-        clearTimeout(this.rmT); this.rmT = setTimeout(() => { this.lastDraw = -1e9; this._sched(); }, Math.max(20, a.until - now + 20));
+        clearTimeout(this.rmT); this.rmT = setTimeout(() => { this.lastDraw = -1e9; this._sched(); }, clamp(a.until - now + 20, 20, 2e9));
       }
+      P.roll += this.roll;
       return P;
     },
 
@@ -583,6 +595,7 @@ void main(){
       if (M.side) return { x: M.side[0], y: M.side[1], vg: 0 };
       if (M.gaze) return { x: M.gaze[0], y: M.gaze[1], vg: 0 };
       if (M.asleep) return { x: 0, y: .25, vg: 0 };
+      if (this.o.actor) return { x: 0, y: .02, vg: 0 };
       /* không có gì để nhìn: nhìn về phía nội dung trang */
       return this._gazePt(innerWidth * .42, innerHeight * .45);
     },
@@ -672,6 +685,7 @@ void main(){
     _brain(now, M) {
       const B = this.brain, idle = now - USER.input, effId = M.id;
       if (B.force && B.force.until <= now) B.force = null;
+      if (this.o.actor) return;
       /* ngủ gật khi lâu không ai (chỉ ở các tâm trạng thức) */
       if (!B.doze && AWAKE[this.base] && !B.force && idle > 95000 && !this.o.static) { B.doze = 1; B.dozeAt = now; this._gesture('nodoff', now); }
       if (B.doze === 1) {
@@ -730,12 +744,12 @@ void main(){
 
     /* ───────── giác quan → phản ứng */
     _near(now) {
-      if (!PTR.on || now - PTR.t > 2500) return 0;
+      if (this.o.actor || !PTR.on || now - PTR.t > 2500) return 0;
       const r = this.host.getBoundingClientRect(), d = Math.hypot(PTR.x - (r.left + r.width / 2), PTR.y - (r.top + r.height / 2)) / Math.max(1, r.width);
       return d;
     },
     _down(x, y, type, now) {
-      if (this.dead || !this.cssW) return;
+      if (this.dead || this.o.actor || !this.cssW) return;
       const r = this.host.getBoundingClientRect(), d = Math.hypot(x - (r.left + r.width / 2), y - (r.top + r.height / 2));
       if (d < r.width * .52) { this._poke(now); return; }
       if (type === 'touch') { if (this._live().asleep) this._disturb(now, true); else this._setAtt(4, { k: 'pt', x, y }, 900); }
@@ -752,8 +766,9 @@ void main(){
       this._gesture('flinch', now); setTimeout(() => { if (!this.dead) this._gesture('wiggle', performance.now()); }, 300);
       this._setAtt(5, { k: 'user' }, 1300);
     },
-    _shook(now) { const B = this.brain; if (this._live().asleep || now - B.dizzyAt < 9000 || RM) return; B.dizzyAt = now; this._gesture('dizzy', now, { amp: .85 }); },
+    _shook(now) { const B = this.brain; if (this.o.actor || this._live().asleep || now - B.dizzyAt < 9000 || RM) return; B.dizzyAt = now; this._gesture('dizzy', now, { amp: .85 }); },
     _scrolled(e, now) {
+      if (this.o.actor) return;
       if (this.dead) return;
       const el = e.target === document ? document.scrollingElement : e.target, y = el && el.scrollTop || 0;
       const dt = Math.max(16, now - this.scr.t), v = this.scr.t > 0 && now - this.scr.t < 200 ? (y - (this.scr.y || 0)) / dt : 0;
@@ -761,9 +776,9 @@ void main(){
       if (Math.abs(v) > .4 && !this._live().asleep) this._setAtt(2, { k: 'dir', x: this.g.x * .5, y: clamp(v * .35, -.55, .55) }, 380);
       if (this._live().asleep) this._disturb(now, false);
     },
-    _focusEl(el, now) { if (this._live().asleep) { this._disturb(now, true); return; } this._setAtt(3, { k: 'el', el }, 900); },
+    _focusEl(el, now) { if (this.o.actor) return; if (this._live().asleep) { this._disturb(now, true); return; } this._setAtt(3, { k: 'el', el }, 900); },
     _back(away, now) {
-      if (this.dead || away < 20000) return;
+      if (this.dead || this.o.actor || away < 20000) return;
       if (this._live().asleep) return;
       this.brain.doze = 0;
       this._setAtt(5, { k: 'user' }, 1600); this._gesture('hello', now + 0);
@@ -788,9 +803,10 @@ void main(){
     /* ───────── trộn mọi lớp thành một tư thế */
     _compose(now, dt) {
       const s = dt / 1000, effId = this._effId(now), M = LIVE[effId] || LIVE.observe;
-      if (M.look !== this.lookId) { this.lkFrom = Object.assign({}, this.lk, { body: this.lk.body.slice() }); this.lookId = M.look; this.tLook = now; }
+      const look = this._lookId(M);
+      if (look !== this.lookId) { this.lkFrom = Object.assign({}, this.lk, { body: this.lk.body.slice() }); this.lookId = look; this.tLook = now; }
       if (this.lkFrom) {
-        const p = EASE(clamp((now - this.tLook) / 450)), A = this.lkFrom, B2 = LOOKS[M.look], lk = this.lk;
+        const p = EASE(clamp((now - this.tLook) / 450)), A = this.lkFrom, B2 = LOOKS[look], lk = this.lk;
         for (let i = 0; i < 3; i++) lk.body[i] = lerp(A.body[i], B2.body[i], p);
         lk.lx = lerp(A.lx, B2.lx, p); lk.ly = lerp(A.ly, B2.ly, p); lk.lift = lerp(A.lift, B2.lift, p); lk.gloss = lerp(A.gloss, B2.gloss, p); lk.rim = lerp(A.rim, B2.rim, p);
         if (p >= 1) this.lkFrom = null;
@@ -803,7 +819,7 @@ void main(){
       const near = this._near(now), B = this.brain;
       /* con trỏ: ở gần thì luôn dõi theo; ở xa thì dõi từng đợt (≈ 1,6 s) rồi thôi một lúc — có lúc nhìn việc khác, không nhìn chằm chằm.
          Con trỏ lao nhanh (vật chuyển động lớn) thì chú ý dù đang nghỉ dõi. */
-      if (PTR.on && now - PTR.t < 260 && !M.asleep && !B.privacy && !B.think) {
+      if (PTR.on && !this.o.actor && now - PTR.t < 260 && !M.asleep && !B.privacy && !B.think) {
         const fast = Math.hypot(PTR.vx, PTR.vy) > 1.3;
         if (near > 0 && near < 2.6) this._setAtt(3, { k: 'ptr' }, 700);
         else if (now >= (B.ptrNext || 0) || (fast && now >= (B.ptrFast || 0))) {
@@ -826,7 +842,7 @@ void main(){
       const O = this._gestureOffsets(now), o = k => O[k] || 0;
       /* 3 · đầu theo mắt (mắt đi trước), lại gần con trỏ thì nghiêng người về phía nó */
       const HY = 13, HP = 8;
-      const ln = near > 0 && near < 1.8 && !M.asleep ? (1.8 - near) / 1.8 : 0, ptrDx = PTR.on ? clamp((PTR.x - (this.host.getBoundingClientRect().left + this.cssW / 2)) / Math.max(1, this.cssW), -1, 1) : 0;
+      const ln = near > 0 && near < 1.8 && !M.asleep ? (1.8 - near) / 1.8 : 0, ptrDx = near > 0 ? clamp((PTR.x - (this.host.getBoundingClientRect().left + this.cssW / 2)) / Math.max(1, this.cssW), -1, 1) : 0;
       spring(this.lean, ln * ptrDx, s, 7);
       const hd = v => v * .55 + Math.sign(v) * Math.max(0, Math.abs(v) - .3) * .95;
       spring(this.hy, hd(gz.x) * HY, s, 8.5); spring(this.hp, -hd(gz.y) * HP, s, 8.5);
@@ -846,7 +862,7 @@ void main(){
       const sq = clamp(o('sq'), -.25, .25), byG = 1 + sq;
       const tyG = o('ty') + E.ty, lift = Math.max(0, -tyG);
       const P = {
-        yaw: clamp(yaw, -70, 70), pitch: clamp(pitch, -40, 40), roll,
+        yaw: clamp(yaw, -70, 70), pitch: clamp(pitch, -40, 40), roll: roll + this.roll,
         tx: o('tx') + this.lean.x * 7, ty: tyG - b * 30 + R * (1 - byG),
         bx: (1 - b * .45) / Math.sqrt(byG), by: (1 + b) * byG,
         fx: pupX, fy: pupY,
@@ -1073,6 +1089,9 @@ void main(){
       return this;
     },
     poi(sel) { if (sel) this.poiSel = sel; return this; },
+    /* lăn: cộng thêm một góc (độ, dương = theo chiều kim đồng hồ) lên tư thế — núm kéo của cửa sổ chấm điểm lăn theo ngón tay */
+    spin(deg) { if (!this.dead && deg !== this.roll) { this.roll = +deg || 0; if (RM) this.lastDraw = -1e9; this._heat(120); } return this; },
+    skin(name) { if (!this.dead) { this.o.skin = LOOKS[name] ? name : ''; this._skin(this._lookId(this._live())); this.lastDraw = -1e9; this._sched(); } return this; },
     pause() { this.paused = true; return this; },
     resume() { this.paused = false; this.lastDraw = -1e9; this._sched(); return this; },
     setSize(px) { css(this.host, { width: px + 'px', height: px + 'px' }); this._resize(); return this; },
@@ -1096,8 +1115,8 @@ void main(){
 
   let SUP = null;
   window.B0B = {
-    version: '1.1.0',
-    moods: ['observe', 'greet', 'done', 'doubt', 'sleep', 'alert', 'curious', 'focus', 'proud', 'worry', 'sleepy', 'excited'],
+    version: '1.2.0',
+    moods: ['observe', 'greet', 'done', 'doubt', 'sleep', 'alert', 'curious', 'focus', 'proud', 'worry', 'sleepy', 'excited', 'glad'],
     gestures: Object.keys(GEST),
     /* kiểm tra WebGL khi có người hỏi (không tạo context thừa lúc tải trang) */
     get supported() { if (SUP === null) { try { const c = document.createElement('canvas'), g = c.getContext('webgl'); SUP = !!(g && g.getExtension('OES_standard_derivatives')); if (g) { const x = g.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); } } catch (e) { SUP = false; } } return SUP; },

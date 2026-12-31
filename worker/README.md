@@ -9,7 +9,7 @@ Máy chủ của trang **booking.b0dy.studio**, thay cho Apps Script để mọi
 | 30 người bấm cùng lúc lúc 06:00 | xếp hàng từng người | trả lời tức thì, gom thành 1–2 lệnh ghi, không bao giờ quá sức chứa (4 suất coach/khung), không coach nào hai suất một khung |
 | Google chậm / lỗi khi ghi | báo lỗi, hội viên bấm lại | vẫn nhận đặt lịch; nhật ký tự ghi lên sổ khi Google ổn lại |
 
-**Hợp đồng API giống hệt `backend/LichTuan.gs`** (`lt_ping` · `lt_boot` · `lt_find` · `lt_verify` · `lt_book` · `lt_change` · `lt_invite` · `lt_decline`, cùng trường, cùng mã lỗi; riêng `lt_ping` có thêm 4 trường tình trạng, xem dưới). Riêng Worker: `lt_story` ("Để B0DY kể về bạn", 1.9.0), `lt_pace` · `lt_pace_seen` (cửa sổ nhịp tập, 1.15.0). Trang web chỉ đổi một hằng số URL. Sổ **"Sổ đặt lịch"** trên Google Sheets vẫn là nguồn sự thật: anh sửa tay vẫn được, và Apps Script vẫn dùng lại được làm đường lùi (dòng ghi ra giống hệt từng ô).
+**Hợp đồng API giống hệt `backend/LichTuan.gs`** (`lt_ping` · `lt_boot` · `lt_find` · `lt_verify` · `lt_book` · `lt_change` · `lt_invite` · `lt_decline`, cùng trường, cùng mã lỗi; riêng `lt_ping` có thêm 4 trường tình trạng, xem dưới). Riêng Worker: `lt_story` ("Để B0DY kể về bạn", 1.9.0), `lt_pace` · `lt_pace_seen` (cửa sổ nhịp tập, 1.15.0), `lt_ye` (khách chấm điểm coach cuối năm, 1.17.0). Trang web chỉ đổi một hằng số URL. Sổ **"Sổ đặt lịch"** trên Google Sheets vẫn là nguồn sự thật: anh sửa tay vẫn được, và Apps Script vẫn dùng lại được làm đường lùi (dòng ghi ra giống hệt từng ô).
 
 ## Cách chạy
 
@@ -148,6 +148,7 @@ Máy chủ của trang **booking.b0dy.studio**, thay cho Apps Script để mọi
 | `src/crypto.js` | Mã nhớ máy + mã hội viên (HMAC, giống hệt Apps Script) |
 | `src/http.js` · `src/index.js` | CORS, giới hạn body 8 KB, gọi DO qua RPC, cron, alarm · cổng kênh live (`liveGate`) + sự kiện WebSocket của DO |
 | `src/live.js` | Kênh live: nhận / đếm kết nối theo mã máy, gom tin `bump` / `n`, giới hạn kết nối |
+| `src/ye.js` | Khách chấm điểm coach cuối năm (1.17.0): ai được hỏi, tên gọi coach, dòng ghi lên tab `Customer`. Phần lưu bền và ghi sheet ở `booking.js` (`apiYe` · `yeFlush`): mỗi khách một khoá `y:<id băm>`, phiếu chờ ghi ở `yq:<id băm>`, ghi trùng bị bỏ theo cột "Mã phiếu" |
 | `test/*.mjs` | `node test/run_all.mjs` — parity với Apps Script, đồng thời + tốc độ, lỗi ghi / DO khởi động lại / đọc chạy đua, HTTP, `lt_story` (story.mjs), dữ liệu thật (chỉ chạy khi có bản xuất cục bộ, không nằm trong repo), workerd (chỉ chạy khi đã `npm i`) |
 
 ## Triển khai (chủ studio làm, khoảng 10 phút)
@@ -186,6 +187,8 @@ Share file **"[B0DY Studio] Lịch tập tuần"** cho `b0dy-kiosk-api@b0dy-chec
 | `BA_ID` | `1QCsIqBHYqqyVYohs9syWt3jT8_wb1JQRbWZp6YF1V14` |
 | `OUT_ID` | `16Ccj-W5aigVzC3mSKM8YUFkW--jPV4Sva0hspdDcq30` |
 | `CUST_ID` | `19iWnTT5eWFKCJ9Mnzuv_pcF1MMH4XGnx60Uc0OXMmeM` (Customer database; bỏ biến = tắt "Để B0DY kể về bạn") |
+| `YE_ID` | `1PlhQoJudOIv0qbeG7uRzVIpogSXNtNPNAybyGDmhabY` (`[B0DY Studio] YE Feedbacks`, tab `Customer`; bỏ biến = tắt cửa sổ chấm điểm coach) |
+| `YE_END` | Tuỳ chọn, `yyyy-MM-dd`, tính cả ngày đó: qua ngày này thì thôi hỏi, điểm gửi muộn vẫn nhận |
 | `ALLOW_ORIGINS` | `https://booking.b0dy.studio` (thêm origin khác, ngăn bằng dấu phẩy) |
 
 Binding: `BOOK` → Durable Object `Booking`. Cron: `* * * * *`. Alarm của DO không cần cấu hình gì thêm.

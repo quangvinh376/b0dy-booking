@@ -181,7 +181,7 @@ print(json.dumps(res))
     const { ctx, page } = await open({}, stub, '?all');
     ok('B0B.supported = false', await page.evaluate(() => B0B.supported === false));
     const imgs = await page.evaluate(() => B0B.moods.map(m => { const h = document.querySelector('#cell-' + m + ' .h100'); const i = h.querySelector('img'); return [m, i ? i.getAttribute('src') : null, h.querySelectorAll('div').length]; }));
-    const want = { observe: 'quan-sat', greet: 'chao', done: 'chao', doubt: 'nghi', sleep: 'ngu', alert: 'quan-sat', curious: 'quan-sat', focus: 'quan-sat', proud: 'chao', worry: 'nghi', sleepy: 'quan-sat', excited: 'quan-sat' };
+    const want = { observe: 'quan-sat', greet: 'chao', done: 'chao', doubt: 'nghi', sleep: 'ngu', alert: 'quan-sat', curious: 'quan-sat', focus: 'quan-sat', proud: 'chao', worry: 'nghi', sleepy: 'quan-sat', excited: 'quan-sat', glad: 'chao' /* 1.2.0: cười mắt ở màn cảm ơn của cửa sổ chấm điểm */ };
     ok('Mỗi tâm trạng đúng ảnh + 2 lớp bóng sàn CSS', imgs.every(([m, s, n]) => s === '../img/b0b-' + want[m] + '.webp' && n === 2), imgs);
     await page.waitForFunction(() => Array.from(document.querySelectorAll('#grid img')).every(i => i.complete && i.naturalWidth > 0));
     await sleep(1500);

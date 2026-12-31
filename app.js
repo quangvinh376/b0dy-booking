@@ -9,7 +9,7 @@
 'use strict';
 
 /* ============================== CẤU HÌNH ============================== */
-var VER = '1.16.2';
+var VER = '1.17.0';
 var API_URL = 'https://b0dy-booking-api.little-bonus-1d87.workers.dev/';
 var API_SLOW = false;                 /* true khi chạy Apps Script (chậm hơn nhiều) → nới thời gian chờ */
 /* kênh live: Worker chỉ nhận từ trang thật (ALLOW_ORIGINS) → trang chạy chỗ khác (test trên máy) không nối, khỏi gõ cửa máy chủ thật.
@@ -338,7 +338,7 @@ function call(action, body, tmo) {
   busy(1);
   var payload = JSON.stringify(Object.assign({ action: action, dev: S.dev }, body || {}));
   var init = { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: payload, credentials: 'omit', cache: 'no-store',
-               redirect: 'follow', referrerPolicy: 'no-referrer', signal: ctrl ? ctrl.signal : undefined, keepalive: action === 'lt_story_seen' };   /* báo xong thì trang đã chuyển sang ke.html */
+               redirect: 'follow', referrerPolicy: 'no-referrer', signal: ctrl ? ctrl.signal : undefined, keepalive: action === 'lt_story_seen' || action === 'lt_ye' || action === 'lt_ye_seen' };   /* báo xong thì trang đã chuyển sang ke.html · khách chấm xong tắt trang ngay thì điểm vẫn tới */
   return (QC ? window.QCB.fetch(API_URL, init) : fetch(API_URL, init))
     .then(function (res) { if (!res.ok) throw new NetErr('http'); return res.json().catch(function () { throw new NetErr('parse'); }); })
     .then(function (j) {
@@ -398,7 +398,7 @@ function bobSlot(page) { var slot = page && page.querySelector('.bob-slot'); if 
    Không chen vào logic đặt lịch: đọc trạng thái S 8 lần / giây + nghe sự kiện DOM ở cấp document. Lỗi ở đây không bao giờ lan ra trang. */
 var BB = { v: '', from: '', nres: -1, rkey: '', first: '', pin: -1, perr: '', picks: null, chg: '', ready: false, send: false, sec: -1, hov: null, hovT: 0, notice: '', toast: false, sheet: false, tk: '' };
 function bobEmit(type, data) {
-  if (WIN.on || BOB.fb || !window.B0B || typeof window.B0B.emit !== 'function') return;   /* cửa sổ nhịp tập đang mở: B0B của cửa sổ chỉ theo cửa sổ */
+  if (WIN.on || YE.on || BOB.fb || !window.B0B || typeof window.B0B.emit !== 'function') return;   /* cửa sổ nhịp tập đang mở: B0B của cửa sổ chỉ theo cửa sổ */
   try { window.B0B.emit(type, data || {}); } catch (e) { /* B0B không bao giờ được làm hỏng trang */ }
 }
 var BBC = null;
@@ -1717,7 +1717,7 @@ function verify() {
       TOK.set(r.tok, r.tokExp, remember);
       S.st = cleanSt(r); saveSt(); S.pin = ''; S.net = false; LS.del('lt_lock');
       bobReact('nod');
-      routeAuthed('fwd'); WIN.fresh = true; winAsk(); return;
+      routeAuthed('fwd'); WIN.fresh = true; winAsk(); yeSend(); return;
     }
     var e = r && r.error;
     if (e === 'sai_ma') { S.pin = ''; S.pinErr = 'Chưa đúng. Còn ' + r.left + ' lần thử.'; var i = $('#pin'); if (i) i.value = ''; renderPins(); shake($('#pins')); tempMood('doubt', 2.4); return; }
@@ -3700,13 +3700,13 @@ function infoHTML(isSheet) {
 }
 function scrimOn(on) {
   var s = $('#scrim');
-  if (on) { s.classList.toggle('toi', WIN.on); s.hidden = false; void s.offsetWidth; s.classList.add('on'); }   /* cửa sổ nhịp tập: nền tối */
+  if (on) { s.classList.toggle('toi', WIN.on || YE.on); s.hidden = false; void s.offsetWidth; s.classList.add('on'); }   /* cửa sổ nhịp tập: nền tối */
   else { s.classList.remove('on'); setTimeout(function () { if (!s.classList.contains('on')) s.hidden = true; }, 330); }
 }
 /* ngăn kéo / cửa sổ đang mở: trang phía sau inert (Tab không ra khỏi cửa sổ, trình đọc màn hình không đọc trang sau) */
 function appInert() {
   var sh = $('#sheet'), d = $('#drawer');
-  $('#app').inert = !!(WIN.on || (!sh.hidden && sh.classList.contains('on')) || (!d.hidden && d.classList.contains('on')));
+  $('#app').inert = !!(WIN.on || YE.on || (!sh.hidden && sh.classList.contains('on')) || (!d.hidden && d.classList.contains('on')));
   try { beamHold($('#app').inert); } catch (e) { /* hào quang là trang trí: không bao giờ chặn mở / đóng cửa sổ */ }
 }
 function openDrawer() {
@@ -3781,16 +3781,19 @@ var WIN_KIND = { first: 1, worse: 1, same: 1, better: 1, ok: 1 };
 /* hỏi máy chủ; trả lời muộn / của phiên khác thì bỏ */
 function winAsk() {
   var tok = TOK.get(), q = ++WIN.q;
-  WIN.d = null; WIN.t0 = Date.now();
+  WIN.d = null; YE.d = null; WIN.t0 = Date.now();
   if (API_SLOW || !tok) return;
   call('lt_pace', { tok: tok }).then(function (r) {
     if (q !== WIN.q || tok !== TOK.get()) return;
     WIN.d = r && r.ok ? r.win || null : null;
+    YE.d = r && r.ok && r.ye && r.ye.coach ? r.ye : null;
     winTry();
   }, function () { /* không có dữ liệu thì không có cửa sổ */ });
 }
 /* đủ hai thứ: dữ liệu cửa sổ + state vừa lấy từ máy chủ (không mở theo bản lưu trên máy, có thể đã cũ) */
 function winTry() {
+  if (YE.on || YE.wait) return;
+  if (YE.d) { yeTry(); return; }                                          /* cửa sổ chấm điểm coach đi trước, cửa sổ nhịp tập để lần vào sau */
   var d = WIN.d;
   if (!d || !WIN.fresh || WIN.on) return;
   if (document.visibilityState !== 'visible') return;                     /* tab đang ẩn: giữ lại, hiện ra rồi mới mở */
@@ -4088,6 +4091,72 @@ function winClose(now) {
   if (f) try { f.focus({ preventScroll: true }); } catch (e) { /* bỏ qua */ }
 }
 
+/* ============================== KHÁCH CHẤM ĐIỂM COACH (cuối năm, chủ studio 31/12) ==============================
+   Hai câu hỏi, mỗi khách ĐÚNG MỘT LẦN: máy chủ (lt_pace trả thêm `ye`) nói ai được hỏi, cửa sổ vừa hiện ra là báo lt_ye_seen, từ đó không máy nào
+   hỏi lại nữa. Cửa sổ nằm riêng ở cham.js + cham.css, chỉ tải khi cần. Điểm ghi vào máy trước rồi mới gửi (lt_ye): mất mạng thì gửi lại khi có mạng
+   hoặc lần mở sau, máy chủ chỉ nhận phiếu đầu tiên. Không tải được / lỗi → không có cửa sổ, trang như thường. */
+var YE_LATE = 12000, YE = { on: false, d: null, h: null, wait: false, load: null, back: null, busy: {}, tries: 0 };
+function yeRec() { var r = jget(LS, 'lt_ye'), w = whoOf(S.st); return r && w && r.who === w ? r : null; }
+function yeLoad() {
+  if (YE.load) return YE.load;
+  var file = function (tag, set) { return new Promise(function (ok, no) { var e = document.createElement(tag); set(e); e.onload = ok; e.onerror = function () { e.remove(); no(new Error('tai')); }; document.head.appendChild(e); }); };
+  var font = function (f) { return document.fonts && document.fonts.load ? document.fonts.load(f, 'Bạn thế nào? 0') : null; };
+  YE.load = Promise.all([
+    file('link', function (e) { e.rel = 'stylesheet'; e.href = 'cham.css?v=' + VER; }).then(function () { return Promise.race([Promise.all([font('800 92px "Archivo XC"'), font('700 36px "Archivo C"')]), new Promise(function (r) { setTimeout(r, 3000); })]); }),
+    file('script', function (e) { e.src = 'cham.js?v=' + VER; })
+  ]);
+  YE.load.catch(function () { YE.load = null; });
+  return YE.load;
+}
+function yeOk() {
+  if (!S.st || !S.st.me || S.st.ended || S.sending || S.pending || openModal()) return false;
+  return S.view === 'book' ? !S.addMode && !S.picks.length : S.view === 'ticket' ? S.tkVariant === 'home' : S.view === 'closed';
+}
+function yeTry() {
+  var d = YE.d;
+  if (!d || !WIN.fresh || WIN.on || YE.on || YE.wait || document.visibilityState !== 'visible') return;
+  var no = function () { YE.wait = false; if (YE.d === d) YE.d = null; winTry(); };
+  if (yeRec() || Date.now() - WIN.t0 > YE_LATE || !yeOk()) { no(); return; }
+  YE.wait = true;
+  yeLoad().then(function () {
+    setTimeout(function () {                                               /* chờ màn dưới vào xong */
+      YE.wait = false;
+      if (YE.d !== d || YE.on || WIN.on || document.visibilityState !== 'visible') return;
+      YE.d = null;
+      if (yeOk()) try { yeOpen(d); } catch (e) { yeClose(); }
+    }, WIN_IN);
+  }, no);
+}
+function yeOpen(d) {
+  YE.back = document.activeElement; YE.on = true; WIN.d = null;
+  YE.h = window.CHAM.open({ coach: d.coach, call: S.st.me.call, b0b: !BOB.fb,
+    onScore: function (a, b) { yeNote({ a: a, b: b }); yeSend(); }, onClose: yeEnd });
+  scrimOn(true); appInert(); yeBob(false);
+  yeNote({}); yeSend();
+}
+function yeBob(on) { [BOB.d, BOB.m].forEach(function (b) { if (b) try { b[on ? 'resume' : 'pause'](); } catch (e) { /* bỏ qua */ } }); }   /* B0B của trang nằm sau màn che: nghỉ vẽ, dành GPU cho cửa sổ */
+function yeEnd() {
+  YE.on = false; YE.h = null; scrimOn(false); appInert(); yeBob(true);
+  var f = YE.back; YE.back = null;
+  if (!f || f === document.body || !f.isConnected) f = S.page && S.page.querySelector('h1[tabindex]');
+  if (f) try { f.focus({ preventScroll: true }); } catch (e) { /* bỏ qua */ }
+}
+function yeClose() { if (YE.h) YE.h.close(true); else if (YE.on) yeEnd(); YE.d = null; }
+/* lt_ye trên máy: {who, a, b, ok} · ok 0 chưa báo gì · 1 máy chủ biết đã thấy · 2 máy chủ đã nhận điểm */
+function yeNote(x) { var who = whoOf(S.st); if (who) LS.set('lt_ye', JSON.stringify(Object.assign({ who: who, ok: 0 }, yeRec(), x))); }
+function yeSend() {
+  var r = yeRec(), tok = TOK.get(), step = r && r.a ? 2 : 1;
+  if (!r || !tok || r.ok >= step || YE.busy[step]) return;
+  YE.busy[step] = true;
+  call(step === 2 ? 'lt_ye' : 'lt_ye_seen', step === 2 ? { tok: tok, a: r.a, b: r.b } : { tok: tok }, T_WRITE).then(function (j) {
+    YE.busy[step] = false;
+    if (!j || (!j.ok && !/^(tat|khong_hop_le|het_goi|unknown_action)$/.test(j.error))) { yeAgain(); return; }
+    var x = yeRec(); if (x && x.ok < step) yeNote({ ok: step });
+  }, function () { YE.busy[step] = false; yeAgain(); });
+}
+function yeAgain() { if (YE.tries++ < 6) setTimeout(yeSend, 4000 * YE.tries); }        /* còn mở trang thì thử lại thưa dần; hết lượt thì đợi lần mở sau */
+window.addEventListener('online', function () { YE.tries = 0; yeSend(); });
+
 /* ============================== TOAST ============================== */
 var TOASTT = 0;
 function toast(msg) {
@@ -4184,6 +4253,7 @@ document.addEventListener('click', function (e) {
 function openModal() {
   var sh = $('#sheet'), d = $('#drawer');
   if (WIN.on) return $('#nw');
+  if (YE.on) return YE.h ? YE.h.el : document.body;
   return !sh.hidden && sh.classList.contains('on') ? sh : !d.hidden && d.classList.contains('on') ? d : null;
 }
 function trapTab(e, m) {
@@ -4195,6 +4265,7 @@ function trapTab(e, m) {
 document.addEventListener('keydown', function (e) {
   if (e.key === 'Tab') { var md = openModal(); if (md) { trapTab(e, md); return; } }
   if (WIN.on) { if (e.key === 'Escape') winClose(); return; }
+  if (YE.on) { if (e.key === 'Escape' && YE.h) YE.h.close(); return; }
   if (e.key === 'Escape') {
     if (!$('#sheet').hidden) { closeSheet(); return; }
     if (!$('#drawer').hidden) { closeDrawer(); return; }
@@ -4207,7 +4278,7 @@ document.addEventListener('keydown', function (e) {
   }
   gridKey(e);
 });
-$('#scrim').addEventListener('click', function () { closeSheet(); closeDrawer(); winClose(); });
+$('#scrim').addEventListener('click', function () { if (YE.on) return; closeSheet(); closeDrawer(); winClose(); });   /* cửa sổ chấm điểm chỉ mở một lần: lỡ chạm ra ngoài thì không mất lượt */
 
 /* ============================== LÀM MỚI · KHỞI ĐỘNG ============================== */
 function applyPublic(r) {
@@ -4280,10 +4351,10 @@ function refresh(quiet) {
     if (g !== S.gen || tok !== TOK.get()) { if (S.view === 'loading') setTimeout(function () { refresh(true); }, 0); return; }
     S.lastFetch = Date.now(); S.net = false;
     if (!r || !r.ok) { if (S.view === 'loading') go('fail'); return; }
-    if (r.auth) { applyAuthed(r, quiet); WIN.fresh = true; if (WIN.on) winCta(); else winTry(); return; }
+    if (r.auth) { applyAuthed(r, quiet); WIN.fresh = true; if (WIN.on) winCta(); else winTry(); yeSend(); return; }
     if (tok || S.st) {
       var keepWho = r.why === 'het_phien' || r.why === 'het_goi';
-      bumpGen(); TOK.clear(); S.st = null; S.picks = []; S.addMode = false; S.pending = null; S.notice = null; keReset();
+      yeClose(); bumpGen(); TOK.clear(); S.st = null; S.picks = []; S.addMode = false; S.pending = null; S.notice = null; keReset();
       if (keepWho) toast(r.why === 'het_goi' ? 'Gói của bạn đã hết hoặc chưa kích hoạt.' : 'Phiên đã hết hạn. Xác minh lại để tiếp tục.');
       S.pub = r;
       go(r.week.phase === 'before' || r.open === false ? 'closed' : 'find', 'back');
@@ -4394,8 +4465,8 @@ function boot() {
     if (document.visibilityState !== 'visible') { WIN.away = Date.now(); return; }
     clockTick();
     /* cửa sổ nhịp tập: rời trang đủ lâu rồi quay lại = một lần vào mới; tải trang lúc tab đang ẩn → giờ mới mở */
-    if (S.st && !WIN.on && WIN.away && Date.now() - WIN.away >= WIN_AWAY) { WIN.fresh = false; winAsk(); }
-    else if (WIN.d) { WIN.t0 = Date.now(); winTry(); }
+    if (S.st && !WIN.on && !YE.on && WIN.away && Date.now() - WIN.away >= WIN_AWAY) { WIN.fresh = false; winAsk(); }
+    else if (WIN.d || YE.d) { WIN.t0 = Date.now(); winTry(); }
     if (Date.now() - S.lastFetch > 45000 && !S.sending) refresh(true);
   });
   setInterval(function () {
