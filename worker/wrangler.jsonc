@@ -21,6 +21,8 @@
     "CUST_ID": "19iWnTT5eWFKCJ9Mnzuv_pcF1MMH4XGnx60Uc0OXMmeM",
     // file "[B0DY Studio] YE Feedbacks": nơi nhận điểm khách chấm coach (sheet "Customer"). Bỏ dòng này = tắt cửa sổ chấm điểm
     "YE_ID": "1PlhQoJudOIv0qbeG7uRzVIpogSXNtNPNAybyGDmhabY",
+    // ngày cuối còn hỏi khách, tính cả ngày đó (chủ studio 31/12/2026: "hạn là tới thứ bảy tuần sau")
+    "YE_END": "2027-01-09",
     "ALLOW_ORIGINS": "https://booking.b0dy.studio"
   }
 }

@@ -61,7 +61,7 @@ Mục này chỉ giữ trạng thái hiện tại: sửa tại chỗ, không ch�
 - Nhịp gói đã bật cho khách thật (`PACE_LIVE = true`). "Cần" trên trang = số buổi mỗi tuần ít nhất để hết hạn không dư buổi nào (`paceNeed`, 27/12).
 - Cửa sổ khách chấm điểm coach cuối năm (1.17.0): hai câu hỏi, thang 1–10, **mỗi khách đúng một lần** trên mọi máy. Hỏi khách còn gói, đã tập từ 8 buổi.
   Hiện ra là tính đã dùng lượt (khoá `y:<id băm>` trong DO). Điểm về tab `Customer` của file `[B0DY Studio] YE Feedbacks`. Công tắc là biến `YE_ID`
-  của Worker. Hai cửa sổ không mở chồng nhau: đang chấm điểm thì cửa sổ nhịp tập đợi lần vào sau. Luật ở `worker/src/ye.js`, giao diện ở `cham.js` + `cham.css`.
+  của Worker, hạn hỏi là `YE_END` = 2027-01-09 (tính cả ngày đó, chủ studio 31/12). Hai cửa sổ không mở chồng nhau: đang chấm điểm thì cửa sổ nhịp tập đợi lần vào sau. Luật ở `worker/src/ye.js`, giao diện ở `cham.js` + `cham.css`.
 - Cửa sổ nhịp tập (1.15.0): khách tập chậm (dư dự kiến từ 2 buổi) vào trang là cửa sổ mở. Máy chủ quyết định và nhớ lần xem trước (`paceWin`,
   mốc `p:` trong storage của DO), chỉ Worker có, Apps Script dự phòng không có. Luật ở `worker/README.md`.
 
@@ -158,7 +158,7 @@ node test/ui_tk3d.js all && node test/ui_png.js all && node test/b0b_check.js &&
   body:JSON.stringify({action:'lt_ping'})}).then(r=>r.json())` → `pending` 0, `lastError` rỗng.
 - Deploy Worker (luật 3): đẩy code → `node tools/worker_deploy_snippet.mjs <commit>` → dán đoạn in ra vào Console tab
   dash.cloudflare.com của Worker (script tự so SHA từng module, giữ các plain_text + DO binding + secret, không gửi migrations)
-  → kết quả `OK etag=…`, 7 binding (BOOK · SA_JSON · ALLOW_ORIGINS · BA_ID · OUT_ID · CUST_ID · YE_ID), cron `* * * * *` → `lt_ping`. Có wrangler đã đăng nhập thì `cd worker && npx wrangler deploy`
+  → kết quả `OK etag=…`, 8 binding (BOOK · SA_JSON · ALLOW_ORIGINS · BA_ID · OUT_ID · CUST_ID · YE_ID · YE_END), cron `* * * * *` → `lt_ping`. Có wrangler đã đăng nhập thì `cd worker && npx wrangler deploy`
   cũng được (secret giữ nguyên; `vars` + DO + cron lấy từ `wrangler.jsonc`), rồi `lt_ping` sau đó. Máy cloud chưa có token; khi môi trường có
   `CLOUDFLARE_API_TOKEN` (quyền Workers Scripts: Edit) + `CLOUDFLARE_ACCOUNT_ID` thì chạy thẳng lệnh này.
 - Kênh live (1.2.0, `worker/src/live.js`): WebSocket `/live` vào DO, chỉ báo "có thay đổi" + số người đang xem. Xem `worker/README.md`.
