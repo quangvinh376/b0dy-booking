@@ -45,8 +45,8 @@ Mục này chỉ giữ trạng thái hiện tại: sửa tại chỗ, không ch�
 
 | Thành phần | Đang chạy |
 |---|---|
-| Trang (`main`) | **1.17.0**, lên 31/12 19:05. Gặp Worker chưa có `lt_ye` thì cửa sổ chấm điểm nằm im |
-| Worker `b0dy-booking-api` | **Chưa có phần chấm điểm (`ye.js`, biến `YE_ID`): cần đưa bản mới lên.** Đang chạy: `worker/src` của `3fb4f60`, live 30/12 16:39, version `400eeef4`, có biến `CUST_ID`. Bản trước để lùi: version `72882067` (`af92c22`) |
+| Trang (`main`) | **1.17.0**, mã `0204de3`, live 31/12 19:05 |
+| Worker `b0dy-booking-api` | `worker/src` của `0204de3`, live 31/12 22:07, version `9be0e1b4`, có biến `CUST_ID` và `YE_ID`. Bản trước để lùi: version `400eeef4` (`3fb4f60`, chưa có phần chấm điểm) |
 | Apps Script dự phòng | **V48** = `backend/LichTuan.gs` của `c849bd9`, deployment ID `AKfycbxyoH2Ipok…qGYnqdA`. Số version tính chung cả project. Chưa có phần khách đã hết gói của 1.16.0: dán bản mới trước khi cần dùng tới đường dự phòng |
 | Deployment tập thử (`AKfycbxiZL…`) | Của trang tập thử, không đụng |
 | Chế độ QC | `WORLD_V` 13 |

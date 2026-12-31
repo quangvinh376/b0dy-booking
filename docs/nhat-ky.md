@@ -7,7 +7,7 @@ Mỗi lần phát hành, thêm một mục ở đầu danh sách gồm: số b�
 kết quả test · commit, etag Worker, version Apps Script. Viết câu đủ ý, để người đọc sau một tháng vẫn hiểu.
 Repo công khai: luật 1 của `CLAUDE.md` áp dụng cho cả tệp này.
 
-- **1.17.0 · KHÁCH CHẤM ĐIỂM COACH CUỐI NĂM · trang lên 31/12/2026 19:05, Worker CHƯA đưa lên** (chủ studio 31/12/2026 13:05: chọn phương án E, "đây thuần túy là phần đánh giá chất lượng nhân sự, nên từ phía khách không cần phải biết đến lễ trao giải" ·
+- **1.17.0 · KHÁCH CHẤM ĐIỂM COACH CUỐI NĂM · LIVE 31/12/2026 22:07** (trang 19:05) (chủ studio 31/12/2026 13:05: chọn phương án E, "đây thuần túy là phần đánh giá chất lượng nhân sự, nên từ phía khách không cần phải biết đến lễ trao giải" ·
   17:36: "wording đã tốt, bây giờ chúng ta sẽ cần đẩy lên bản live … mỗi user cũng sẽ chỉ có 1 lần tương tác duy nhất" · 17:37: "code thật chính xác UI và các interaction liên quan … chất lượng phải luôn luôn là top-notch").
   Cửa sổ bốn màn theo Figma "Bầu chọn coach 2026" (phương án E): lời mời, hai câu hỏi thang 1–10 với B0B lăn theo ngón tay, lời cảm ơn đáp theo điểm.
   - **Ai được hỏi:** khách còn gói, đã tập từ 8 buổi (`YE.MIN`), chưa từng thấy cửa sổ. Khách ít buổi hơn thì đợi tới khi đủ, vì câu "khỏe lên nhiều không" hỏi sớm sẽ thiệt cho coach.
@@ -16,7 +16,7 @@ Repo công khai: luật 1 của `CLAUDE.md` áp dụng cho cả tệp này.
   - **Công tắc:** biến `YE_ID`. Trang 1.17.0 gặp Worker cũ thì không có gì hiện ra. Đang hiện cửa sổ này thì cửa sổ nhịp tập đợi lần vào sau.
   - **Tệp mới:** `cham.js` + `cham.css` (chỉ tải khi cần), `worker/src/ye.js`. `b0b.js` 1.2.0 thêm hai chất liệu `paper` và `matte`. QC: mục "Khách chấm điểm coach".
   Test: Worker 8 bộ đạt (`ye` 48) · `ui_ye` 73 · `ke_core` 3.794 · các bộ giao diện khác đều đạt, `b0b_check` 29/31 (hai ca trượt là nhiễu máy test đã biết, bản cũ cũng trượt y hệt).
-  Chưa đưa Worker lên nên cửa sổ đang nằm im: khách chưa thấy gì khác.
+  Trang `0204de3`, 8 tệp khớp SHA-256 trên booking.b0dy.studio. Worker etag `7a57b7d6e7`, version `9be0e1b4`, 7 biến, cron chạy mỗi phút; `lt_ping {ye, story}` đều `ok`, sổ chờ 0. Lùi: version `400eeef4`, hoặc chỉ tắt cửa sổ bằng cách bỏ biến `YE_ID`.
 - **Worker · MỖI SET CHỈ CÓ MỘT SỐ · LIVE 30/12/2026 16:39, trang vẫn 1.16.2** (chủ studio 30/12 16:35: "không cần thiết phải ghi ước tính, đừng làm phức tạp thêm vấn đề lên" · 16:36:
   "chỉ tồn tại 1 số duy nhất, đó là số mà bạn đã dùng logic để tính toán ra một cách hợp lý").
   Xoá mọi dấu của đợt sửa ở cột Ghi chú trên Customer database (174 ô, so lại từng ô: không đụng số nào khác). Bỏ luật "Ước tính" của `8db3b43` (mục ngay dưới), giữ phần ghép hai khách
