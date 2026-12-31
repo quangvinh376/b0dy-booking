@@ -17,6 +17,7 @@ Repo công khai: luật 1 của `CLAUDE.md` áp dụng cho cả tệp này.
   - **Tệp mới:** `cham.js` + `cham.css` (chỉ tải khi cần), `worker/src/ye.js`. `b0b.js` 1.2.0 thêm hai chất liệu `paper` và `matte`. QC: mục "Khách chấm điểm coach".
   Test: Worker 8 bộ đạt (`ye` 48) · `ui_ye` 73 · `ke_core` 3.794 · các bộ giao diện khác đều đạt, `b0b_check` 29/31 (hai ca trượt là nhiễu máy test đã biết, bản cũ cũng trượt y hệt).
   Trang `0204de3`, 8 tệp khớp SHA-256 trên booking.b0dy.studio. Worker etag `7a57b7d6e7`, version `9be0e1b4`, 7 biến, cron chạy mỗi phút; `lt_ping {ye, story}` đều `ok`, sổ chờ 0. Lùi: version `400eeef4`, hoặc chỉ tắt cửa sổ bằng cách bỏ biến `YE_ID`.
+  22:21 chủ studio chốt hạn "tới thứ bảy tuần sau" → biến `YE_END` = 2027-01-09 (tính cả ngày đó), Worker version `d3dad533` lúc 22:22, mã chạy không đổi. Chủ studio cũng duyệt hai câu mới: "Bạn kéo mình tới số điểm bạn thấy đúng nhé." và "Chốt điểm".
 - **Worker · MỖI SET CHỈ CÓ MỘT SỐ · LIVE 30/12/2026 16:39, trang vẫn 1.16.2** (chủ studio 30/12 16:35: "không cần thiết phải ghi ước tính, đừng làm phức tạp thêm vấn đề lên" · 16:36:
   "chỉ tồn tại 1 số duy nhất, đó là số mà bạn đã dùng logic để tính toán ra một cách hợp lý").
   Xoá mọi dấu của đợt sửa ở cột Ghi chú trên Customer database (174 ô, so lại từng ô: không đụng số nào khác). Bỏ luật "Ước tính" của `8db3b43` (mục ngay dưới), giữ phần ghép hai khách

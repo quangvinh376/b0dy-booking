@@ -46,7 +46,7 @@ Mục này chỉ giữ trạng thái hiện tại: sửa tại chỗ, không ch�
 | Thành phần | Đang chạy |
 |---|---|
 | Trang (`main`) | **1.17.0**, mã `0204de3`, live 31/12 19:05 |
-| Worker `b0dy-booking-api` | `worker/src` của `0204de3`, live 31/12 22:07, version `9be0e1b4`, có biến `CUST_ID` và `YE_ID`. Bản trước để lùi: version `400eeef4` (`3fb4f60`, chưa có phần chấm điểm) |
+| Worker `b0dy-booking-api` | `worker/src` của `0204de3`, live 31/12 22:07, version `d3dad533` (22:22, cùng mã, thêm biến `YE_END`), có biến `CUST_ID`, `YE_ID`, `YE_END`. Bản trước để lùi: version `400eeef4` (`3fb4f60`, chưa có phần chấm điểm) |
 | Apps Script dự phòng | **V48** = `backend/LichTuan.gs` của `c849bd9`, deployment ID `AKfycbxyoH2Ipok…qGYnqdA`. Số version tính chung cả project. Chưa có phần khách đã hết gói của 1.16.0: dán bản mới trước khi cần dùng tới đường dự phòng |
 | Deployment tập thử (`AKfycbxiZL…`) | Của trang tập thử, không đụng |
 | Chế độ QC | `WORLD_V` 13 |
