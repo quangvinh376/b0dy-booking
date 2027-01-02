@@ -39,14 +39,14 @@ ID ba file Google Sheets ở `worker/wrangler.jsonc` (`CUST_ID` = Customer datab
 6. Sau mỗi lần đẩy: xác minh commit bằng hash và SHA-256 từng tệp trên `raw.githubusercontent.com/quangvinh376/b0dy-booking/<commit>/…`.
 7. Chỉ MỘT tiến trình Playwright / Chromium một lúc (máy test nhỏ từng hết RAM).
 
-## Đang ở đâu (31/12/2026)
+## Đang ở đâu (02/01/2027)
 
 Mục này chỉ giữ trạng thái hiện tại: sửa tại chỗ, không chồng thêm lịch sử. Lịch sử ở `docs/nhat-ky.md`.
 
 | Thành phần | Đang chạy |
 |---|---|
-| Trang (`main`) | **1.17.0**, mã `0204de3`, live 31/12 19:05 |
-| Worker `b0dy-booking-api` | `worker/src` của `0204de3`, live 31/12 22:07, version `d3dad533` (22:22, cùng mã, thêm biến `YE_END`), có biến `CUST_ID`, `YE_ID`, `YE_END`. Bản trước để lùi: version `400eeef4` (`3fb4f60`, chưa có phần chấm điểm) |
+| Trang (`main`) | **1.17.1**, mã `4f5fd1e`, live 02/01/2027 22:29 |
+| Worker `b0dy-booking-api` | `worker/src` của `4f5fd1e`, live 02/01/2027 22:10, version `89672b9c`, có biến `CUST_ID`, `YE_ID`, `YE_END`. Bản trước để lùi: version `d3dad533` (`0204de3`, hỏi chấm điểm một lần duy nhất) |
 | Apps Script dự phòng | **V48** = `backend/LichTuan.gs` của `c849bd9`, deployment ID `AKfycbxyoH2Ipok…qGYnqdA`. Số version tính chung cả project. Chưa có phần khách đã hết gói của 1.16.0: dán bản mới trước khi cần dùng tới đường dự phòng |
 | Deployment tập thử (`AKfycbxiZL…`) | Của trang tập thử, không đụng |
 | Chế độ QC | `WORLD_V` 13 |
@@ -59,9 +59,10 @@ Mục này chỉ giữ trạng thái hiện tại: sửa tại chỗ, không ch�
 - Gói Ban ngày: khung 06:00 … 16:00. Gói 1:2: mọi khung như 1:1.
 - Sức chứa 5 suất / khung, đọc từ ô BA `⚙️ 2`!C27. `LT.CAP` = 4 chỉ là dự phòng khi không đọc được ô đó.
 - Nhịp gói đã bật cho khách thật (`PACE_LIVE = true`). "Cần" trên trang = số buổi mỗi tuần ít nhất để hết hạn không dư buổi nào (`paceNeed`, 27/12).
-- Cửa sổ khách chấm điểm coach cuối năm (1.17.0): hai câu hỏi, thang 1–10, **mỗi khách đúng một lần** trên mọi máy. Hỏi khách còn gói, đã tập từ 8 buổi.
-  Hiện ra là tính đã dùng lượt (khoá `y:<id băm>` trong DO). Điểm về tab `Customer` của file `[B0DY Studio] YE Feedbacks`. Công tắc là biến `YE_ID`
-  của Worker, hạn hỏi là `YE_END` = 2027-01-09 (tính cả ngày đó, chủ studio 31/12). Hai cửa sổ không mở chồng nhau: đang chấm điểm thì cửa sổ nhịp tập đợi lần vào sau. Luật ở `worker/src/ye.js`, giao diện ở `cham.js` + `cham.css`.
+- Cửa sổ khách chấm điểm coach cuối năm (1.17.0): hai câu hỏi, thang 1–10, **hỏi tới khi khách chấm, mỗi khách một phiếu** (chủ studio 02/01/2027,
+  thay luật "thấy một lần là hết lượt" 31/12). Lần nào mở app cũng hỏi: tải trang, hoặc quay lại sau khi rời từ 2 giây (`YE_AWAY`). Hỏi khách còn gói, đã tập từ 8 buổi.
+  Khoá `y:<id băm>` trong DO: có điểm mới là đã xong. Điểm về tab `Customer` của file `[B0DY Studio] YE Feedbacks`. Công tắc là biến `YE_ID`
+  của Worker, hạn hỏi là `YE_END` = 2027-01-09 (tính cả ngày đó, chủ studio 31/12). Hai cửa sổ không mở chồng nhau: chấm điểm đi trước, khách tắt đi thì cửa sổ nhịp tập mở tiếp, khách chấm xong thì cửa sổ nhịp tập để lần vào sau. Luật ở `worker/src/ye.js`, giao diện ở `cham.js` + `cham.css`.
 - Cửa sổ nhịp tập (1.15.0): khách tập chậm (dư dự kiến từ 2 buổi) vào trang là cửa sổ mở. Máy chủ quyết định và nhớ lần xem trước (`paceWin`,
   mốc `p:` trong storage của DO), chỉ Worker có, Apps Script dự phòng không có. Luật ở `worker/README.md`.
 
@@ -104,6 +105,11 @@ Mục này chỉ giữ trạng thái hiện tại: sửa tại chỗ, không ch�
   thì đưa đoạn deploy để chủ studio chuyển giúp. Từ 22/10 máy cloud không `curl` được `workers.dev` (proxy 403), nên kiểm sức khoẻ trong
   tab booking.b0dy.studio.
 - Tab dash chưa đăng nhập Cloudflare thì dừng và nhờ chủ studio đăng nhập (luật 2).
+- Từ 02/01/2027 22:18 connector Cloudflare của chủ studio có quyền Workers Scripts Write: gọi thẳng API bằng công cụ `execute`, không cần mượn
+  Chrome. Đã thử phần đọc (settings, deployments, schedules, `content/v2`: 9 module đang chạy khớp SHA-256 với git); phần ghi chưa dùng lần nào.
+  `execute` không tải được từ GitHub, nên khi deploy: lấy mã đang chạy từ `content/v2`, áp đúng phần thay đổi, so SHA-256 từng module với git,
+  khớp hết mới `PUT`, kèm metadata y như `tools/worker_deploy_snippet.mjs` (giữ biến, DO binding và `keep_bindings: ['secret_text']`).
+  Không khớp hoặc thay đổi quá dài thì dùng đường Chrome như trên.
 
 ## Phiên bản trang
 

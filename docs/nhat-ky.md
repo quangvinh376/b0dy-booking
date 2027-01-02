@@ -7,6 +7,16 @@ Mỗi lần phát hành, thêm một mục ở đầu danh sách gồm: số b�
 kết quả test · commit, etag Worker, version Apps Script. Viết câu đủ ý, để người đọc sau một tháng vẫn hiểu.
 Repo công khai: luật 1 của `CLAUDE.md` áp dụng cho cả tệp này.
 
+- **1.17.1 · HỎI CHẤM ĐIỂM TỚI KHI KHÁCH CHẤM · LIVE 02/01/2027 22:29** (Worker 22:10) (chủ studio 02/01/2027 21:57: "đảm bảo cho tôi rằng bất kỳ khách nào chưa chấm điểm
+  thì cứ mỗi lần họ mở booking lên sẽ đều hiển thị lại yêu cầu chấm điểm, tôi vừa test thì thấy nếu lỡ tắt đi sẽ không hiển thị lại nữa"). Thay luật "thấy một lần là hết lượt" của 1.17.0.
+  - **Nguyên nhân:** 1.17.0 cố ý ghi "đã hỏi" ngay lúc cửa sổ hiện ra, ở cả máy chủ (`y:<id băm>`) lẫn máy khách (`lt_ye`), nên bấm × là mất lượt.
+  - **Máy chủ:** `yeFor` chỉ thôi hỏi khi khoá `y:` đã có điểm. Khách đã lỡ tắt từ 31/12 được hỏi lại, không phải sửa dữ liệu. Vẫn mỗi khách một phiếu.
+  - **Trang:** mở trang là hỏi; quay lại app sau khi rời từ 2 giây (`YE_AWAY`) cũng hỏi lại, kể cả lúc mất mạng. Khách đang chọn buổi dở thì đợi tới khi xong. Bỏ giới hạn "máy chủ trả lời
+    muộn quá 12 giây thì thôi". Khách tập chậm: tắt cửa sổ chấm điểm thì cửa sổ nhịp tập mở tiếp, chấm xong thì cửa sổ nhịp tập để lần vào sau.
+  - **Giữ nguyên:** chữ trong cửa sổ, chỉ hỏi khách còn gói đã tập từ 8 buổi, hạn hết 09/01/2027.
+  Test: Worker 8 bộ đạt (`ye` 51) · `gas_lt` 472 · `ke_core` 3.794 · `ui_ye` 100 (thêm 27) · mọi bộ giao diện và 23 bộ `rv_*` đạt, 0 lỗi. `b0b_check` không chạy lại vì `b0b.js` không đổi.
+  Trang và Worker cùng mã `4f5fd1e`. Worker etag `1fdb241599`, version `89672b9c`, `lt_ping {ye, story}` 3/3 `ok`, sổ chờ 0; lùi về `d3dad533`. Trang: 8 tệp khớp SHA-256 trên booking.b0dy.studio.
+  Cùng tối, chủ studio cấp quyền Workers Scripts Write cho connector Cloudflare, cách dùng ghi ở `CLAUDE.md`.
 - **1.17.0 · KHÁCH CHẤM ĐIỂM COACH CUỐI NĂM · LIVE 31/12/2026 22:07** (trang 19:05) (chủ studio 31/12/2026 13:05: chọn phương án E, "đây thuần túy là phần đánh giá chất lượng nhân sự, nên từ phía khách không cần phải biết đến lễ trao giải" ·
   17:36: "wording đã tốt, bây giờ chúng ta sẽ cần đẩy lên bản live … mỗi user cũng sẽ chỉ có 1 lần tương tác duy nhất" · 17:37: "code thật chính xác UI và các interaction liên quan … chất lượng phải luôn luôn là top-notch").
   Cửa sổ bốn màn theo Figma "Bầu chọn coach 2026" (phương án E): lời mời, hai câu hỏi thang 1–10 với B0B lăn theo ngón tay, lời cảm ơn đáp theo điểm.
