@@ -9,7 +9,7 @@
 'use strict';
 
 /* ============================== CẤU HÌNH ============================== */
-var VER = '1.17.0';
+var VER = '1.17.1';
 var API_URL = 'https://b0dy-booking-api.little-bonus-1d87.workers.dev/';
 var API_SLOW = false;                 /* true khi chạy Apps Script (chậm hơn nhiều) → nới thời gian chờ */
 /* kênh live: Worker chỉ nhận từ trang thật (ALLOW_ORIGINS) → trang chạy chỗ khác (test trên máy) không nối, khỏi gõ cửa máy chủ thật.
@@ -801,6 +801,7 @@ function mbarSize() { var b = $('#mbar'); $('#app').style.setProperty('--mbh', (
 function go(view, dir, op) {
   op = op || {};
   closeSheet(true); closeDrawer(true);
+  if (YE.d) setTimeout(winTry, 0);                                         /* khách chưa chấm điểm, lúc nãy đang dở việc: sang màn rảnh thì hỏi */
   if (WIN.on && (view !== S.view || (view !== 'book' && view !== 'ticket'))) winClose(true);   /* làm mới ngầm vẽ lại đúng màn cũ thì cửa sổ vẫn mở */
   if (op.morph && view === 'ticket' && S.view === 'ticket' && S.page && S.page.isConnected) { morphTicket(op); return; }
   var prev = S.view; S.view = view;
@@ -3786,14 +3787,16 @@ function winAsk() {
   call('lt_pace', { tok: tok }).then(function (r) {
     if (q !== WIN.q || tok !== TOK.get()) return;
     WIN.d = r && r.ok ? r.win || null : null;
-    YE.d = r && r.ok && r.ye && r.ye.coach ? r.ye : null;
+    YE.d = YE.ask = r && r.ok && r.ye && r.ye.coach ? r.ye : null;
     winTry();
-  }, function () { /* không có dữ liệu thì không có cửa sổ */ });
+  }, function () {                                                        /* không có dữ liệu thì không có cửa sổ nhịp tập; khách chưa chấm điểm thì vẫn hỏi */
+    if (q === WIN.q && tok === TOK.get() && YE.ask) { YE.d = YE.ask; winTry(); }
+  });
 }
 /* đủ hai thứ: dữ liệu cửa sổ + state vừa lấy từ máy chủ (không mở theo bản lưu trên máy, có thể đã cũ) */
 function winTry() {
   if (YE.on || YE.wait) return;
-  if (YE.d) { yeTry(); return; }                                          /* cửa sổ chấm điểm coach đi trước, cửa sổ nhịp tập để lần vào sau */
+  if (YE.d) { yeTry(); return; }                                          /* cửa sổ chấm điểm coach đi trước; khách tắt đi thì cửa sổ nhịp tập mở tiếp */
   var d = WIN.d;
   if (!d || !WIN.fresh || WIN.on) return;
   if (document.visibilityState !== 'visible') return;                     /* tab đang ẩn: giữ lại, hiện ra rồi mới mở */
@@ -4092,10 +4095,12 @@ function winClose(now) {
 }
 
 /* ============================== KHÁCH CHẤM ĐIỂM COACH (cuối năm, chủ studio 31/12) ==============================
-   Hai câu hỏi, mỗi khách ĐÚNG MỘT LẦN: máy chủ (lt_pace trả thêm `ye`) nói ai được hỏi, cửa sổ vừa hiện ra là báo lt_ye_seen, từ đó không máy nào
-   hỏi lại nữa. Cửa sổ nằm riêng ở cham.js + cham.css, chỉ tải khi cần. Điểm ghi vào máy trước rồi mới gửi (lt_ye): mất mạng thì gửi lại khi có mạng
+   Hai câu hỏi, HỎI TỚI KHI KHÁCH CHẤM (chủ studio 02/01/2027: "bất kỳ khách nào chưa chấm điểm thì cứ mỗi lần họ mở booking lên sẽ đều hiển thị lại"),
+   mỗi khách một phiếu. Máy chủ (lt_pace trả thêm `ye`) nói ai chưa chấm. Một lần mở = tải trang, hoặc quay lại trang sau khi rời đi từ YE_AWAY (bản cài
+   trên màn hình chính không tải lại khi mở lên). Khách đang chọn buổi dở thì đợi xong việc rồi mới hỏi, không bỏ lượt. Tắt đi mà đang tập chậm thì cửa sổ
+   nhịp tập mở tiếp, để khách mãi chưa chấm vẫn được nhắc. lt_ye_seen chỉ ghi lần đầu thấy. Cửa sổ nằm riêng ở cham.js + cham.css, chỉ tải khi cần. Điểm ghi vào máy trước rồi mới gửi (lt_ye): mất mạng thì gửi lại khi có mạng
    hoặc lần mở sau, máy chủ chỉ nhận phiếu đầu tiên. Không tải được / lỗi → không có cửa sổ, trang như thường. */
-var YE_LATE = 12000, YE = { on: false, d: null, h: null, wait: false, load: null, back: null, busy: {}, tries: 0 };
+var YE_AWAY = 2000, YE = { on: false, d: null, ask: null, h: null, wait: false, load: null, back: null, busy: {}, tries: 0 };
 function yeRec() { var r = jget(LS, 'lt_ye'), w = whoOf(S.st); return r && w && r.who === w ? r : null; }
 function yeLoad() {
   if (YE.load) return YE.load;
@@ -4116,21 +4121,24 @@ function yeTry() {
   var d = YE.d;
   if (!d || !WIN.fresh || WIN.on || YE.on || YE.wait || document.visibilityState !== 'visible') return;
   var no = function () { YE.wait = false; if (YE.d === d) YE.d = null; winTry(); };
-  if (yeRec() || Date.now() - WIN.t0 > YE_LATE || !yeOk()) { no(); return; }
+  if ((yeRec() || {}).a) { YE.ask = null; no(); return; }                  /* máy này đã chấm, điểm đang đợi gửi */
+  if (!yeOk()) return;                                                    /* đang dở việc: giữ lại, xong việc (go) hoặc lượt làm mới sau thì hỏi */
   YE.wait = true;
   yeLoad().then(function () {
     setTimeout(function () {                                               /* chờ màn dưới vào xong */
       YE.wait = false;
       if (YE.d !== d || YE.on || WIN.on || document.visibilityState !== 'visible') return;
+      if (!yeOk()) return;
       YE.d = null;
-      if (yeOk()) try { yeOpen(d); } catch (e) { yeClose(); }
+      try { yeOpen(d); } catch (e) { yeClose(); }
     }, WIN_IN);
   }, no);
 }
 function yeOpen(d) {
-  YE.back = document.activeElement; YE.on = true; WIN.d = null;
+  YE.back = document.activeElement; YE.on = true;
   YE.h = window.CHAM.open({ coach: d.coach, call: S.st.me.call, b0b: !BOB.fb,
-    onScore: function (a, b) { yeNote({ a: a, b: b }); yeSend(); }, onClose: yeEnd });
+    onScore: function (a, b) { YE.ask = WIN.d = null; yeNote({ a: a, b: b }); yeSend(); },                    /* chấm xong: lượt này không mở thêm cửa sổ nào */
+    onClose: function () { yeEnd(); if (WIN.d) { WIN.t0 = Date.now(); winTry(); } } });
   scrimOn(true); appInert(); yeBob(false);
   yeNote({}); yeSend();
 }
@@ -4141,7 +4149,7 @@ function yeEnd() {
   if (!f || f === document.body || !f.isConnected) f = S.page && S.page.querySelector('h1[tabindex]');
   if (f) try { f.focus({ preventScroll: true }); } catch (e) { /* bỏ qua */ }
 }
-function yeClose() { if (YE.h) YE.h.close(true); else if (YE.on) yeEnd(); YE.d = null; }
+function yeClose() { YE.d = YE.ask = WIN.d = null; if (YE.h) YE.h.close(true); else if (YE.on) yeEnd(); }
 /* lt_ye trên máy: {who, a, b, ok} · ok 0 chưa báo gì · 1 máy chủ biết đã thấy · 2 máy chủ đã nhận điểm */
 function yeNote(x) { var who = whoOf(S.st); if (who) LS.set('lt_ye', JSON.stringify(Object.assign({ who: who, ok: 0 }, yeRec(), x))); }
 function yeSend() {
@@ -4172,6 +4180,7 @@ function toast(msg) {
 /* ============================== HÀNH ĐỘNG ============================== */
 function signedOut(why) {
   bumpGen();                                       /* mọi phản hồi đang bay của phiên này đều bỏ (không hiện lại phiếu người trước) */
+  yeClose();
   TOK.clear(); S.st = null; S.picks = []; S.gone = []; S.notice = null; S.pending = null; savePend(); S.addMode = false; keReset();
   S.chg = { from: null, to: null }; S.moved = null; S.sending = false; unSending();
   S.who = null; S.pin = ''; S.q = ''; S.results = []; S.qState = 'idle';
@@ -4278,7 +4287,7 @@ document.addEventListener('keydown', function (e) {
   }
   gridKey(e);
 });
-$('#scrim').addEventListener('click', function () { if (YE.on) return; closeSheet(); closeDrawer(); winClose(); });   /* cửa sổ chấm điểm chỉ mở một lần: lỡ chạm ra ngoài thì không mất lượt */
+$('#scrim').addEventListener('click', function () { if (YE.on) return; closeSheet(); closeDrawer(); winClose(); });   /* cửa sổ chấm điểm: lỡ chạm ra ngoài thì không đóng, chỉ × hoặc Esc mới đóng */
 
 /* ============================== LÀM MỚI · KHỞI ĐỘNG ============================== */
 function applyPublic(r) {
@@ -4466,7 +4475,10 @@ function boot() {
     clockTick();
     /* cửa sổ nhịp tập: rời trang đủ lâu rồi quay lại = một lần vào mới; tải trang lúc tab đang ẩn → giờ mới mở */
     if (S.st && !WIN.on && !YE.on && WIN.away && Date.now() - WIN.away >= WIN_AWAY) { WIN.fresh = false; winAsk(); }
-    else if (WIN.d || YE.d) { WIN.t0 = Date.now(); winTry(); }
+    else {
+      if (S.st && !YE.on && !YE.d && YE.ask && WIN.away && Date.now() - WIN.away >= YE_AWAY) YE.d = YE.ask;    /* chưa chấm điểm: mở lại trang là hỏi lại */
+      if (WIN.d || YE.d) { WIN.t0 = Date.now(); winTry(); }
+    }
     if (Date.now() - S.lastFetch > 45000 && !S.sending) refresh(true);
   });
   setInterval(function () {

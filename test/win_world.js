@@ -34,11 +34,11 @@ function world(w, opt) {
     await page.route(API + '**', async route => {
       let b = {}; try { b = JSON.parse(route.request().postData() || '{}'); } catch (e) { /* trống */ }
       be.acts.push(b.action);
-      /* cửa sổ chấm điểm coach: như ye.js của máy chủ (một lần theo người, phiếu đầu tiên thắng) */
+      /* cửa sổ chấm điểm coach: như ye.js của máy chủ (hỏi tới khi chấm, phiếu đầu tiên thắng) */
       if (b.action === 'lt_ye' || b.action === 'lt_ye_seen') {
         if (be.yeFail) { await route.abort('failed'); return; }
         const dup = b.action === 'lt_ye' && be.yeGot.length > 0;
-        be.ye = null; if (b.action === 'lt_ye_seen') be.yeSeen++; else if (!dup) be.yeGot.push([b.a, b.b]);
+        if (b.action === 'lt_ye_seen') be.yeSeen++; else { be.ye = null; if (!dup) be.yeGot.push([b.a, b.b]); }
         await route.fulfill({ status: 200, headers: HDR, body: JSON.stringify(dup ? { ok: true, now: be.clock.now, dup: true } : { ok: true, now: be.clock.now }) }); return;
       }
       if (be.w === 'cu' || (b.action !== 'lt_pace' && b.action !== 'lt_pace_seen')) { await route.fallback(); return; }

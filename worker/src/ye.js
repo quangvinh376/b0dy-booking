@@ -1,10 +1,13 @@
 /**
- * Khách chấm điểm coach cuối năm (chủ studio 31/12/2026): cửa sổ hai câu hỏi trên trang đặt lịch, MỖI KHÁCH ĐÚNG MỘT LẦN.
+ * Khách chấm điểm coach cuối năm (chủ studio 31/12/2026): cửa sổ hai câu hỏi trên trang đặt lịch, HỎI TỚI KHI KHÁCH CHẤM,
+ * mỗi khách đúng một phiếu.
  *
  *  · Điểm về sheet "Customer" của file "[B0DY Studio] YE Feedbacks" (biến YE_ID; bỏ biến = tắt, không phải đổi trang).
- *  · Ai được hỏi: khách còn gói, đã tập từ MIN buổi trở lên, chưa từng thấy cửa sổ này. Khách chưa đủ buổi thì đợi tới khi đủ.
+ *  · Ai được hỏi: khách còn gói, đã tập từ MIN buổi trở lên, CHƯA CHẤM. Thấy mà tắt đi thì lần vào sau hỏi lại (chủ studio 02/01/2027).
+ *    Khách chưa đủ buổi thì đợi tới khi đủ.
  *    YE_END (tuỳ chọn, "yyyy-MM-dd", tính cả ngày đó): qua ngày này thì thôi hỏi, điểm gửi muộn vẫn nhận.
- *  · Một lần là do máy chủ nhớ theo NGƯỜI, trên mọi máy: storage của Durable Object, khoá "y:<id băm>" ghi ngay khi cửa sổ hiện ra.
+ *  · Đã chấm hay chưa do máy chủ nhớ theo NGƯỜI, trên mọi máy: storage của Durable Object, khoá "y:<id băm>" = {at: lần đầu thấy, t, a, b: điểm}.
+ *    Chỉ có `at` mà chưa có điểm = đã thấy, chưa chấm → vẫn hỏi.
  *  · Trang không bao giờ nhắc giải thưởng hay lễ trao giải: với khách, đây thuần tuý là đánh giá coach.
  *
  * Tệp này chỉ có hàm thuần; phần storage và Google Sheets ở booking.js (apiYe · yeFlush).

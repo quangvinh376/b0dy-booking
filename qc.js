@@ -645,7 +645,7 @@ function panelHTML() {
       '<button class="qc-b" type="button" data-qc="watch"' + pressed(!!opt.watch) + '>Thêm 2 người đang xem</button></div>' +
       '<p class="qc-note">Trang tự cập nhật, không cần tải lại — như khi hội viên khác đặt trên máy của họ. Người đang xem: B0B nhìn quanh, dưới chân hiện "N người đang xem".</p>') +
     sec('qcK4', 'Sổ đặt lịch giả', '<p class="qc-meta" id="qcMeta"></p><div class="qc-tbl" id="qcTbl" tabindex="0" aria-label="Sổ đặt lịch giả"></div>') +
-    sec('qcK6', 'Khách chấm điểm coach', '<div class="qc-row qc-wrap"><button class="qc-b" type="button" data-qc="ye"' + pressed(opt.ye) + '>Mở cửa sổ một lần</button></div>' + yeText()) +
+    sec('qcK6', 'Khách chấm điểm coach', '<div class="qc-row qc-wrap"><button class="qc-b" type="button" data-qc="ye"' + pressed(opt.ye) + '>Hỏi tới khi khách chấm</button></div>' + yeText()) +
     '<div class="qc-end"><button class="qc-b" type="button" data-qc="reset">Làm lại từ đầu</button>' +
       '<button class="qc-b" type="button" data-qc="exit">Thoát QC</button></div>';
 }

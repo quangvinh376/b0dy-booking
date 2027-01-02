@@ -1,4 +1,4 @@
-/* Khách chấm điểm coach cuối năm · lt_pace (ye) / lt_ye_seen / lt_ye: ai được hỏi, đúng một lần, phiếu lên sheet không trùng, không mất.
+/* Khách chấm điểm coach cuối năm · lt_pace (ye) / lt_ye_seen / lt_ye: ai được hỏi, hỏi tới khi chấm, mỗi người một phiếu, phiếu lên sheet không trùng, không mất.
    Dữ liệu bịa. Chạy: node test/ye.mjs */
 import { createRequire } from 'module';
 import { BookingCore } from '../src/booking.js';
@@ -104,16 +104,20 @@ console.log('\n== ai được hỏi ==');
   ok('Phiếu ghi đúng mã, đúng số buổi', w.rows().length === 1 && w.rows()[0][1] === 'B911DY' && w.rows()[0][6] === 9, w.rows());
 }
 
-console.log('\n== đúng một lần ==');
+console.log('\n== hỏi tới khi chấm, mỗi người một phiếu ==');
 {
   const M = left => [mem('1', N1, '0900000001', 'B901DY', left)], w = world(M(30), ses(N1, 12)), a = await login(w, 'duc nam', '0001'), a2 = await login(w, 'duc nam', '0001', DEV2);
   ok('Hỏi lại khi cửa sổ chưa kịp hiện ra → vẫn được hỏi', 'ye' in await api(w, 'lt_pace', a) && 'ye' in await api(w, 'lt_pace', a));
   ok('lt_ye_seen → ok', (await api(w, 'lt_ye_seen', a)).ok);
-  ok('… từ đó không hỏi nữa, máy khác cũng không', !('ye' in await api(w, 'lt_pace', a)) && !('ye' in await api(w, 'lt_pace', a2, {}, DEV2)));
+  ok('… thấy mà chưa chấm → lần vào sau vẫn hỏi, máy khác cũng vậy', J((await api(w, 'lt_pace', a)).ye) === J({ coach: 'Mai' }) && 'ye' in await api(w, 'lt_pace', a2, {}, DEV2));
+  await w.restart(); w.clock.now += 3 * 864e5;
+  ok('… máy chủ khởi động lại, ba ngày sau → vẫn hỏi; mốc lần đầu thấy giữ nguyên', 'ye' in await api(w, 'lt_pace', a) && (await api(w, 'lt_ye_seen', a)).ok && w.clock.now - w.storage.m.get(w.storage.keys('y:')[0]).at >= 3 * 864e5 - 6e4);
+  ok('… gia hạn sang Mã KH mới mà chưa chấm → vẫn hỏi', await (async () => { await w.members([mem('1', N1, '0900000001', 'B901DY', 0, '', '2026-12-30'), mem('9', N1, '0900000001', 'B999DY', 48)]); const y = 'ye' in await api(w, 'lt_pace', a); await w.members(M(30)); return y; })());
   ok('… chỉ mới thấy, chưa có dòng nào trên sheet', !w.rows().length);
   let r = await api(w, 'lt_ye', a, { a: 8, b: 7 }); await w.wk.idle();
   const row = w.rows()[0];
   ok('Chấm xong → một dòng đúng cột', r.ok && !r.dup && w.rows().length === 1 && Math.abs(row[0] - serial(w.clock.now)) < 1e-6 && J(row.slice(1, 7)) === J(['B901DY', N1, 'Hiền Mai', 8, 7, 12]) && String(row[7]).length > 8, row);
+  ok('… từ đó không hỏi nữa, máy khác cũng không', !('ye' in await api(w, 'lt_pace', a)) && !('ye' in await api(w, 'lt_pace', a2, {}, DEV2)));
   r = await api(w, 'lt_ye', a, { a: 1, b: 1 }); const r2 = await api(w, 'lt_ye', a2, { a: 2, b: 2 }, DEV2); await w.wk.idle();
   ok('Gửi lại, đổi điểm, gửi từ máy khác → giữ phiếu đầu', r.ok && r.dup && r2.dup && w.rows().length === 1 && w.rows()[0][4] === 8, w.rows());
   await api(w, 'lt_ye_seen', a);

@@ -1,5 +1,5 @@
 /* =====================================================================
-   Cửa sổ khách chấm điểm coach (cuối năm) — mỗi khách ĐÚNG MỘT LẦN. Chủ studio chọn phương án E + duyệt câu chữ 31/12.
+   Cửa sổ khách chấm điểm coach (cuối năm) — mỗi khách một phiếu, hỏi tới khi khách chấm. Chủ studio chọn phương án E + duyệt câu chữ 31/12.
    app.js quyết định LÚC NÀO mở (máy chủ trả `ye` trong lt_pace) và gửi điểm; tệp này chỉ dựng cửa sổ và chuyển động.
      window.CHAM.open({coach: 'Mai', call: 'Minh Anh', b0b: true, onScore(a, b), onClose()}) → {el, close(now), size()}
    Bốn màn: 1 mở · 2 câu 1 (cam) · 3 câu 2 (giấy) · 4 cảm ơn (acid). B0B chính là núm kéo: lăn thật theo ngón tay (góc = quãng đường ÷ bán kính),

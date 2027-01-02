@@ -756,11 +756,12 @@ export class BookingCore {
     if (!this.YE || !me.coach) return null;
     const end = String(this.env.YE_END || '');
     if (C.validIso(end) && ctx.today > end) return null;
-    if ((await this.yeRec(me, list)).rec) return null;
+    const rec = (await this.yeRec(me, list)).rec;
+    if (rec && rec.a) return null;                              /* đã chấm mới thôi hỏi; mới thấy mà tắt đi thì lần vào sau hỏi lại */
     return (await this.yeDone(ctx, me, list)) >= YE.MIN ? { coach: coachCall(me.coach) } : null;
   }
   /**
-   * lt_ye_seen: cửa sổ đã hiện ra trên máy khách → từ đây không máy nào hỏi lại nữa.
+   * lt_ye_seen: cửa sổ đã hiện ra trên máy khách: chỉ ghi lần đầu thấy, không làm khách mất lượt.
    * lt_ye {a, b}: hai điểm 1–10. Lưu bền trong storage rồi mới trả lời, lên sheet chạy ngầm. Gửi lại bao nhiêu lần cũng chỉ một phiếu.
    */
   async apiYe(p, now, seen) {

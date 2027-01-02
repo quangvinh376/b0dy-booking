@@ -1,9 +1,9 @@
 /* Cửa sổ khách chấm điểm coach (chủ studio chốt phương án E + câu chữ 31/12) — trang thật (không ?qc), dữ liệu bịa.
    A · nguyên văn câu chữ 4 màn, 5 mức × 2 câu; không bao giờ nhắc giải thưởng / lễ trao giải.
    B · hình: 7 cỡ màn × tên ngắn, dài: không tràn, không đè; ở 393 × 852 đúng số đo Figma (289:477 · 507 · 543 · 579).
-   C · một lần duy nhất: lúc nào mở, lúc nào không, mất mạng thì gửi lại, không gửi trùng, đăng xuất.
+   C · hỏi tới khi khách chấm: tắt đi thì lần mở sau hỏi lại, chấm rồi thì thôi; mất mạng thì gửi lại, không gửi trùng, đăng xuất.
    D · thao tác: kéo, chạm, chạm vào B0B, bàn phím, bấm dồn, chạm nền, Esc, Tab, giảm chuyển động, console sạch.
-   E · ?qc: mã Worker thật, điểm về đúng sheet Customer giả, mở lại trang không hỏi lần hai.
+   E · ?qc: mã Worker thật, tắt đi thì hỏi lại, điểm về đúng sheet Customer giả, chấm rồi thì thôi.
    Chạy: node test/ui_ye.js [A|B|C|D|E] · các ca chạy song song trong MỘT Chromium. */
 'use strict';
 const { chromium } = require('playwright');
@@ -40,6 +40,8 @@ const gone = t => until(() => t.page.evaluate(() => !document.querySelector('#yc
 const scr = (t, n) => until(() => t.page.evaluate(x => { const s = document.querySelector('.yc-s'); return !!s && s.dataset.s === String(x) && !document.querySelector('.yc-w.go'); }, n), 4000);
 const read = t => t.page.evaluate(() => { const q = s => { const e = document.querySelector('#yc ' + s); return e ? (e.innerText || e.textContent).replace(/\u00a0/g, ' ').replace(/\s*\n\s*/g, ' / ').trim() : null; };
   return { lb: q('.yc-lb'), h: q('h2'), tx: q('.yc-tx'), re: q('.yc-re'), b: q('.yc-b'), no: (e => e && e.textContent)(document.querySelector('#yc .yc-no b:not([data-g])')), of: q('.yc-of'), dis: (e => e && e.getAttribute('aria-disabled'))(document.querySelector('#yc .yc-b')) }; });
+/* rời trang ms rồi quay lại, không tải lại trang: giả document.visibilityState, đồng hồ nhảy theo */
+const away = (t, ms) => t.page.evaluate(async ms => { let v = 'hidden'; Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => v }); document.dispatchEvent(new Event('visibilitychange')); const D = Date.now.bind(Date); Date.now = () => D() + ms; await new Promise(r => setTimeout(r, 30)); v = 'visible'; document.dispatchEvent(new Event('visibilitychange')); }, ms);
 const next = async (t, n) => { await sleep(520); await t.page.evaluate(() => document.querySelector('.yc-b').click()); return scr(t, n); };
 const key = (t, v) => t.page.evaluate(x => { const i = document.querySelector('.yc-sl input'); i.value = x; i.dispatchEvent(new Event('input')); }, v);
 async function drag(t, v) {
@@ -108,13 +110,36 @@ async function Bfig(br, srv) {
 }
 
 const C = {
-  async 'một lần'(br, srv, T) {
-    const be = world(win(G[1], 'worse'), { ye: { coach: 'Mai' } }), t = await open(br, srv, be); await login(t);
-    ok(T + 'mở, máy chủ được báo đã thấy một lần', await opened(t) && await until(() => be.yeSeen === 1));
-    ok(T + 'cửa sổ nhịp tập nhường, không mở chồng', await t.page.evaluate(() => document.querySelector('#nw').hidden && !window.__lt.win.on && document.querySelector('#app').inert));
-    await t.page.locator('.yc-x').click(); ok(T + 'bấm × thì đóng sạch', await gone(t)); await sleep(500); ok(T + 'không gửi điểm khi chưa chấm', be.yeGot.length === 0 && be.yeSeen === 1);
-    be.ye = { coach: 'Mai' };  /* máy chủ quên (không xảy ra thật): máy khách vẫn không hỏi lại */
-    await t.page.reload(); await waitView(t, 'book'); ok(T + 'mở lại trang: không hỏi lần hai', await never(t)); ok(T + 'console sạch', !t.errs.length, t.errs); await t.ctx.close();
+  async 'hỏi tới khi chấm'(br, srv, T) {
+    const be = world(null, { ye: { coach: 'Mai' } }), t = await open(br, srv, be), p = t.page, shut = async () => { await sleep(300); await p.locator('.yc-x').click(); return gone(t); }; await login(t);
+    ok(T + 'mở, máy chủ được báo đã thấy', await opened(t) && await until(() => be.yeSeen === 1)); ok(T + 'bấm × thì đóng sạch', await shut());
+    ok(T + 'đóng rồi thì yên, không tự bật lại trong lúc đang xem', await never(t, 2200));
+    for (let i = 1; i <= 3; i++) { await p.reload(); await waitView(t, 'book'); ok(T + 'mở lại trang lần ' + i + ' → hỏi lại', await opened(t)); if (i < 3) await shut(); }
+    await sleep(300); await p.keyboard.press('Escape'); await gone(t); await away(t, 3000); ok(T + 'rời trang rồi quay lại (bản cài trên màn hình chính, không tải lại) → hỏi lại, không đợi mạng', await opened(t, 2500)); await shut();
+    await away(t, 300); ok(T + 'chớp qua dưới 2 giây → không bật', await never(t, 1200)); ok(T + 'chỉ báo đã thấy một lần, chưa gửi điểm nào', be.yeSeen === 1 && be.yeGot.length === 0, [be.yeSeen, be.yeGot]);
+    be.paceFail = true; await away(t, 31 * 60e3); ok(T + 'vắng 31 phút, quay lại đúng lúc rớt mạng → vẫn hỏi', await opened(t, 4000)); be.paceFail = false;
+    await next(t, 2); await key(t, 8); await shut(); await p.reload(); await waitView(t, 'book'); ok(T + 'chấm dở một câu rồi tắt → hỏi lại từ đầu', await opened(t) && (await read(t)).lb === 'ĐÁNH GIÁ COACH' && be.yeGot.length === 0);
+    await next(t, 2); await key(t, 8); await next(t, 3); await key(t, 9); await next(t, 4); ok(T + 'chấm xong → một phiếu', await until(() => eq(be.yeGot, [[8, 9]])), be.yeGot); await sleep(500); await p.evaluate(() => document.querySelector('.yc-b').click()); await gone(t);
+    await away(t, 5000); ok(T + 'chấm rồi: quay lại trang không hỏi', await never(t, 1200)); await p.reload(); await waitView(t, 'book'); ok(T + '… mở lại trang cũng không', await never(t, 2000)); ok(T + 'console sạch', !t.errs.length, t.errs); await t.ctx.close();
+  },
+  async 'máy đã lỡ tắt từ bản 1.17.0'(br, srv, T) {
+    const be = world(null, { ye: { coach: 'Mai' } }), t = await open(br, srv, be), p = t.page; await login(t); await opened(t); await sleep(300); await p.locator('.yc-x').click(); await gone(t);
+    const r = await p.evaluate(() => { const r = JSON.parse(localStorage.getItem('lt_ye')); localStorage.setItem('lt_ye', JSON.stringify({ who: r.who, ok: 1 })); return r; }); await p.reload(); await waitView(t, 'book');
+    ok(T + 'máy nhớ "đã thấy" mà chưa có điểm → vẫn hỏi', await opened(t) && !!r.who, r); await t.ctx.close();
+  },
+  async 'đang chọn buổi dở'(br, srv, T) {
+    const be = world(null, { ye: { coach: 'Mai' } }); be.paceDelay = 4000; const t = await open(br, srv, be, { desk: true }), p = t.page; await login(t); await waitView(t, 'book'); await sleep(500);
+    for (const [d, h] of [['2026-10-19', 18], ['2026-10-21', 18]]) await p.locator('#wkb .c[data-d="' + d + '"][data-h="' + h + '"]').click();
+    ok(T + 'khách đang chọn buổi → không chen ngang', await never(t, 3500) && await p.evaluate(() => window.__lt.S.picks.length === 2));
+    await p.locator('#cta').click(); await waitView(t, 'ticket'); ok(T + 'vừa đặt xong, đang xem phiếu → vẫn chưa hỏi', await never(t, 1500));
+    await p.locator('[data-a="tkdone"]:visible').first().click(); ok(T + 'bấm Xong → hỏi, không mất lượt', await opened(t, 4000)); ok(T + 'console sạch', !t.errs.length, t.errs); await t.ctx.close();
+  },
+  async 'cùng cửa sổ nhịp tập'(br, srv, T) {
+    const be = world(win(G[1], 'worse'), { ye: { coach: 'Mai' } }), t = await open(br, srv, be), p = t.page; await login(t); await opened(t); await sleep(700);
+    ok(T + 'chấm điểm đi trước, không mở chồng', await p.evaluate(() => document.querySelector('#nw').hidden && !window.__lt.win.on && document.querySelector('#app').inert));
+    await p.locator('.yc-x').click(); ok(T + 'khách tắt đi → cửa sổ nhịp tập mở tiếp, nền tối, trang sau khoá', await until(() => p.evaluate(() => window.__lt.win.on && !document.querySelector('#yc') && document.querySelector('#scrim').classList.contains('toi') && !document.querySelector('#scrim').hidden && document.querySelector('#app').inert), 5000) && be.seen === 1, be.seen);
+    await sleep(1200); ok(T + '… vẫn đứng đó', await p.evaluate(() => window.__lt.win.on)); await p.reload(); await waitView(t, 'book'); await opened(t); await next(t, 2); await key(t, 7); await next(t, 3); await key(t, 7); await next(t, 4); await sleep(500); await p.evaluate(() => document.querySelector('.yc-b').click()); await gone(t);
+    ok(T + 'chấm xong → lượt này thôi, không mở thêm cửa sổ', await sleep(1500).then(() => p.evaluate(() => !window.__lt.win.on))); await p.reload(); await waitView(t, 'book'); ok(T + 'lần vào sau: chỉ còn cửa sổ nhịp tập', await until(() => p.evaluate(() => window.__lt.win.on), 6000) && !await isOn(t)); ok(T + 'console sạch', !t.errs.length, t.errs); await t.ctx.close();
   },
   async 'chấm trọn'(br, srv, T) {
     const be = world(null, { ye: { coach: 'Quyết' } }), t = await open(br, srv, be, { desk: true }); await login(t); await opened(t); await next(t, 2); await slid(t); await drag(t, 9); await next(t, 3); await slid(t); await drag(t, 4); await next(t, 4);
@@ -175,10 +200,11 @@ async function E(br, srv) {
   const t = await open(br, srv, null, { qc: true, desk: true }), p = t.page; await waitView(t, 'find'); await sleep(300);
   await p.locator('.qc-tab').click(); await p.locator('[data-qc="ye"]').click(); await p.waitForLoadState(); await waitView(t, 'find');
   await login(t, 'khuc bao ngan', '1515'); ok('E · mã Worker thật: khách đủ buổi được hỏi, đúng tên coach', await opened(t, 12000) && /coach Ngọc/.test((await read(t)).h));
+  await sleep(300); await p.locator('.yc-x').click(); await gone(t); await p.reload(); await waitView(t, 'book'); ok('E · tắt đi rồi mở lại trang → máy chủ thật vẫn hỏi', await opened(t, 12000));
   await next(t, 2); await key(t, 9); await next(t, 3); await key(t, 8); await next(t, 4); await sleep(500); await p.evaluate(() => document.querySelector('.yc-b').click()); await gone(t);
   const rows = () => p.evaluate(() => { for (const k in localStorage) { const v = localStorage.getItem(k); if (v && v.indexOf('"qc-ye"') > 0) return JSON.parse(v)['qc-ye'][0].rows; } return null; });
   await until(async () => (await rows()).length === 2, 5000); const r = await rows(); ok('E · đúng một dòng trên sheet Customer: khách, coach, hai điểm, số buổi', r && r.length === 2 && eq(r[1].slice(2, 6), ['Khúc Bảo Ngân', 'Bích Ngọc', 9, 8]) && r[1][6] >= 8, r);
-  await p.reload(); await waitView(t, 'book'); ok('E · mở lại trang: không hỏi lần hai', await never(t)); ok('E · console sạch', !t.errs.length, t.errs); await t.ctx.close();
+  await p.reload(); await waitView(t, 'book'); ok('E · chấm rồi, mở lại trang: không hỏi nữa', await never(t)); ok('E · console sạch', !t.errs.length, t.errs); await t.ctx.close();
 }
 
 (async () => {
